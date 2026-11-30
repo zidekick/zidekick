@@ -133,7 +133,7 @@ const cmd = (comment, args) => [
     'cd /d "%~dp0"',
     `"%~dp0node\\node.exe" src\\server.mjs ${args}--hintergrund %*`,
     'if errorlevel 1 pause', ''].join('\r\n');
-fs.writeFileSync(path.join(OUT, 'ZIDEKICK starten.cmd'), cmd('Startet ZIDEKICK. Fenster offen lassen, solange die Karte laufen soll.', ''));
+fs.writeFileSync(path.join(OUT, 'ZIDEKICK starten.cmd'), cmd('Startet ZIDEKICK im Hintergrund und oeffnet die Steuerung im Browser. Dieses Fenster schliesst sich von selbst.', ''));
 fs.writeFileSync(path.join(OUT, 'ZIDEKICK Run starten.cmd'), cmd('Startet ZIDEKICK Run (Laufen) auf Port 8788. Nicht gleichzeitig mit ZIDEKICK starten.cmd laufen lassen.', '--laufen '));
 fs.writeFileSync(path.join(OUT, 'Demo ohne Zwift.cmd'), cmd('Simulierte Fahrt zum Ausprobieren, ohne Zwift und ohne Anmeldung (Port 8789, neben einem laufenden ZIDEKICK).', '--demo --port 8789 '));
 
@@ -152,13 +152,14 @@ So geht's los (Windows-PC, auf dem Zwift läuft):
    immer bestätigen“ entfernen. Oder einmal für den ganzen Ordner: im ZIDEKICK-Ordner PowerShell
    öffnen und eingeben:  Get-ChildItem -Recurse | Unblock-File
 2. ZIP entpacken, z. B. nach Dokumente\\ZIDEKICK.
-3. „ZIDEKICK starten.cmd“ doppelklicken. Kurz erscheint ein schwarzes Fenster, das sich von selbst
-   schließt; ZIDEKICK läuft dann unsichtbar im Hintergrund weiter.
+3. „ZIDEKICK starten.cmd“ einmal doppelklicken. Kurz erscheint ein schwarzes Fenster, das sich
+   von selbst schließt; ZIDEKICK läuft dann unsichtbar im Hintergrund weiter und der Browser
+   öffnet automatisch die Steuerung. Mehr musst du nicht anklicken.
    - Windows-Firewall fragt beim ersten Start: Zugriff für „Private Netzwerke“ erlauben.
      Sonst erreicht das Handy ZIDEKICK nicht.
-   - Im Browser öffnet sich die Steuerung: einmal mit dem Zwift-Konto anmelden.
+   - In der Steuerung einmal mit dem Zwift-Konto anmelden.
    - Ganz unten in der Steuerung: das Protokoll (für Fehlerberichte „Kopieren“) und
-     „BEENDEN“. Nochmal doppelklicken, während es läuft, öffnet nur die Steuerung.
+     „BEENDEN“. Steuerung versehentlich geschlossen? Erneut doppelklicken öffnet sie wieder.
 4. Aufs Handy: In der Steuerung steht ein QR-Code. Mit der Handy-Kamera scannen und der
    Anleitung daneben folgen (einmalige Zertifikatswarnung bestätigen).
 
@@ -179,8 +180,8 @@ Mehr: README.md (deutsch) / README.en.md (English).
 
 ---
 
-Quick start (English): extract the ZIP, double-click “ZIDEKICK starten.cmd” (ZIDEKICK then runs in
-the background), allow private networks in the firewall prompt, sign in on the control page,
+Quick start (English): extract the ZIP, double-click “ZIDEKICK starten.cmd” once (the window closes,
+ZIDEKICK runs in the background and the control page opens in your browser), allow private networks in the firewall prompt, sign in on the control page,
 then scan the QR code with your phone. The log (“Copy” for bug reports) and “QUIT” are at
 the bottom of the control page. “Demo ohne Zwift.cmd” runs a demo.
 Tip: right-click the ZIP → Properties → Unblock before extracting. Not required, but it saves

@@ -40,17 +40,17 @@ How it works in detail is described under [Auto-steer](#auto-steer-auto).
 
 ## Getting started
 
-1. Double-click `ZIDEKICK starten.cmd`. ZIDEKICK then runs in the background without a window of its
-   own; the start window that shows briefly closes by itself. Double-clicking again only opens the
-   control panel. To stop it: “QUIT” at the bottom of the control panel. If starting fails,
-   the window stays open with the last log lines. (`npm start` still runs in the foreground with
-   output in the window.)
-2. The **control panel** opens in the browser (`http://localhost:8787/steuerung`). Sign in there
-   once with your Zwift account and choose cycling or running and the language.
+1. Double-click `ZIDEKICK starten.cmd` once. That is all: the window that shows briefly closes by
+   itself, ZIDEKICK keeps running invisibly in the background and the browser opens the **control
+   panel** (`http://localhost:8787/steuerung`) automatically. If starting fails, the window stays
+   open with the last log lines. (`npm start` still runs in the foreground with output in the
+   window.)
+2. In the control panel, sign in once with your Zwift account and choose cycling or running and the
+   language. To stop it: “QUIT” at the bottom of the control panel. Closed the control panel by
+   accident? Double-clicking again reopens it without starting ZIDEKICK twice.
 3. On a phone or tablet in the same Wi-Fi: scan the QR code in the control panel under “On your
    phone or tablet” with the camera and follow the steps next to it (set up the certificate once so
-   the screen stays awake, optionally “Add to Home screen”). The address is also shown in the start
-   window under “Im Heimnetz” (home network). On first start the Windows firewall asks to allow
+   the screen stays awake, optionally “Add to Home screen”). On first start the Windows firewall asks to allow
    Node.js on the private network.
 
 Look at it without Zwift: `npm run demo` shows a simulated ride at `http://localhost:8787`.
