@@ -1,0 +1,60 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet. / Something doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Bitte **keine** Dateien aus `data/` anhängen (dort liegen dein Zwift-Login und Schlüssel). Logs vorher auf Namen, E-Mail und Athleten-ID prüfen.
+        Thanks for reporting! Please do **not** attach anything from `data/` (it holds your Zwift login and keys). Check logs for names, e-mail and athlete ID before posting.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert? / What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Was hast du erwartet? / What did you expect?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen / Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: ZIDEKICK-Version
+      placeholder: "z. B. 0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Betriebssystem / Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Andere / Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Gerät für die Karte / Device showing the map
+      placeholder: "z. B. iPad Safari, Android Chrome, gleicher PC"
+  - type: dropdown
+    id: auto
+    attributes:
+      label: Automatik eingeschaltet? / Auto-turn on?
+      options:
+        - Nein / No
+        - Ja / Yes
+        - Weiß nicht / Don't know
+  - type: textarea
+    id: logs
+    attributes:
+      label: Konsolenausgabe / Console output (optional)
+      render: text

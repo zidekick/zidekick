@@ -9,6 +9,35 @@ starts over with every new lap.
 The app sends no ride data to Zwift. It only reads, with one exception: on request it presses the
 arrow keys on the Zwift PC to turn and to make a U-turn (see below; can be switched off).
 
+## Everything stays with you
+
+- ZIDEKICK runs entirely locally on your computer and in your home network.
+- No server of our own, no cloud, no tracking.
+- The only outside connection is to your own Zwift account.
+- Zwift's files stay untouched: ZIDEKICK only reads them.
+
+**Platforms:** Windows is officially supported. macOS is untested, and testers are very welcome:
+tell us in an [issue](https://github.com/zidekick/zidekick/issues/new/choose) how it went. Turning by
+tap and auto-steer are Windows only.
+
+## What auto-steer is for
+
+In races and on routes you pick in Zwift, Zwift turns by itself. ZIDEKICK's auto-steer has
+nothing to do there. It only acts in three cases:
+
+- on **your own routes** from the ZIDEKICK route planner,
+- **after leaving** a Zwift route,
+- on a **follow-on route** after the chosen one.
+
+This is how an own route works: you start any route in Zwift and then leave it for your own. Your
+own route only exists on the ZIDEKICK map, and auto-steer follows it.
+
+- You have to switch auto-steer on yourself. It is never active when a ride starts.
+- It only passes on the arrow keys (← and →) you would otherwise press yourself.
+- Nothing in Zwift's data or logs is changed.
+
+How it works in detail is described under [Auto-steer](#auto-steer-auto).
+
 ## Getting started
 
 1. Double-click `ZIDEKICK starten.cmd`. ZIDEKICK then runs in the background without a window of its
