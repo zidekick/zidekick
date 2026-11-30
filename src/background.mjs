@@ -1,0 +1,92 @@
+// Start im Hintergrund und Protokoll.
+//
+// „ZIDEKICK starten.cmd“ ruft den Server mit --hintergrund auf. Dieser erste Prozess startet den
+// eigentlichen Server unsichtbar (ohne Konsolenfenster), wartet, bis er antwortet, öffnet die
+// Steuerung im Browser und beendet sich – das schwarze Fenster schließt sich damit von selbst.
+// Läuft schon ein Navi auf dem Port, öffnet er nur dessen Steuerung. Klappt der Start nicht,
+// bleibt das Fenster mit den letzten Zeilen des Protokolls offen.
+//
+// Was der Server meldet (console.log/warn/error), landet zusätzlich in einer Protokolldatei unter
+// data/ und in einem Puffer, den die Steuerung am Zwift-PC anzeigt.
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+
+export const logFileFor = (dataDir, port) => path.join(dataDir, port === 8787 ? 'protokoll.log' : `protokoll-${port}.log`);
+
+const openBrowser = url => {
+    if (process.platform !== 'win32') return;
+    try { spawn('cmd', ['/c', `start "" "${url}"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref(); }
+    catch { /* Adresse steht im Fenster */ }
+};
+
+async function alive(port) {
+    try {
+        const r = await fetch(`http://localhost:${port}/api/status`, {signal: AbortSignal.timeout(1500)});
+        return r.ok;
+    } catch { return false; }
+}
+
+// Gibt den Exit-Code zurück: 0 = Navi läuft (Fenster darf zugehen), 1 = Fehler (Fenster bleibt offen)
+export async function launchInBackground({script, args, port, root}) {
+    const control = `http://localhost:${port}/steuerung`;
+    const showControl = !args.includes('--ohne-fenster');
+    if (await alive(port)) {
+        console.log(`ZIDEKICK läuft schon (Port ${port}).${showControl ? ' Die Steuerung öffnet sich im Browser.' : ''}`);
+        if (showControl) openBrowser(control);
+        return 0;
+    }
+    console.log('ZIDEKICK startet … dieses Fenster schließt sich gleich von selbst.');
+    const childArgs = [script, ...args.filter(a => a !== '--hintergrund' && a !== '--ohne-fenster'), '--ohne-fenster', '--im-hintergrund'];
+    const child = spawn(process.execPath, childArgs, {cwd: root, detached: true, stdio: 'ignore', windowsHide: true});
+    let exited = null;
+    child.on('exit', code => { exited = code ?? 1; });
+    for (let waited = 0; waited < 180000; waited += 500) {
+        await new Promise(r => setTimeout(r, 500));
+        if (exited != null) break;
+        if (await alive(port)) {
+            child.unref();
+            console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „BEENDEN“.');
+            if (showControl) openBrowser(control);
+            return 0;
+        }
+    }
+    console.log('');
+    console.log(exited != null ? 'ZIDEKICK hat sich beim Start beendet.' : 'ZIDEKICK antwortet nicht.');
+    try {
+        const lines = fs.readFileSync(logFileFor(path.join(root, 'data'), port), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
+        console.log('Letzte Zeilen aus dem Protokoll:');
+        for (const l of lines) console.log('  ' + l);
+    } catch { /* kein Protokoll */ }
+    if (exited == null) { try { child.kill(); } catch { /* schon weg */ } }
+    return 1;
+}
+
+// console.* zusätzlich in Datei und Puffer schreiben. Liefert {lines(since)}.
+export function setupLogging(file, keep = 600) {
+    const buf = [];
+    let n = 0, stream = null;
+    try {
+        fs.mkdirSync(path.dirname(file), {recursive: true});
+        // Große Datei: einmal zur Seite legen (eine Vorgängerdatei bleibt)
+        try { if (fs.statSync(file).size > 2 * 1048576) fs.renameSync(file, file.replace(/\.log$/, '.alt.log')); } catch { /* neu */ }
+        stream = fs.createWriteStream(file, {flags: 'a'});
+        stream.on('error', () => { stream = null; });
+    } catch { stream = null; }
+    const pad = v => String(v).padStart(2, '0');
+    const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    const fmt = a => a instanceof Error ? (a.stack || a.message) : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })();
+    const record = (lvl, list) => {
+        const text = list.map(fmt).join(' '), t = stamp(new Date());
+        buf.push({n: ++n, t, lvl, text});
+        if (buf.length > keep) buf.shift();
+        if (stream) stream.write(`${t} ${lvl === 'log' ? '' : lvl.toUpperCase() + ' '}${text}\n`);
+    };
+    for (const lvl of ['log', 'warn', 'error']) {
+        const orig = console[lvl].bind(console);
+        console[lvl] = (...a) => { record(lvl, a); orig(...a); };
+    }
+    process.on('uncaughtException', e => { record('error', ['Unerwarteter Fehler:', e]); setTimeout(() => process.exit(1), 200); });
+    record('log', [`--- Start ${process.argv.slice(2).join(' ')}`.trim()]);
+    return {lines: since => buf.filter(l => l.n > since), file};
+}

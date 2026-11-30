@@ -1,0 +1,130 @@
+# Änderungen
+
+Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) geändert hat. Neue
+Änderungen kommen unter „Unveröffentlicht“; beim Paketbau mit Versionsangabe
+(`npm run paket -- 0.2.6`) wird daraus die neue Version mit Datum.
+
+## Unveröffentlicht
+
+Vorschlag: 0.4.1
+
+- ZIDEKICK steht unter der MIT-Lizenz (Datei `LICENSE`, auch im Paket; Hinweis in der README).
+
+## 0.4.0 – 2026-11-30
+
+- Karte: Das feine Landraster (Küsten, Wasser, Wald, Fels usw.) ist nicht mehr im Paket. ZIDEKICK
+  erzeugt es beim ersten Start im Hintergrund aus der eigenen Zwift-Installation und legt es in
+  `data/land/` ab; nach einem Zwift-Update mit neuen Karten von selbst neu. Bis es fertig ist,
+  zeigt die Karte das aus den Straßenhöhen berechnete Gelände (nach dem Neuladen das feine).
+  Mitgeliefert wird nur die gemessene Lage der Kartenkacheln (`src/landfit.json`).
+- Watopia: Die Karte von Zwift Insider ist nicht mehr Grundlage. Land und Wasser kommen wie in den
+  anderen Welten aus Zwifts eigener Übersichtskarte; statt rund 50 Ortsnamen gibt es die rund zehn
+  aus der Lage der Routen berechneten (Downtown, Alpe du Zwift, Epic KOM …).
+- README: Hinweis, dass ZIDEKICK nicht mit Zwift verbunden ist und keine Daten von Zwift enthält.
+- Testdaten ohne Zwift-Athleten-ID.
+
+## 0.3.1 – 2026-11-29
+
+- Behoben: „Aqueduc KOM“ in Frankreich wurde als Sprint gezeigt, weil ZIDEKICK Sprint und
+  Bergwertung bisher nur am Gelände unterschied (laut Zwifts Höhendaten steigt sie kaum).
+  ZIDEKICK liest jetzt Zwifts Namen der Wertung beim Zieldurchlauf aus dem Log mit; steht „KOM“
+  oder „Sprint“ darin, gilt das. Nur ohne Namen entscheidet weiter das Gelände.
+
+## 0.3.0 – 2026-11-28
+
+- Neuer Name: **ZIDEKICK – Bike Computer for Zwift** (vorher „Zwift Routen-Navi“). Der Lauf-Modus
+  heißt „ZIDEKICK Run“. Neu ist der Name in Titel, Kopfzeile, Steuerung, App-Symbol, Paket
+  (`ZIDEKICK-<Version>.zip`, Vorschlag zum Entpacken: `Dokumente\ZIDEKICK`) und README.
+- Startdateien heißen jetzt „ZIDEKICK starten.cmd“ und „ZIDEKICK Run starten.cmd“ (vorher
+  „Start Navi.cmd“ und „Start Lauf-Navi.cmd“). Verknüpfungen auf die alten Dateien bitte neu anlegen.
+- Steuerung: „ZIDEKICK öffnen“ statt „Navi öffnen“, Knopf „BEENDEN“ statt „Navi beenden“.
+- Zertifikat heißt jetzt „ZIDEKICK …“ und wird beim ersten Start dieser Version einmal neu erzeugt.
+  Wer das alte („Zwift Routen-Navi …“) installiert hat, richtet es über ☰ → „Zertifikat“ neu ein
+  und kann das alte entfernen. Ohne Zertifikat läuft alles wie bisher.
+- Texte in Karte, Planer, Steuerung, Zertifikatsseite, Meldungen und README: Statt „Navi“ heißt es
+  jetzt „ZIDEKICK“, die Kartenseite heißt „Karte“ (Knopf „Karte“ im Planer, „Darstellung der
+  Karte“ in der Steuerung). Routen werden „aktiviert“/„deaktiviert“ statt „im Navi gewählt/abgewählt“.
+- Steuerung: neue Kachel **HUD**. Die Werte-Leiste oben auf der Karte lässt sich ein- und
+  ausblenden; wählbar sind bis zu 5 Werte: Tempo, Leistung, **W/kg** (aktuell oder Ø), **% FTP mit
+  Leistungszone** (farbig wie in Zwift), **Trittfrequenz**, Puls, Gang, Steigung. Die Reihenfolge
+  lässt sich in einer Vorschau per Ziehen mit Finger oder Maus festlegen. Gewicht und FTP
+  kommen aus dem Zwift-Profil. Die Trennstriche zwischen den Werten sind jetzt überall gerade
+  (bei Tempo, Leistung, W/kg und Puls waren sie gebogen).
+- Neu: **Windschatten-Balken** unter dem HUD (in der Steuerung zuschaltbar). Zwift liefert die
+  gesparte Leistung in Watt, die mit dem Tempo hoch drei wächst. Der Balken rechnet das Tempo heraus:
+  Voller Windschatten ist auch in einer langsamen Gruppe (z. B. hinter einem RoboPacer) voll.
+  Hinweise auf der Karte (Abbiegen, Wach halten usw.) rutschen unter den Balken, statt ihn zu verdecken.
+- Steuerung im Lauf-Modus: Die HUD-Kachel meldete „5 Werte gewählt“, obwohl dort nur 4 Werte
+  wählbar sind. Jetzt zählen nur die Werte, die es beim Laufen gibt. Ein neu gewählter Wert kommt
+  vor die reinen Rad-Werte; ist kein Platz mehr, fällt einer davon weg. Der Wert heißt beim Laufen
+  „Schrittfrequenz“ statt „Trittfrequenz“.
+- Zertifikatsseite, Chromebook: Die Anleitung zu „Download blockiert“ beschreibt jetzt den Weg, der
+  tatsächlich nötig ist: Downloadverlauf mit Strg + J öffnen und den Download beim Eintrag über das
+  Menü ⋮ erneut starten. Neu ist der Tipp, sich nach der Einrichtung einmal ab- und wieder
+  anzumelden, falls Chrome weiter „Nicht sicher“ zeigt.
+
+## 0.2.7 – 2026-11-25
+
+- Behoben: Der Pfeil auf der Karte ruckte um rund 50 m vor und zurück, wenn die Uhr des PCs falsch
+  ging (z. B. Windows-Zeit nicht synchronisiert). Das Navi schätzt das Alter von Zwifts Daten jetzt
+  unabhängig von der PC-Uhr und begrenzt die Vorausrechnung, statt sie abzuschalten.
+- Eigene Route: Beim Einstieg mitten in der Route rastet das Navi nach 1 Minute ein, nicht erst nach
+  2 Minuten (die Wartezeit war in Messungen statt in Zeit bemessen).
+- Behoben: Die Automatik bog an manchen Kreuzungen falsch ab, z. B. in Frankreich an der Abzweigung
+  Ventoux Summit / Balloon Field links statt geradeaus. Dort stehen die Möglichkeiten in Zwifts
+  Tabelle nicht von links nach rechts; das Navi ordnet sie jetzt nach Zwifts Abbiegeart (betraf
+  11 Kreuzungen in Watopia und Frankreich).
+- Eigene Route verlassen (z. B. falsch abgebogen): Das Navi führt zurück zu der Stelle, an der man
+  die Route verlassen hat, und rastet dort wieder ein. Bisher konnte es auf ein anderes Stück der
+  Route springen, das zufällig in der Nähe lag, etwa auf den Start oder das Ziel. Ein Sprung weit
+  vor oder zurück gilt erst, wenn man eine Minute auf diesem Stück fährt.
+- Automatik im Kreisel: Ausfahrt verpasst, dann bleibt das Navi im Kreis bis zur Ausfahrt der Route.
+- Behoben: Vor dem Einstieg in eine eigene Route zeigte das Navi „wenden“, wenn man gegen ein
+  späteres Stück der Route stand, obwohl der Weg zum Start geradeaus weiterging. Jetzt zählt vor dem
+  Einstieg nur das Stück am Start.
+- Karte: Am Start der Route zeigt ein Pfeil die Fahrtrichtung. Start und Ziel sind beschriftet
+  („Start“, „Ziel“ mit Zielflagge; bei Runden „Start/Ziel“) statt nur als Kästchen markiert.
+
+## 0.2.6 – 2026-11-24
+
+- Karte: Durchschnittswerte (Tipp auf Tempo, Leistung oder Puls) nur noch mit Ø gekennzeichnet,
+  ohne grüne Hinterlegung.
+- Paket: enthält jetzt dieses Änderungsprotokoll.
+
+## 0.2.5 – 2026-11-23
+
+- Bildschirm bleibt auf Handy, Tablet und Chromebook auch ohne Zertifikat an (winziges, stummes
+  Video im Hintergrund). Braucht der Browser dafür eine Berührung, steht oben links kurz
+  „Einmal tippen, damit der Bildschirm an bleibt“.
+- Zertifikat ist optional (Menü ☰ → „Zertifikat“): nötig für die Installation als App und den
+  sparsameren Weg zum Wachhalten. Ist es eingerichtet, wechselt die Karte von selbst zur sicheren
+  Adresse.
+- Neue Seite `/zertifikat` mit Anleitungen für iPhone/iPad, Android und Chromebook. Sie prüft
+  selbst, ob das Gerät dem Zertifikat vertraut. Für Chromebook gibt es Hinweise zu „Download
+  blockiert“, zur Passwortabfrage und zum neuen Zertifikat-Manager sowie einen Knopf zum Kopieren
+  der Einstellungsadresse.
+- Behoben: Chrome auf Android zeigte trotz installiertem Zertifikat ein rotes X. Die Seiten nutzen
+  jetzt ein vom Navi-Zertifikat ausgestelltes Zertifikat.
+- Karte als App vom Home-Bildschirm (iPhone/iPad): Routenname und ☰ liegen nicht mehr unter der
+  Statusleiste.
+- Routenplaner: Kopf in drei Reihen (Welt und Meine Routen · Name, Schalter „aktiv“ und Knopf
+  „Navi“ · Rückgängig, Runde, Neu und Speichern). Der Schalter wählt die Route im Navi an und ab,
+  „Navi“ führt direkt zur Karte. Die Sportart steht als Etikett links oben in der Karte.
+- Behoben: Vor der Fahrt zeigte die Karte die Route der letzten Zwift-Sitzung statt der im Planer
+  aktivierten.
+
+## 0.2.1 – 2026-11-23
+
+- Automatik auch auf dem Weg zur eigenen Route (Anfahrt), nicht erst auf der Route selbst.
+- Schluckt Zwift einen Tastendruck, drückt das Navi nach einer Sekunde ein zweites Mal.
+- Anfahrt: Der Weg zur Route im Höhenprofil hat die echte Länge; Pfeile an Kreuzungen auch, wenn
+  Zwifts Log kein Abbiegefenster meldet.
+- Paket: Beispielroute „Lightning“ im Planer sowie gelernte Wertungen und Startpunkte als
+  Vorgaben; Version beim Bauen erhöhen (`npm run paket -- patch`).
+- Planer: Routennamen in „Meine Routen“ über die volle Breite.
+
+## 0.1.0 – 0.2.0 – 2026-11-23
+
+- Erste Testversionen: Karte mit Abbiegehinweisen und Höhenprofil, Routenplaner für eigene
+  Routen, Steuerung am Zwift-PC, Abbiegeautomatik (auch im Kreisverkehr und bei drei
+  Abzweigungen), Darstellung Hell/Dunkel/Wie Gerät, Lauf-Navi, Tester-Paket mit eigenem Node.js.

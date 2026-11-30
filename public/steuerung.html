@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>ZIDEKICK</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+  :root {
+    --bg: #f4f6f8; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368;
+    --todo: #f06418; --done: #1a73e8; --ok: #188038; --kom: #d93025;
+  }
+  * { box-sizing: border-box; }
+  /* Kein Warten auf Doppeltipp-Zoom: Knöpfe reagieren auf dem Handy sofort */
+  button, a, input, select, summary { touch-action: manipulation; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  header img { width: 40px; height: 40px; border-radius: 10px; }
+  h1 { margin: 0; font-size: 1.35rem; }
+  .sub { color: var(--muted); font-size: .85rem; }
+  #pill { margin-left: auto; font-size: .78rem; font-weight: 650; padding: 4px 10px; border-radius: 999px; background: var(--line); color: var(--text); white-space: nowrap; }
+  #pill.ok { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
+  #pill.warn { background: color-mix(in srgb, var(--todo) 14%, var(--panel)); color: var(--todo); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  h2 { margin: 0 0 4px; font-size: 1rem; }
+  section > p { margin: 0 0 12px; color: var(--muted); font-size: .88rem; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  button, .btn { font: inherit; cursor: pointer; border-radius: 9px; }
+  .primary { margin-top: 14px; padding: 10px 18px; border: 0; background: var(--todo); color: #ffffff; font-weight: 650; text-decoration: none; display: inline-block; }
+  .ghost { padding: 8px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 10px 18px; background: var(--panel); color: var(--text); min-width: 110px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg.three button { min-width: 92px; padding: 10px 14px; } /* drei nebeneinander passen aufs Handy */
+  .seg button[aria-pressed="true"] { background: var(--todo); color: #ffffff; font-weight: 650; }
+  /* HUD-Werte: Kacheln zum An-/Abwählen, umbrechend */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chips button { border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; background: var(--panel); color: var(--text); }
+  .chips button[aria-pressed="true"] { background: var(--todo); border-color: var(--todo); color: #ffffff; font-weight: 650; }
+  .chips button:disabled { opacity: .45; cursor: default; }
+  .chips[aria-disabled="true"] { opacity: .5; }
+  #hudInfo { margin: 10px 0 0; color: var(--muted); font-size: .82rem; }
+  /* Vorschau der Leiste: Kacheln mit Finger oder Maus verschieben */
+  #hudOrder { display: flex; gap: 0; margin-top: 14px; padding: 4px 6px; border-radius: 12px; background: #263442; color: #ffffff;
+    user-select: none; -webkit-user-select: none; }
+  #hudOrder[hidden] { display: none; }
+  #hudOrder .tile { flex: 1 1 0; min-width: 0; padding: 10px 2px; text-align: center; font-size: .78rem; font-weight: 650; cursor: grab;
+    touch-action: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+  #hudOrder .tile + .tile { border-left: 1px solid rgba(255, 255, 255, .16); }
+  #hudOrder .tile.drag { cursor: grabbing; background: var(--todo); border-radius: 8px; z-index: 1; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); border-left-color: transparent; }
+  #hudOrder .tile:focus-visible { outline: 2px solid var(--todo); outline-offset: -2px; }
+  #hudOrderHint { margin: 6px 0 0; color: var(--muted); font-size: .8rem; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #err { color: var(--kom); font-size: .85rem; min-height: 1.2em; margin-top: 8px; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  li { margin: 3px 0; font-size: .92rem; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; background: var(--bg); padding: 1px 6px; border-radius: 6px; user-select: all; }
+  .hint { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .qrRow { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  #qr svg { display: block; width: 168px; height: 168px; border: 1px solid var(--line); border-radius: 10px; }
+  .qrRow > div:last-child { flex: 1 1 260px; min-width: 0; }
+  .steps { margin: 10px 0 0; padding-left: 20px; }
+  .steps li { margin: 6px 0; font-size: .9rem; }
+  .steps .hint { display: block; margin-top: 2px; }
+  .why { margin-top: 12px; font-size: .85rem; }
+  .why summary { cursor: pointer; color: var(--done); }
+  .why p { color: var(--muted); margin: 6px 0 0; }
+  #logText { margin: 0; height: 220px; overflow: auto; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); font: .76rem/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #logText .warn { color: #b06000; } #logText .error { color: var(--kom); }
+  #logText .t { color: var(--muted); }
+  #logFile { min-width: 0; overflow-wrap: anywhere; } /* langer Pfad bricht um statt seitlich zu überstehen */
+  select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: .9rem; }
+  #ownList { list-style: none; padding: 0; margin: 10px 0 0; max-height: 360px; overflow: auto; }
+  #ownList li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+  #ownList .t { flex: 1; min-width: 0; }
+  #ownList b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ownList small { color: var(--muted); font-size: .8rem; }
+  #ownList li.on b { color: var(--todo); }
+  #ownList button { padding: 8px 14px; }
+  #ownList .goOn { margin-top: 0; }
+  .danger { color: var(--kom); border-color: color-mix(in srgb, var(--kom) 45%, var(--line)); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icon-192.png" alt="">
+    <div>
+      <h1 id="appName">ZIDEKICK</h1>
+      <div class="sub" data-t="Bike Computer for Zwift · Steuerung am Zwift-PC|Bike Computer for Zwift · Control panel on the Zwift PC">Bike Computer for Zwift · Steuerung am Zwift-PC</div>
+    </div>
+    <span id="pill">…</span>
+  </header>
+
+  <section id="account">
+    <h2 data-t="Zwift-Konto|Zwift account">Zwift-Konto</h2>
+    <div id="signedIn" hidden>
+      <div class="row">
+        <span id="who"></span>
+        <button type="button" class="ghost" id="logoutBtn" data-t="Abmelden|Sign out">Abmelden</button>
+      </div>
+    </div>
+    <form id="loginForm" hidden autocomplete="on">
+      <p data-t="ZIDEKICK liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.|ZIDEKICK only reads your own position with it. The password is not stored, only a refresh token on this PC.">
+        ZIDEKICK liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.</p>
+      <label for="user" data-t="E-Mail|E-mail">E-Mail</label>
+      <input id="user" type="email" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" required>
+      <label for="pass" data-t="Passwort|Password">Passwort</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary" data-t="Anmelden|Sign in">Anmelden</button>
+      <div id="err" role="alert"></div>
+    </form>
+    <p id="remoteHint" hidden data-t="Anmelden geht nur direkt am Zwift-PC: dort http://localhost/steuerung öffnen.|Signing in only works directly on the Zwift PC: open http://localhost/steuerung there.">
+      Anmelden geht nur direkt am Zwift-PC.</p>
+  </section>
+
+  <section>
+    <h2 data-t="Sportart|Sport">Sportart</h2>
+    <p data-t="Bestimmt, welche Routen und Straßen ZIDEKICK anbietet. Beim Laufen zeigt es Pace statt Tempo, ohne Leistung, Gang und Abbiegeautomatik.|Decides which routes and roads ZIDEKICK offers. For running it shows pace instead of speed, without power, gear and auto-turn.">
+      Bestimmt, welche Routen und Straßen ZIDEKICK anbietet.</p>
+    <div class="seg" role="group" aria-label="Sportart">
+      <button type="button" data-sport="ride" aria-pressed="false" data-t="🚴 Rad|🚴 Cycling">🚴 Rad</button>
+      <button type="button" data-sport="run" aria-pressed="false" data-t="🏃 Laufen|🏃 Running">🏃 Laufen</button>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-t="Sprache|Language">Sprache</h2>
+    <div class="seg" role="group" aria-label="Sprache / Language">
+      <button type="button" data-lang="de" aria-pressed="false">Deutsch</button>
+      <button type="button" data-lang="en" aria-pressed="false">English</button>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-t="Darstellung der Karte|Map appearance">Darstellung der Karte</h2>
+    <p data-t="Kopf- und Fußleiste der Karte hell oder dunkel. Die Karte selbst bleibt hell. Gilt für alle Geräte.|Header and footer of the map light or dark. The map itself stays light. Applies to all devices.">
+      Kopf- und Fußleiste der Karte hell oder dunkel.</p>
+    <div class="seg three" role="group" aria-label="Darstellung">
+      <button type="button" data-theme="light" aria-pressed="false" data-t="☀ Hell|☀ Light">☀ Hell</button>
+      <button type="button" data-theme="dark" aria-pressed="false" data-t="☾ Dunkel|☾ Dark">☾ Dunkel</button>
+      <button type="button" data-theme="auto" aria-pressed="false" data-t="Wie Gerät|Like device">Wie Gerät</button>
+    </div>
+  </section>
+
+  <section id="hudCard">
+    <h2 data-t="HUD (Werte oben auf der Karte)|HUD (values at the top of the map)">HUD (Werte oben auf der Karte)</h2>
+    <p data-t="Welche Werte die Leiste oben auf der Karte zeigt. Höchstens 5, damit sie auf dem Handy lesbar bleibt. Gilt für alle Geräte.|Which values the bar at the top of the map shows. At most 5, so it stays readable on a phone. Applies to all devices.">
+      Welche Werte die Leiste oben auf der Karte zeigt.</p>
+    <div class="seg" role="group" aria-label="HUD">
+      <button type="button" data-hudshow="1" aria-pressed="false" data-t="Einblenden|Show">Einblenden</button>
+      <button type="button" data-hudshow="0" aria-pressed="false" data-t="Ausblenden|Hide">Ausblenden</button>
+    </div>
+    <div class="chips" id="hudFields" role="group" aria-label="Werte">
+      <button type="button" data-hud="speed" aria-pressed="false" data-t="Tempo|Speed">Tempo</button>
+      <button type="button" data-hud="power" aria-pressed="false" data-ride data-t="Leistung (W)|Power (W)">Leistung (W)</button>
+      <button type="button" data-hud="wkg" aria-pressed="false" data-ride data-t="W/kg|W/kg">W/kg</button>
+      <button type="button" data-hud="ftp" aria-pressed="false" data-ride data-t="% FTP und Zone|% FTP and zone">% FTP und Zone</button>
+      <button type="button" data-hud="cadence" aria-pressed="false" data-t="Trittfrequenz|Cadence">Trittfrequenz</button>
+      <button type="button" data-hud="heartrate" aria-pressed="false" data-t="Puls|Heart rate">Puls</button>
+      <button type="button" data-hud="gear" aria-pressed="false" data-ride data-t="Gang|Gear">Gang</button>
+      <button type="button" data-hud="grade" aria-pressed="false" data-t="Steigung|Gradient">Steigung</button>
+    </div>
+    <div id="hudOrder" role="list" aria-label="Reihenfolge"></div>
+    <p id="hudOrderHint" data-t="Reihenfolge: Kachel mit Finger oder Maus nach links oder rechts ziehen (oder antippen und ← / → drücken).|Order: drag a tile left or right with your finger or mouse (or focus it and press ← / →).">Reihenfolge: Kachel ziehen.</p>
+    <div class="chips" role="group" aria-label="Windschatten">
+      <button type="button" id="hudDraft" aria-pressed="false" data-ride data-t="Windschatten-Balken unter dem HUD|Draft bar below the HUD">Windschatten-Balken unter dem HUD</button>
+    </div>
+    <p id="hudInfo"></p>
+  </section>
+
+  <section>
+    <h2 data-t="ZIDEKICK öffnen|Open ZIDEKICK">ZIDEKICK öffnen</h2>
+    <p data-t="Die Karte läuft auf diesem PC oder auf Handy und Tablet im selben WLAN.|The map runs on this PC or on a phone or tablet in the same Wi-Fi.">Die Karte läuft auf diesem PC oder auf Handy und Tablet im selben WLAN.</p>
+    <a class="btn primary" href="/" style="margin-top:0" data-t="Karte öffnen|Open map">Karte öffnen</a>
+    <a class="btn primary" href="/planer" style="margin-top:0; margin-left:8px; background: var(--done)" data-t="Routenplaner|Route planner">Routenplaner</a>
+  </section>
+
+  <!-- Eigene Routen aus dem Planer direkt fürs Navi wählen -->
+  <section id="ownBox">
+    <h2 data-t="Meine Routen|My routes">Meine Routen</h2>
+    <p data-t="Im Planer gespeicherte Strecken. „▶ Fahren“ aktiviert sie, dann die Karte öffnen und zum Start (Flagge) fahren.|Routes saved in the planner. “▶ Ride” activates one; then open the map and ride to the start (flag).">
+      Im Planer gespeicherte Strecken.</p>
+    <div class="row" id="ownSortRow" style="gap:8px">
+      <span class="hint" style="margin:0" data-t="Sortieren:|Sort:">Sortieren:</span>
+      <select id="ownSortBy" aria-label="Sortieren"></select>
+      <button type="button" class="ghost" id="ownSortDir" style="min-width:44px">↑</button>
+    </div>
+    <ul id="ownList"></ul>
+    <div id="ownMsg" class="hint" role="status"></div>
+  </section>
+
+  <!-- Aufs Handy: QR-Code und Anleitung für die einmalige Zertifikatswarnung -->
+  <section id="lanBox" hidden>
+    <h2 data-t="Aufs Handy oder Tablet|On your phone or tablet">Aufs Handy oder Tablet</h2>
+    <p data-t="Handy ins selbe WLAN wie diesen PC, dann den Code mit der Kamera scannen.|Connect the phone to the same Wi-Fi as this PC, then scan the code with the camera.">
+      Handy ins selbe WLAN wie diesen PC, dann den Code mit der Kamera scannen.</p>
+    <div class="qrRow">
+      <div id="qr" aria-hidden="true"></div>
+      <div>
+        <div><code id="lanMain"></code></div>
+        <ol class="steps">
+          <li data-t="Code scannen und den Link öffnen.|Scan the code and open the link.">Code scannen und den Link öffnen.</li>
+          <li><span data-t="Fertig: Der Bildschirm bleibt von selbst an.|Done: the screen stays on by itself.">Fertig: Der Bildschirm bleibt von selbst an.</span></li>
+          <li><span data-t="Optional, für ein App-Symbol: erst im Menü ☰ der Karte das „Zertifikat“ einrichten, dann Browser-Menü ⋮ →|Optional, for an app icon: first set up the “Certificate” in the map’s menu ☰, then browser menu ⋮ →">Optional, für ein App-Symbol: erst das Zertifikat einrichten, dann Browser-Menü ⋮ →</span>
+            <b data-t="„Zum Startbildschirm hinzufügen“|“Add to Home screen”">„Zum Startbildschirm hinzufügen“</b>.
+            <span class="hint" data-t="iPhone/iPad: Teilen → „Zum Home-Bildschirm“.|iPhone/iPad: Share → “Add to Home Screen”.">iPhone/iPad: Teilen → „Zum Home-Bildschirm“.</span></li>
+        </ol>
+      </div>
+    </div>
+    <details class="why">
+      <summary data-t="Warum ein Zertifikat? Ist das sicher?|Why a certificate? Is it safe?">Warum ein Zertifikat? Ist das sicher?</summary>
+      <p data-t="Den Bildschirm hält die Karte auch ohne Zertifikat wach. Für die Installation als App und den sparsameren Weg zum Wachhalten braucht die Seite aber eine verschlüsselte Verbindung. Das Zertifikat dafür stellt ZIDEKICK auf diesem PC selbst aus und begrenzt es auf die Adressen dieses PCs: Für andere Seiten erkennt das Handy es nicht an. Ändert sich die Adresse des PCs, bleibt die Karte bei http, bis es neu eingerichtet ist. Ohne Zertifikat geht es auch: Die Seite über https öffnen und die Warnung des Browsers bestätigen.|The map keeps the screen awake even without a certificate. For installing it as an app and the more economical way of keeping it awake the page needs an encrypted connection, though. ZIDEKICK on this PC issues the certificate for it itself and limits it to this PC’s addresses: the phone does not accept it for any other site. If the PC’s address changes, the map stays on http until it is set up again. It also works without a certificate: open the page via https and confirm the browser warning.">…</p>
+      <p><a href="/zertifikat" data-t="Zur Einrichtung des Zertifikats|To the certificate setup">Zur Einrichtung des Zertifikats</a></p>
+    </details>
+    <div id="lanMore" class="hint" hidden></div>
+  </section>
+
+  <!-- Protokoll und Beenden: nur am Zwift-PC; das Navi läuft ohne eigenes Fenster -->
+  <section id="logBox" hidden>
+    <h2 data-t="Protokoll|Log">Protokoll</h2>
+    <p data-t="Was ZIDEKICK im Hintergrund meldet. Bei Fehlern bitte „Kopieren“ und den Text mitschicken.|What ZIDEKICK reports in the background. For bug reports please use “Copy” and send the text along.">
+      Was ZIDEKICK im Hintergrund meldet.</p>
+    <pre id="logText" tabindex="0" aria-live="off"></pre>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="ghost" id="logCopy" data-t="Kopieren|Copy">Kopieren</button>
+      <span class="hint" id="logFile" style="margin-top:0"></span>
+      <button type="button" class="ghost danger" id="quitBtn" data-t="BEENDEN|QUIT" style="margin-left:auto">BEENDEN</button>
+    </div>
+  </section>
+  <section id="quitBox" hidden>
+    <h2 data-t="ZIDEKICK beendet|ZIDEKICK stopped">ZIDEKICK beendet</h2>
+    <p data-t="Neu starten: „ZIDEKICK starten.cmd“ doppelklicken.|To start again: double-click “ZIDEKICK starten.cmd”.">Neu starten: „ZIDEKICK starten.cmd“ doppelklicken.</p>
+  </section>
+
+  <div class="hint" id="footNote"></div>
+</main>
+
+<script src="/ownsort.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const EN = document.documentElement.lang === 'en';
+const tx = (de, en) => EN ? en : de;
+const PAGE_SPORT = document.documentElement.dataset.sport || 'ride', PAGE_LANG = document.documentElement.lang || 'de';
+// Feste Texte: data-t="Deutsch|English"
+for (const el of document.querySelectorAll('[data-t]')) {
+    const [de, en] = el.dataset.t.split('|');
+    el.textContent = EN ? en : de;
+}
+$('appName').textContent = document.title;
+
+let local = false;
+async function post(url, body) {
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+    return {ok: r.ok, j: await r.json().catch(() => ({}))};
+}
+
+function show(s) {
+    if ((s.sport && s.sport !== PAGE_SPORT) || (s.lang && s.lang !== PAGE_LANG)) { location.reload(); return; }
+    const pill = $('pill');
+    if (s.mode === 'demo') { pill.textContent = 'Demo'; pill.className = 'warn'; }
+    else if (!s.auth) { pill.textContent = tx('Nicht angemeldet', 'Not signed in'); pill.className = 'warn'; }
+    else if (s.riding) { pill.textContent = tx(PAGE_SPORT === 'run' ? 'Läuft gerade' : 'Fährt gerade', PAGE_SPORT === 'run' ? 'Running now' : 'Riding now'); pill.className = 'ok'; }
+    else { pill.textContent = tx('Angemeldet', 'Signed in'); pill.className = 'ok'; }
+    const signed = !!s.auth && s.mode !== 'demo';
+    $('signedIn').hidden = !signed;
+    $('who').textContent = s.user ? tx('Angemeldet als ', 'Signed in as ') + s.user : tx('Angemeldet', 'Signed in');
+    $('logoutBtn').hidden = !local;
+    $('loginForm').hidden = signed || !local || s.mode === 'demo';
+    $('remoteHint').hidden = signed || local || s.mode === 'demo';
+    if (s.mode === 'demo') $('account').querySelector('h2').textContent = tx('Zwift-Konto (im Demo nicht nötig)', 'Zwift account (not needed in demo)');
+    for (const b of document.querySelectorAll('[data-sport]')) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.sport === s.sport));
+    for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === s.lang));
+    for (const b of document.querySelectorAll('button[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === (s.theme || 'light')));
+    if (s.hud) showHud(s.hud);
+}
+
+// HUD: ein-/ausblenden, Werte an-/abwählen (höchstens HUD_MAX), Windschatten-Balken
+const HUD_MAX = 5;
+let hud = null;
+if (PAGE_SPORT === 'run') document.querySelector('[data-hud="cadence"]').textContent = tx('Schrittfrequenz', 'Step rate');
+function showHud(h) {
+    hud = h;
+    for (const b of document.querySelectorAll('[data-hudshow]')) b.setAttribute('aria-pressed', String((b.dataset.hudshow === '1') === h.show));
+    const run = PAGE_SPORT === 'run', full = visibleFields(h, run).length >= HUD_MAX;
+    for (const b of document.querySelectorAll('[data-hud]')) {
+        const on = h.fields.includes(b.dataset.hud);
+        b.setAttribute('aria-pressed', String(on));
+        b.hidden = run && 'ride' in b.dataset;
+        b.disabled = !h.show || (!on && full);
+    }
+    $('hudDraft').setAttribute('aria-pressed', String(h.draft));
+    $('hudDraft').hidden = run;
+    $('hudDraft').disabled = !h.show;
+    $('hudFields').setAttribute('aria-disabled', String(!h.show));
+    const info = [];
+    if (full) info.push(tx(`${HUD_MAX} Werte gewählt – für einen weiteren erst einen abwählen.`, `${HUD_MAX} values chosen – deselect one to add another.`));
+    if (!run && (h.fields.includes('wkg') || h.fields.includes('ftp')))
+        info.push(tx('W/kg und % FTP nutzen Gewicht und FTP aus deinem Zwift-Profil. Tipp auf W/kg auf der Karte zeigt den Durchschnitt.',
+            'W/kg and % FTP use weight and FTP from your Zwift profile. Tap W/kg on the map for the average.'));
+    if (h.fields.includes('cadence')) info.push(run ? tx('Schrittfrequenz nur mit Footpod bzw. Laufband, das sie liefert.', 'Step rate only with a footpod or treadmill that provides it.')
+        : tx('Trittfrequenz nur mit Sensor bzw. Trainer, der sie liefert.', 'Cadence only with a sensor or trainer that provides it.'));
+    if (!run && h.draft) info.push(tx('Windschatten: Der Balken ist bei vollem Windschatten voll, auch in einer langsamen Gruppe.', 'Draft: the bar is full in full draft, even in a slow group.'));
+    $('hudInfo').textContent = info.join(' ');
+    $('hudInfo').hidden = !info.length;
+    showOrder(h, run);
+}
+
+// Vorschau der Leiste in der gewählten Reihenfolge. Ziehen (Zeiger-Ereignisse: Finger, Maus, Stift)
+// verschiebt eine Kachel; beim Loslassen wird die neue Reihenfolge gespeichert.
+const HUD_LABEL = {speed: tx('Tempo', 'Speed'), power: 'Watt', wkg: 'W/kg', ftp: '% FTP', cadence: tx('Kadenz', 'Cadence'),
+    heartrate: tx('Puls', 'HR'), gear: tx('Gang', 'Gear'), grade: tx('Steigung', 'Grade')};
+let orderKey = '', dragging = null;
+function visibleFields(h, run) { return h.fields.filter(f => !(run && document.querySelector(`[data-hud="${f}"]`)?.dataset.ride != null)); }
+function showOrder(h, run) {
+    const box = $('hudOrder'), vis = visibleFields(h, run);
+    box.hidden = $('hudOrderHint').hidden = !h.show || vis.length < 2;
+    const key = vis.join(',');
+    if (dragging || key === orderKey) return; // während des Ziehens nicht neu aufbauen
+    orderKey = key;
+    box.replaceChildren(...vis.map(f => {
+        const t = document.createElement('div');
+        t.className = 'tile'; t.dataset.f = f; t.textContent = HUD_LABEL[f] || f;
+        t.setAttribute('role', 'listitem'); t.tabIndex = 0;
+        return t;
+    }));
+}
+function saveOrder() {
+    const run = PAGE_SPORT === 'run', order = [...$('hudOrder').children].map(t => t.dataset.f);
+    // Im Lauf-Modus ausgeblendete Werte (nur Rad) bleiben gewählt, hinten angehängt
+    const fields = [...order, ...hud.fields.filter(f => !order.includes(f))];
+    if (fields.join() !== hud.fields.join()) saveHud({fields});
+}
+$('hudOrder').addEventListener('pointerdown', ev => {
+    const t = ev.target.closest('.tile');
+    if (!t || !hud) return;
+    ev.preventDefault();
+    t.setPointerCapture(ev.pointerId);
+    dragging = {t, x0: ev.clientX, moved: false};
+    t.classList.add('drag');
+});
+$('hudOrder').addEventListener('pointermove', ev => {
+    const d = dragging;
+    if (!d) return;
+    const box = $('hudOrder'), t = d.t;
+    t.style.transform = `translateX(${ev.clientX - d.x0}px)`;
+    // Über die Mitte des Nachbarn gezogen: Plätze tauschen, Versatz neu bezogen
+    const prev = t.previousElementSibling, next = t.nextElementSibling;
+    const mid = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+    if (next && ev.clientX > mid(next)) { const w = next.getBoundingClientRect().width; box.insertBefore(next, t); d.x0 += w; d.moved = true; }
+    else if (prev && ev.clientX < mid(prev)) { const w = prev.getBoundingClientRect().width; box.insertBefore(t, prev); d.x0 -= w; d.moved = true; }
+    t.style.transform = `translateX(${ev.clientX - d.x0}px)`;
+});
+function endDrag() {
+    const d = dragging;
+    if (!d) return;
+    d.t.classList.remove('drag'); d.t.style.transform = '';
+    dragging = null;
+    orderKey = [...$('hudOrder').children].map(t => t.dataset.f).join(',');
+    if (d.moved) saveOrder();
+}
+$('hudOrder').addEventListener('pointerup', endDrag);
+$('hudOrder').addEventListener('pointercancel', endDrag);
+// Tastatur: Kachel fokussieren, ← / → verschiebt sie
+$('hudOrder').addEventListener('keydown', ev => {
+    const t = ev.target.closest('.tile');
+    if (!t || !['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
+    ev.preventDefault();
+    if (ev.key === 'ArrowLeft' && t.previousElementSibling) t.parentNode.insertBefore(t, t.previousElementSibling);
+    else if (ev.key === 'ArrowRight' && t.nextElementSibling) t.parentNode.insertBefore(t.nextElementSibling, t);
+    else return;
+    t.focus();
+    orderKey = [...$('hudOrder').children].map(x => x.dataset.f).join(',');
+    saveOrder();
+});
+const saveHud = patch => post('/api/settings', {hud: patch}).then(({j}) => j.hud && showHud(j.hud));
+for (const b of document.querySelectorAll('[data-hudshow]')) b.addEventListener('click', () => saveHud({show: b.dataset.hudshow === '1'}));
+for (const b of document.querySelectorAll('[data-hud]')) b.addEventListener('click', () => {
+    if (!hud) return;
+    const f = b.dataset.hud, run = PAGE_SPORT === 'run';
+    if (hud.fields.includes(f)) return saveHud({fields: hud.fields.filter(x => x !== f)});
+    // Im Lauf-Modus zählen nur die sichtbaren Werte. Der neue kommt vor die ausgeblendeten (nur Rad);
+    // wird es zu viel, fällt hinten ein ausgeblendeter weg.
+    const vis = visibleFields(hud, run);
+    saveHud({fields: [...vis, f, ...hud.fields.filter(x => !vis.includes(x))].slice(0, HUD_MAX)});
+});
+$('hudDraft').addEventListener('click', () => hud && saveHud({draft: !hud.draft}));
+
+for (const b of document.querySelectorAll('button[data-sport]')) b.addEventListener('click', () => post('/api/settings', {sport: b.dataset.sport}));
+for (const b of document.querySelectorAll('button[data-lang]')) b.addEventListener('click', () => post('/api/settings', {lang: b.dataset.lang}));
+for (const b of document.querySelectorAll('button[data-theme]')) b.addEventListener('click', () => post('/api/settings', {theme: b.dataset.theme}));
+
+$('loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    $('err').textContent = tx('Anmeldung läuft …', 'Signing in …');
+    try {
+        const {ok, j} = await post('/api/login', {username: $('user').value, password: $('pass').value});
+        $('pass').value = '';
+        $('err').textContent = ok ? '' : (j.error || tx('Anmeldung fehlgeschlagen', 'Sign-in failed'));
+        if (ok) show({...last, auth: true, user: j.user});
+    } catch { $('err').textContent = tx('ZIDEKICK nicht erreichbar', 'ZIDEKICK not reachable'); }
+});
+$('logoutBtn').addEventListener('click', async () => {
+    if (!confirm(tx('Vom Zwift-Konto abmelden? Das gespeicherte Token auf diesem PC wird gelöscht.', 'Sign out of the Zwift account? The token stored on this PC is deleted.'))) return;
+    await post('/api/logout');
+    show({...last, auth: false, user: null});
+});
+
+// --- Meine Routen: aus dem Planer, sortierbar wie dort, mit „▶ Fahren“ direkt fürs Navi ---
+let worldNames = {};
+const compareOwn = ownSort({select: $('ownSortBy'), dirBtn: $('ownSortDir'), tx, worldName: w => String(worldNames[w] || w), onChange: () => listOwn()});
+const kmOf = cm => (cm / 1e5).toLocaleString(EN ? 'en' : 'de', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
+async function listOwn() {
+    let routes;
+    try { ({routes} = await (await fetch('/api/own')).json()); } catch { return; }
+    const mine = (routes || []).filter(r => (r.sport || 'ride') === PAGE_SPORT).sort(compareOwn);
+    const ul = $('ownList'); ul.textContent = '';
+    $('ownSortRow').hidden = mine.length < 2;
+    if (!mine.length) {
+        const li = document.createElement('li');
+        li.textContent = tx('Noch keine gespeicherten Routen – im Routenplaner anlegen.', 'No saved routes yet – create one in the route planner.');
+        ul.append(li); return;
+    }
+    for (const r of mine) {
+        const li = document.createElement('li'); if (r.active) li.className = 'on';
+        const t = document.createElement('div'); t.className = 't';
+        const b = document.createElement('b'); b.textContent = r.name;
+        const s = document.createElement('small');
+        s.textContent = `${worldNames[r.world] || r.world} · ${kmOf(r.distance)} · ${Math.round(r.ascent / 100)} m${r.loop ? tx(' · Runde', ' · loop') : ''}`;
+        t.append(b, s);
+        // Aktive Route: orange gefüllt; nochmal tippen wählt sie im Navi wieder ab
+        const go = document.createElement('button'); go.type = 'button';
+        go.className = r.active ? 'btn primary goOn' : 'ghost';
+        go.textContent = r.active ? tx('▶ Aktiv', '▶ Active') : tx('▶ Fahren', '▶ Ride');
+        go.title = r.active ? tx('Gerade aktiv – tippen zum Deaktivieren', 'Currently active – tap to deactivate') : tx('Als Route aktivieren', 'Activate as route');
+        go.addEventListener('click', async () => {
+            if (r.active) {
+                if (!confirm(tx(`„${r.name}“ deaktivieren? ZIDEKICK folgt dann wieder der in Zwift gewählten Route.`,
+                    `Deactivate “${r.name}”? ZIDEKICK then follows the route picked in Zwift again.`))) return;
+                const {ok, j} = await post('/api/select', {hash: null});
+                $('ownMsg').textContent = ok ? tx(`„${r.name}“ ist deaktiviert.`, `“${r.name}” is deactivated.`) : (j.error || tx('Deaktivieren fehlgeschlagen', 'Could not deactivate'));
+            } else {
+                const {ok, j} = await post('/api/select', {own: r.id});
+                $('ownMsg').textContent = ok
+                    ? tx(`„${r.name}“ ist aktiv – Karte öffnen, zum Start (Flagge) fahren und los.`, `“${r.name}” is active – open the map, ride to the start (flag) and go.`)
+                    : (j.error || tx('Auswahl fehlgeschlagen', 'Could not pick the route'));
+            }
+            listOwn();
+        });
+        li.append(t, go); ul.append(li);
+    }
+}
+fetch('/api/plan/worlds').then(r => r.json()).then(r => { for (const w of r.worlds || []) worldNames[w.world] = w.name; })
+    .catch(() => {}).finally(listOwn);
+// Zurück aus Planer oder Karte: Liste und Auswahl auffrischen
+document.addEventListener('visibilitychange', () => { if (!document.hidden) listOwn(); });
+
+let last = {};
+fetch('/api/status').then(r => r.json()).then(s => {
+    local = !!s.local; last = s; show(s);
+    // Adressen fürs Handy im Heimnetz: die erste als QR-Code, weitere (z. B. zweiter Netzadapter) darunter
+    // http: öffnet ohne Warnung; ist das Zertifikat auf dem Gerät eingerichtet, wechselt die Karte selbst zu https
+    const urls = (s.lan || []).map(ip => `http://${ip}:${s.port}`);
+    $('lanBox').hidden = !urls.length;
+    if (urls.length) {
+        $('lanMain').textContent = urls[0];
+        import('/qr.js').then(q => { $('qr').innerHTML = q.qrSvg(urls[0]); }).catch(() => {});
+        if (urls.length > 1) {
+            $('lanMore').hidden = false;
+            $('lanMore').textContent = tx('Klappt der Code nicht, eine dieser Adressen probieren: ', 'If the code does not work, try one of these addresses: ') + urls.slice(1).join(' · ');
+        }
+    }
+    if (local) startLog();
+    $('footNote').textContent = s.readOnly
+        ? tx('Nur-Lesen-Modus: ZIDEKICK drückt keine Tasten in Zwift.', 'Read-only mode: ZIDEKICK presses no keys in Zwift.')
+        : tx('ZIDEKICK liest nur. Einzige Ausnahme: Es drückt ← / → / ↓ am Zwift-PC, wenn du das auf der Karte antippst oder die Abbiegeautomatik einschaltest.',
+            'ZIDEKICK only reads. The only exception: it presses ← / → / ↓ on the Zwift PC when you tap that on the map or switch on auto-turn.');
+});
+// Protokoll: alle 2 s neue Zeilen holen und unten anhängen (nur scrollen, wenn man schon unten ist)
+let logSince = 0, logTimer = null;
+function startLog() {
+    $('logBox').hidden = false;
+    const pre = $('logText');
+    const pull = async () => {
+        try {
+            const j = await (await fetch('/api/log?since=' + logSince)).json();
+            if (j.file) $('logFile').textContent = j.file;
+            if (!j.lines || !j.lines.length) return;
+            const atEnd = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
+            for (const l of j.lines) {
+                const row = document.createElement('div');
+                if (l.lvl !== 'log') row.className = l.lvl;
+                const t = document.createElement('span'); t.className = 't'; t.textContent = l.t.slice(11) + '  ';
+                row.append(t, l.text);
+                pre.appendChild(row);
+                logSince = l.n;
+            }
+            while (pre.childElementCount > 600) pre.firstChild.remove();
+            if (atEnd) pre.scrollTop = pre.scrollHeight;
+        } catch { /* Navi gerade nicht erreichbar */ }
+    };
+    pull(); logTimer = setInterval(pull, 2000);
+}
+$('logCopy').addEventListener('click', async () => {
+    const text = [...$('logText').children].map(r => r.textContent).join('\n');
+    try { await navigator.clipboard.writeText(text); $('logCopy').textContent = tx('Kopiert ✓', 'Copied ✓'); }
+    catch { const r = document.createRange(); r.selectNodeContents($('logText')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    setTimeout(() => { $('logCopy').textContent = tx('Kopieren', 'Copy'); }, 2000);
+});
+$('quitBtn').addEventListener('click', async () => {
+    if (!confirm(tx('ZIDEKICK beenden? Karte und Handy-Anzeige gehen dann aus.', 'Quit ZIDEKICK? The map and phone display will stop.'))) return;
+    try { await post('/api/quit'); } catch { /* beendet sich gerade */ }
+    clearInterval(logTimer); es.close();
+    for (const sec of document.querySelectorAll('main > section')) sec.hidden = true;
+    $('quitBox').hidden = false;
+    $('pill').textContent = tx('Beendet', 'Stopped'); $('pill').className = 'warn';
+});
+const es = new EventSource('/api/events');
+es.onmessage = ev => { last = {...last, ...JSON.parse(ev.data)}; show(last); };
+</script>
+</body>
+</html>

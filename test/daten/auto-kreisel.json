@@ -1,0 +1,320 @@
+{
+ "route": "Almost Flat",
+ "autoOn": 1795160378912,
+ "decisions": [
+  {
+   "t": 1795161111197,
+   "junction": "81|true|810002|0.2521234814",
+   "zt": [
+    "left_turn",
+    "straight"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Ciudad La Cumbre",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Ciudad La Cumbre) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795161137319,
+   "junction": "78|false|780002|0.5456047911",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Ciudad La Cumbre",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Ciudad La Cumbre) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162340834,
+   "junction": "149|false|1490003|0.4224301142",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „Jungle Ruins“ genommen statt „geradeaus“ (Radio Tower).",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795162461435,
+   "junction": "149|false|1490003|0.4224301142",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „Jungle Ruins“ genommen statt „geradeaus“ (Radio Tower).",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795162513693,
+   "junction": "149|false|1490003|0.4224301142",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Radio Tower) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162537795,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Jungle Ruins",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Jungle Ruins) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162555889,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Radio Tower) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162569949,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Jungle Ruins",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Jungle Ruins) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162586052,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Radio Tower) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162600114,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Jungle Ruins",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Jungle Ruins) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795162618204,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „Jungle Ruins“ genommen statt „links“ (Radio Tower).",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795163315480,
+   "junction": "149|false|1490004|0.0711231821",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Radio Tower) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795164379949,
+   "junction": "133|true|1330000|0.9627746564",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Ciudad la Cumbre",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Ciudad la Cumbre) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795164492334,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „Radio Tower“ genommen.",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795164500372,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": null,
+   "want": null,
+   "label": null,
+   "reason": "Weg der Route an dieser Kreuzung unklar – bitte selbst wählen.",
+   "zwift": null,
+   "takenByZwift": false
+  },
+  {
+   "t": 1795164516473,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Radio Tower) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795164524500,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": null,
+   "want": null,
+   "label": null,
+   "reason": "Weg der Route an dieser Kreuzung unklar – bitte selbst wählen.",
+   "zwift": null,
+   "takenByZwift": false
+  },
+  {
+   "t": 1795164528513,
+   "junction": "174|false|1740000|0.2935705303",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Jungle Ruins",
+   "reason": null,
+   "zwift": "Zwift hat „Radio Tower“ genommen statt „geradeaus“ (Jungle Ruins).",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795164576716,
+   "junction": "174|false|1740001|0.7517666667",
+   "zt": [
+    "left_turn",
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Radio Tower",
+   "reason": null,
+   "zwift": "Zwift hat „Fuego Flats“ genommen statt „links“ (Radio Tower).",
+   "takenByZwift": false
+  },
+  {
+   "t": 1795164878190,
+   "junction": "149|true|1490006|0.5837729906",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Fuego Flats",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Fuego Flats) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795165838083,
+   "junction": "78|false|780001|0.292639",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Desert Flats",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Desert Flats) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795166717631,
+   "junction": "81|false|810004|0.979862244",
+   "zt": [
+    "left_turn",
+    "straight"
+   ],
+   "key": "right",
+   "want": "geradeaus",
+   "label": "Desert Turnaround",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Desert Turnaround) genommen.",
+   "takenByZwift": true
+  }
+ ]
+}

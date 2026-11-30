@@ -1,0 +1,468 @@
+# ZIDEKICK – Bike Computer for Zwift
+
+**Deutsch** · [English](README.en.md)
+
+Eine Navigationskarte, die neben Zwift und der Companion App läuft. Sie zeigt die gewählte Route,
+den eigenen Standort, den gefahrenen Teil und die Reststrecke. Bei Rundkursen beginnt die Anzeige
+mit jeder neuen Runde von vorn.
+
+Die App sendet keine Fahrdaten an Zwift. Sie liest nur, mit einer Ausnahme: Auf Wunsch drückt sie
+am Zwift-PC die Pfeiltasten zum Abbiegen und Wenden (siehe unten; abschaltbar).
+
+## Starten
+
+1. `ZIDEKICK starten.cmd` doppelklicken. ZIDEKICK läuft dann ohne eigenes Fenster im Hintergrund; das
+   kurz sichtbare Startfenster schließt sich von selbst. Ein zweiter Doppelklick öffnet nur die
+   Steuerung. Beenden: in der Steuerung ganz unten „BEENDEN“. Klappt der Start nicht, bleibt
+   das Fenster mit den letzten Protokollzeilen offen. (`npm start` startet wie bisher im Vordergrund
+   mit Ausgabe im Fenster.)
+2. Im Browser öffnet sich die **Steuerung** (`http://localhost:8787/steuerung`). Dort einmal mit
+   dem Zwift-Konto anmelden und Rad oder Laufen sowie die Sprache wählen.
+3. Aufs Handy oder Tablet im selben WLAN: In der Steuerung unter „Aufs Handy oder Tablet“ den
+   QR-Code mit der Kamera scannen und der Anleitung daneben folgen (Zertifikat einmal einrichten,
+   damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Die Adresse steht auch im Startfenster
+   unter „Im Heimnetz“. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
+   Node.js im privaten Netz.
+
+Ohne Zwift ansehen: `npm run demo` zeigt eine simulierte Fahrt auf `http://localhost:8787`.
+Eine andere Route wählt `node src/server.mjs --demo <Routen-ID>`.
+
+### Paket für Tester
+
+`npm run paket` baut `dist/ZIDEKICK-<Version>.zip` zum Weitergeben. Darin ist ein eigenes
+Node.js (die `node.exe` dieses PCs), Tester müssen also nichts installieren: entpacken,
+„ZIDEKICK starten.cmd“ doppelklicken. „Demo ohne Zwift.cmd“ startet die Demo, „Tipps für den Start.txt“
+erklärt die Schritte (Firewall-Freigabe, Anmeldung, QR-Code, Tipp „Zulassen“ gegen die
+Windows-Rückfrage bei jedem Start). Nicht im Paket: `data/` (Anmeldung, eigene Routen, Mitschriften; Gelerntes nur als Vorgaben, siehe unten), `test/`
+und `tools/`. Kartendaten aus Zwift sind nicht dabei: Jeder Rechner erzeugt sie beim ersten Start
+selbst aus seiner Zwift-Installation (siehe „Zählung und Routenauswahl“). Die Version im Dateinamen kommt aus
+`package.json`.
+
+Aus dem eigenen `data/` kommt in den Ordner `vorgaben/` des Pakets: die gelernten Lagen der
+Wertungen (`wertungen.json`), die gelernten Startpunkte der Zwift-Routen (`startpunkte.json`) und
+die eigene Route „Lightning“ als Beispiel für den Planer (Liste `SAMPLE_ROUTES` in
+`tools/make-package.mjs`). Darin stehen nur Straßen und Stellen, keine persönlichen Angaben.
+ZIDEKICK liest die Vorgaben zusätzlich zu seinem `data/`: Selbst Gelerntes geht vor, und gespeichert
+wird nur selbst Gelerntes, sodass ein neueres Paket seine Vorgaben ergänzen kann. Die
+Beispielroute kommt nur beim allerersten Start in den Planer; im Planer gelöscht, bleibt sie weg.
+
+Mit `npm run paket -- patch` wird sie vorher um eins erhöht (0.1.0 → 0.1.1);
+`minor` ergibt 0.2.0, `major` 1.0.0, und `npm run paket -- 0.3.0` setzt sie direkt.
+
+Änderungen stehen in `CHANGELOG.md` (kommt mit ins Paket). Neue Einträge gehören unter
+„Unveröffentlicht“, mit einer Zeile `Vorschlag: <Version>`. Beim Bauen mit Versionsangabe wird
+daraus die neue Version mit Datum. Ohne Angabe weist der Paketbau auf offene Einträge und den
+Vorschlag hin.
+
+### Steuerung
+
+Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
+
+- **Zwift-Konto:** anmelden und abmelden (nur direkt am Zwift-PC).
+- **Sportart:** Rad oder Laufen. ZIDEKICK bietet dann die passenden Routen und Straßen an
+  (siehe „Laufen“). Eine gewählte Route und die Automatik werden beim Wechsel zurückgesetzt.
+- **Sprache:** Deutsch oder English. Das gilt für Karte und Steuerung, auch für Meldungen der
+  Automatik.
+- **Darstellung der Karte:** Hell, Dunkel oder Wie Gerät. Bei „Dunkel“ werden Kopfzeile,
+  Höhenprofil und die Tasten auf der Karte schiefergrau wie die Werte-Leiste; die Karte selbst
+  bleibt hell. „Wie Gerät“ folgt dem hellen oder dunklen Modus von Handy oder PC. Gilt für alle
+  Geräte und wechselt sofort, ohne Neuladen.
+- **HUD (Werte oben auf der Karte):** einblenden oder ausblenden und bis zu 5 Werte wählen: Tempo,
+  Leistung, W/kg, % FTP mit Leistungszone (farbig wie in Zwift: Z1 grau, Z2 blau, Z3 grün, Z4 gelb,
+  Z5 orange, Z6 rot), Trittfrequenz, Puls, Gang, Steigung. Die Reihenfolge legst du in der Vorschau
+  darunter fest: Kachel mit Finger oder Maus nach links oder rechts ziehen. W/kg und % FTP rechnen mit Gewicht und
+  FTP aus deinem Zwift-Profil (alle 10 Minuten neu gelesen). Tempo, Leistung, W/kg und Puls zeigen
+  nach einem Tipp den Durchschnitt (Ø). Dazu wahlweise ein schmaler **Windschatten-Balken** unter der
+  Leiste. Zwift liefert dafür die gesparte Leistung in Watt; der Balken rechnet das Tempo heraus, damit
+  voller Windschatten auch in einer langsamen Gruppe voll angezeigt wird. Gilt für alle Geräte.
+- **Meine Routen:** die im Planer gespeicherten Strecken, sortierbar wie im Planer (die Wahl gilt
+  für beide). „▶ Fahren“ aktiviert eine Strecke direkt, ohne den Planer zu öffnen; dann die
+  Karte öffnen und zum Start (Flagge) fahren. Die gewählte Strecke ist orange („▶ Aktiv“, auch im
+  Planer); nochmal tippen deaktiviert sie, dann folgt ZIDEKICK wieder der Zwift-Route. Geht auch
+  während der Fahrt (Strecke in derselben Welt; die Automatik schaltet sich beim Wechsel aus).
+- **Protokoll** (ganz unten, nur am Zwift-PC): alles, was ZIDEKICK meldet, laufend aktualisiert.
+  „Kopieren“ legt es für Fehlerberichte in die Zwischenablage. Es steht auch in
+  `data/protokoll.log` (ZIDEKICK Run und andere Ports: `data/protokoll-<Port>.log`; ab 2 MB wird die
+  Datei als `.alt.log` beiseitegelegt). Daneben „BEENDEN“.
+
+Die Wahl wird in `data/einstellungen.json` gespeichert und gilt beim nächsten Start wieder. Offene
+Karten auf Handy oder PC laden sich nach einem Wechsel von Sportart oder Sprache von selbst neu. Diese
+Einstellungen lassen sich auch vom Handy aus umstellen, die Anmeldung nicht. Beim Start öffnet sich die Steuerung
+automatisch; `--ohne-fenster` verhindert das. Demo-Server speichern keine Einstellungen.
+
+### Routenplaner
+
+`http://localhost:8787/planer` (Knopf „Routenplaner“ in der Steuerung, geht auch vom Tablet):
+eigene Routen per Klick planen, ähnlich wie in Komoot.
+
+- **Klick** auf eine Straße setzt einen Wegpunkt. Er rastet auf der nächsten befahrbaren Straße ein
+  (höchstens 200 m daneben). Ein Klick auf die geplante Strecke fügt den Punkt dort ein, sonst kommt
+  er ans Ende.
+- **Ziehen** verschiebt einen Wegpunkt; Ziehen daneben bewegt die Karte. **Doppelklick** auf einen
+  Wegpunkt löscht ihn. Dazu gibt es „Rückgängig“ und „Runde“ (zurück zum ersten Punkt).
+- Zwischen den Punkten nimmt der Planer den kürzesten Weg über Zwifts Straßennetz. Er nutzt nur
+  Abzweigungen, die Zwift an Kreuzungen anbietet oder die eine Zwift-Route fährt, und nur Straßen
+  der gewählten Sportart. Muss man irgendwo wenden, steht das unter den Werten (in Zwift Taste ↓);
+  ein zusätzlicher Wegpunkt umgeht es oft.
+- Unten stehen Länge, Höhenmeter, Abzweigungen und das Höhenprofil nach Steigung eingefärbt. Fährt
+  man mit der Maus darüber, zeigt die Karte die Stelle.
+- **Wertungen:** Der Knopf „Wertungen“ unten rechts blendet Sprints (grün) und Bergwertungen (rot)
+  auf der Karte ein und aus (Standard: aus; die Wahl bleibt gespeichert), mit Querstrich am
+  Ziel und ab mittlerem Zoom mit Länge (und Steigung). Das betrifft nur die Karte: Die Route kennt
+  ihre Wertungen immer. Sie hängen nur am Straßenabschnitt und der
+  Richtung, nicht an der Zwift-Route. Liegen welche auf dem geplanten Weg, markiert ein farbiges
+  Band unter dem Höhenprofil sie; auf der Karte erscheinen sie bei der eigenen Route wie gewohnt.
+- **Einstieg:** Die Fähnchen sind die Startpunkte der Zwift-Routen. Unter dem Profil steht, mit
+  welchen Zwift-Routen man am schnellsten zum Anfang der eigenen Route kommt, mit der Strecke bis
+  dorthin (höchstens 15 km). Diese Route startet man in Zwift und fährt dann zur eigenen Route.
+  „(+N)“ heißt: N weitere Zwift-Routen starten an derselben Stelle. Ein Tipp darauf zeigt sie.
+- Vorgeschlagen werden nur Routen, die Zwifts Routenauswahl anbietet. Die Liste liest ZIDEKICK
+  einmal am Tag aus Zwifts Spielkatalog, solange man angemeldet ist, und legt sie in
+  `data/zwift-routenauswahl.json` ab. Bis dahin fallen nur Event-Routen und Workout-Runden wie
+  „4 x 4 Min Lightning Laps“ heraus.
+- **Speichern** legt die Route in `data/eigene-routen.json` ab; „Meine Routen“ öffnet oder löscht
+  sie. Gezeigt werden die Routen der eingestellten Sportart, sortierbar nach zuletzt gespeichert,
+  Name, Länge, Höhenmetern, Steilheit (Hm/km) oder Welt; der Pfeil daneben kehrt die Reihenfolge
+  um. Die Wahl merkt sich der Browser.
+- Längen kommen aus Zwifts Straßenkurven selbst. Im Test plant der Planer die meisten Zwift-Rundkurse
+  in Watopia und Paris auf 3 % genau nach (`npm test`).
+
+#### Eigene Route fahren
+
+- **Schalter „aktiv“** (neben dem Namen der Route, oder ▶ in „Meine Routen“) speichert die Route und wählt
+  sie. Die Karte zeigt sie dann mit ✎ vor dem Namen. Zwift selbst kennt sie nicht, denn
+  Zwift kann keine eigenen Routen laden. Schalter aus: ZIDEKICK folgt wieder der Zwift-Route.
+- Der orange Knopf **„Karte“** daneben führt direkt zur Karte. Das ist vor allem in der App vom
+  Home-Bildschirm wichtig, wo „Zurück“ die App schließt.
+- In Zwift startet man eine der vorgeschlagenen Zwift-Routen für den Einstieg. Die eigene Route
+  bleibt aktiviert, auch wenn Zwift eine Route meldet. Bis zum Start führt ZIDEKICK mit
+  „Zum Start der Route“ (bis 10 km Weg, mit Höhenprofil der Anfahrt – gut als Aufwärmen), die
+  Flagge auf der Karte markiert den Start.
+- Die Fähnchen der Zwift-Routen im Planer stehen dort, wo Zwift einen beim Start über die
+  Routenauswahl absetzt (aus der Free-Ride-Anfahrt der Routendaten). Bei jedem Fahrtbeginn merkt
+  sich ZIDEKICK die echte Stelle in `data/startpunkte.json`; die geht danach vor.
+- Abbiegewörter („links“, „rechts“, „links halten“ …) kommen aus Zwifts eigener Kreuzungstabelle
+  (Abbiegeart und Reihenfolge der Möglichkeiten von links nach rechts), nicht aus der Karte.
+- ZIDEKICK rastet erst in den ersten 500 m der Route ein. Fährt man etwa eine Minute lang mitten
+  auf der Route, gilt das als bewusster Einstieg dort.
+- Unterwegs gibt es an jeder Abzweigung den Abbiegehinweis wie bei einer aktivierten
+  Zwift-Route, dazu Runden und Restkilometer. Geplante Wenden kündigt ZIDEKICK als „Wenden in …“
+  an (in Zwift Taste ↓; die Automatik wendet nicht selbst).
+- Die **Automatik** (Abzweigungs-Symbol unten rechts) wählt an den Kreuzungen ← / → wie gewohnt. Ohne sie tippt man die
+  Richtung selbst oder drückt sie in Zwift.
+- Aktiviert man eine andere Route (oder „Zurück zur Zwift-Route“), ist die eigene Route
+  deaktiviert. Speichern im Planer aktualisiert sie sofort.
+- Im Demo-Modus fährt ZIDEKICK die gewählte Route ab, auch eine eigene. Gedrückt wird dabei nichts.
+
+### Laufen
+
+Laufen wählt man in der Steuerung. Es ist derselbe Server, die Adresse bleibt gleich:
+
+- Knopf „Laufrichtung“ / „Übersicht“, oben Pace (min/km) statt Tempo; Leistung und Gang
+  entfallen.
+- Angeboten werden nur Lauf- und gemischte Routen (Zwifts `sportType` 2 oder 3, oder Name „… Run“).
+  Die Wege dorthin führen über alle Straßen, auf denen man laufen darf.
+- Die Abbiegeautomatik gibt es beim Laufen vorerst nicht; ← und → per Tipp bleiben.
+- Die Mitschrift geht nach `data/lauf.jsonl` statt `data/fahrt.jsonl`.
+- `ZIDEKICK Run starten.cmd` (oder `npm run laufen`) gibt es weiter: Es startet gleich im Laufmodus auf
+  Port 8788 (im Heimnetz `https://…:9444`), etwa für eine eigene App-Verknüpfung am Handy. Nie zwei
+  ZIDEKICKs gleichzeitig laufen lassen: Beide fragen Zwift nach der Position, zusammen würden sie
+  Zwifts Abfragegrenze überschreiten.
+
+Demo: `node src/server.mjs --laufen --demo 263936293` („That's Amore“ in Watopia).
+
+## Bedienung der Karte
+
+| Knopf oder Geste | Wirkung |
+|---|---|
+| „Fahrtrichtung“ / „Übersicht“ (unten) | Wechselt zwischen Mitfahren mit Fahrtrichtung oben und der ganzen Route. Der Knopf nennt die Ansicht, zu der er wechselt |
+| „+“ / „−“, Mausrad, zwei Finger | Zoomen |
+| Ziehen | Karte verschieben; beim Mitfahren kehrt sie nach 5 Sekunden zum Fahrer zurück |
+| Doppelklick | Verschiebung zurücksetzen |
+| ⟳ | Übersicht um 90° drehen (nur in der Übersicht sichtbar) |
+| ⛶ | Vollbild ein/aus |
+| ☰ (oben rechts in der weißen Leiste) | Menü: Steuerung und Routenplaner, je in einem neuen Tab. So kommt man vom Handy aus (QR-Code oder App-Symbol) ohne Adresse zur Steuerung |
+
+Die Kartenknöpfe stehen unten links, die Automatik (Abzweigungs-Symbol) unten rechts, darüber die Routenangebote. Die
+weiße Leiste oben zeigt Route, Fortschrittsbalken und „gefahren · Gesamt · offen“ (Runde und ganze
+Fahrt). Tempo, Leistung, Puls, Gang und Steigung stehen in einer dunklen Leiste oben auf der Karte,
+angelehnt an Zwifts HUD: große Zahlen, kleine Einheiten, ohne Beschriftung. Abbiegehinweis und
+Wertungs-Einblendung rücken automatisch darunter. Ansicht und Zoomstufe merkt sich der Browser je
+Gerät.
+
+## Abbiegen und Wenden per Tipp
+
+Am rechten Kartenrand stehen Tasten zum Abbiegen und Wenden. Ein Tipp löst am Zwift-PC die
+Pfeiltaste aus, die Zwift dafür kennt (← und → wählen an der nächsten Kreuzung die Richtung, ↓
+lange gedrückt wendet). Das ist die einzige Stelle, an der ZIDEKICK nicht nur liest.
+
+- ← und → erscheinen nur, wenn eine Wahl ansteht: eine Routenauswahl unten oder ein
+  Abbiegehinweis oben links. Danach bleiben sie noch 8 Sekunden stehen.
+- Was Zwift sich gemerkt hat, liest ZIDEKICK aus Zwifts Log: Die vorgemerkte Richtung ist an der
+  Taste markiert, darüber steht „Zwift hat „links“ für die nächste Abzweigung vorgemerkt“ und
+  nach der Kreuzung, ob Zwift abgebogen oder auf der Route geblieben ist. Es zählt der letzte
+  Tastendruck vor der Kreuzung.
+- „Wenden“ erscheint nur, solange keine Wahl ansteht, also bei freier Fahrt, oder wenn der
+  Hinweis selbst „Wenden“ sagt.
+
+- Zwift nimmt ← und → nur kurz vor einer Kreuzung als Abbiegewahl an, auch während einer Route
+  und ohne Mausklick. Außerhalb dieses Fensters blättern dieselben Tasten in Zwifts blauer
+  Aktionsleiste. ZIDEKICK liest das Fenster aus Zwifts Log: Davor sind ← und → grau
+  und lösen nichts aus. Bietet Zwift genau zwei Abzweigungen an, steht unter der Taste, wohin sie
+  führt, wenn das nicht ihre Pfeilrichtung ist (z. B. „geradeaus“ unter ←).
+- Es klappt nur, wenn Zwift am PC das aktive Fenster ist. Sonst löst ZIDEKICK nichts aus und
+  zeigt einen Hinweis.
+- Jedes Gerät im Heimnetz, das die Karte öffnet, kann diese Tasten auslösen.
+- Nur unter Windows. `ZIDEKICK starten.cmd --nur-lesen` schaltet die Funktion ab.
+
+### Automatisch abbiegen („Auto“)
+
+Zwift biegt an Kreuzungen immer so ab, wie es seine eigene, in Zwift geladene Route verlangt.
+Fährt man eine aktivierte andere Route, müsste man an jeder Kreuzung selbst ← oder →
+drücken. Das übernimmt der Schalter mit dem Abzweigungs-Symbol unten rechts auf der Karte.
+
+- Der Schalter erscheint, sobald eine Route aktiviert ist, die nicht Zwifts Route ist.
+  Aus: graues Symbol. An: orange gefüllt. An, aber ZIDEKICK sucht gerade die Lage auf der Route
+  (Einrasten nach dem Start oder nach einer Unterbrechung, ohne bekannten Weg dorthin): oranger
+  Rand, der pulsiert; abgebogen wird erst wieder, wenn es eingerastet ist. Bei einer neuen
+  gewählten Route ist er wieder aus.
+- Auf dem Weg zur Route (Anfahrt zum Start einer eigenen Route, zurück nach dem Verlassen) folgt
+  die Automatik dem Weg, den ZIDEKICK anzeigt: An jeder Kreuzung nimmt sie die Abzweigung, auf der
+  dieser Weg weitergeht. Weil der Weg bei jeder Messung neu berechnet wird, drückt sie nur, wenn
+  zwei Messungen nacheinander dieselbe Abzweigung ergeben. Wenden bleibt Sache des Fahrers, und
+  solange man schon auf Straßen der Route fährt und ZIDEKICK nur noch nicht eingerastet ist,
+  wartet sie wie bisher. Wer bewusst anders fahren will, schaltet sie aus.
+- Sobald Zwift die Abbiegewahl annimmt, sucht ZIDEKICK die Kreuzung in Zwifts Kreuzungstabelle
+  (road.xml). Am weiteren Verlauf der gewählten Route erkennt es, welche Abzweigung sie nimmt, und
+  drückt einmal ← oder →. Danach prüft es in Zwifts Log, ob Zwift diese Richtung vorgemerkt hat,
+  und zeigt das Ergebnis über der Karte.
+- Meldet Zwifts Log kein Abbiegefenster (kam in Paris vor), nimmt die Automatik das Fenster aus
+  der Kreuzungstabelle. An 97 aufgezeichneten Kreuzungen begann es immer, solange Zwift die Wahl
+  noch annahm. Geprüft wird dann an Zwifts Entscheidung an der Kreuzung („Chosen Branch“).
+  Dasselbe gilt für ← / → per Tipp, auch auf dem Weg zur Route: Manche Zwift-Sitzungen schreiben
+  das Fenster gar nicht ins Log (so am 23.11.2026), nehmen die Taste aber an.
+- Meldet Zwift eine Sekunde nach dem Tastendruck nichts und ist das Fenster noch offen, drückt
+  ZIDEKICK dieselbe Taste noch einmal. Am 23.11.2026 hat Zwift einmal den ersten Druck ohne jede
+  Spur im Log verschluckt und erst den zweiten angenommen.
+- Bietet Zwift drei Richtungen an und die Route führt geradeaus, geht die Automatik schrittweise
+  vor: Jede Taste verschiebt Zwifts Auswahl um eine Stelle. Sie drückt ←, liest in Zwifts Log,
+  was vorgemerkt ist, und drückt dann so lange Richtung Mitte, bis Zwift „geradeaus“ meldet
+  (höchstens drei Tastendrücke). Steht die Kreuzung nicht in der Tabelle, steht über der Karte,
+  was von Hand zu wählen ist.
+- Geprüft an aufgezeichneten Fahrten: 97 Kreuzungen wie Zwift, 4 anders (meist eigene
+  Handwahl), 26 ohne Entscheidung (meist abseits der gewählten Route).
+- In der Demo drückt „Auto“ nie eine Taste und zeigt nur, was es drücken würde.
+- `--nur-lesen` schaltet auch die Automatik ab.
+
+## Vollbild und Installation als App
+
+- Der Knopf ⛶ unten links blendet Adresszeile und Systemleisten aus. Das geht in jedem
+  Browser, ohne Installation.
+- Die Seite bringt alles mit, um als App installiert zu werden (Name, Symbol, Vollbild-Start).
+  Chrome auf Android bietet „App installieren“ nur an, wenn es dem Zertifikat der Seite vertraut,
+  also nach dem Einrichten des Zertifikats (siehe unten). Auf iPhone/iPad: Teilen → „Zum
+  Home-Bildschirm“; so gestartet gibt es auch kein X von Safaris Vollbild.
+- Das App-Symbol erst nach dem Einrichten auf der https-Seite anlegen: Für das Gerät sind http-
+  und https-Adresse zwei verschiedene Apps, und eine über https angelegte App ohne vertrautes
+  Zertifikat vergisst bei jedem Start, dass die Warnung schon bestätigt war.
+
+## Bildschirm wach halten
+
+Der Bildschirm bleibt ohne Einrichtung an. Am liebsten nutzt die Karte dafür die Bildschirmsperre
+des Browsers (Wake Lock). Die gibt es aber nur auf sicheren Seiten, also am Zwift-PC unter
+`http://localhost:8787` oder über https. Sonst spielt die Karte ein winziges, stummes Video
+(`public/wach.mp4`, schwarz, 10 s) unsichtbar in Endlosschleife ab. Solange ein Video läuft, lassen
+Android, iPhone/iPad und Chromebook den Bildschirm an. Erlaubt der Browser das erst nach einer
+Berührung, steht oben links kurz „Einmal tippen, damit der Bildschirm an bleibt“. Das kostet etwas
+mehr Akku als der Wake Lock und muss am echten Gerät geprüft werden.
+
+Das Zertifikat ist damit optional (Menü ☰ → „Zertifikat“). Es lohnt sich für die Installation als
+App auf Android und iPad und für den sparsameren Wake Lock. Fürs Handy oder Tablet zeigt der
+QR-Code die http-Adresse (öffnet ohne Warnung). Die Karte prüft dort im Hintergrund, ob das Gerät
+dem Zertifikat von ZIDEKICK vertraut.
+Geprüft wird an einem eigenen Port (9543) mit einem zweiten, vom ZIDEKICK-Zertifikat ausgestellten
+Zertifikat: Eine früher im Browser weggeklickte Warnung gilt nur für das damals gezeigte Zertifikat
+und zählt so nicht als „vertraut“.
+
+- Ja: Sie wechselt von selbst zur https-Adresse (Port 9443).
+- Nein: Sie bleibt bei http, ohne Hinweis. Die Seite `/zertifikat` (im Menü) bietet das
+  Zertifikat zum Laden und die Schritte für iPhone/iPad, Android und Chromebook; danach prüft die
+  Seite selbst und wechselt zur Karte. Blockiert Chrome den Download (weil die Seite über http
+  läuft), in der Download-Anzeige „Behalten“ wählen.
+- Über https mit nur weggeklickter Warnung: 20 s lang ein Hinweis, dass die Warnung wiederkommt.
+
+Das Zertifikat erzeugt ZIDEKICK selbst (`data/https.json`, Schlüssel bleibt auf dem PC). Es ist als
+eigene Stammstelle aufgebaut, weil iOS und Android nur solchen dauerhaft vertrauen, aber per
+Namensbeschränkung auf `localhost` und die Adressen dieses PCs begrenzt: Ein damit ausgestelltes
+Zertifikat für eine andere Seite erkennt kein Gerät an. Die Seiten selbst zeigen ein davon
+ausgestelltes Zertifikat (ebenfalls in `data/https.json`); die Stammstelle direkt als Zertifikat
+einer Seite nimmt Chrome auf Android auch installiert nicht an. Ändert sich die Adresse des PCs oder läuft
+es nach etwa einem Jahr ab, erzeugt ZIDEKICK ein neues; die Karte bleibt dann bei http, bis es
+neu eingerichtet ist.
+Ohne Einrichtung geht es weiterhin: die https-Adresse öffnen und die Warnung des Browsers
+bestätigen.
+
+## Höhenprofil
+
+- Ein Tipp auf das Höhenprofil zeigt die nächsten 1000 m (und 100 m dahinter) in der Nahansicht.
+  Die Fläche ist nach Steigung gefärbt: blau bergab, grün bis 3 %, gelb bis 6 %, orange bis 9 %,
+  rot darüber. Darüber steht die Steigung je 100 m, unten gibt es Marken alle 200 m. Die
+  Höhenskala passt sich an, so werden auch kleine Wellen sichtbar. Die Nahansicht läuft über das
+  Rundenende hinweg und gilt auch in der Anfahrt.
+- Ein weiterer Tipp schaltet zurück zur Gesamtansicht. Die gewählte Ansicht bleibt gespeichert.
+- Auf dem Weg zur Route zeigt das Profil statt der Route genau diesen Weg: abseits der Route, auf
+  dem Verbindungsstück zwischen Rundenende und -start und auf dem Weg zum Start einer
+  aktivierten Route. Das gilt bis 3 km Weg (zum Start einer eigenen Route bis 10 km); danach folgt 1 km der Route selbst, eine orange Linie
+  markiert die Einmündung. Die Höhen stammen aus Zwifts Straßennetz und stimmen mit den
+  Routendaten auf Dezimeter überein, auch auf Straßen, über die keine Route führt. Die Steigung
+  unten rechnet dort ebenfalls mit diesem Weg.
+
+## Fahrtzeit und Durchschnittswerte
+
+- Oben rechts steht mit Stoppuhrsymbol die Zeit der ganzen Fahrt (h:mm:ss), aus Zwifts Zähler seit
+  Fahrtbeginn, also über Routenwechsel hinweg. Zwischen zwei Meldungen zählt die Anzeige
+  sekundengenau weiter. Der Nutzername wird dort nicht mehr gezeigt.
+
+- Tempo, Leistung und Puls in der HUD-Leiste sind Tipp-Felder: Ein Tipp zeigt dort den
+  Durchschnitt der Fahrt (grün mit „Ø“ vor der Zahl), ein weiterer wieder den aktuellen Wert. Die
+  Wahl bleibt gespeichert.
+- Ø-Tempo kommt direkt aus Zwifts Zählern (Strecke ÷ Zeit seit Fahrtbeginn) und gilt für die ganze
+  Fahrt.
+- Ø-Leistung und Ø-Puls liefert Zwift nicht. Die App mittelt die Messwerte selbst, gewichtet mit der
+  Zeit (0 W beim Rollen zählt mit, Puls 0 = kein Sensor nicht). Sie zählen erst ab dem Start der App
+  und ohne Lücken über 30 s.
+
+## Wertungen und Gang
+
+- Sprint- und Bergwertungen sind auf der Karte farbig eingefasst (grün = Sprint, rot =
+  Bergwertung) und im Höhenprofil als Streifen markiert. Ab 1 km davor erscheint eine Einblendung
+  mit Countdown in Metern, während der Wertung zählt sie bis zu deren Ende.
+- Zwifts Routendaten nennen weder Namen noch Art der Wertung. Die Art leitet die App aus dem
+  Gelände ab: Ein Abschnitt mit mindestens 15 Höhenmetern und 1,5 % Steigung gilt als Bergwertung.
+- Die Lage der Wertungen in Zwifts Routendaten ist nicht überall verlässlich. Deshalb lernt die
+  App dazu: Sobald Zwift eine Wertung gestoppt hat, merkt sie sich deren genaue Lage aus Zwifts
+  Zeitmessung (`data/wertungen.json`) und zeigt sie von da an auf allen Routen richtig an.
+  Kurze Sprints (bis 750 m) gibt es meist in beiden Richtungen mit gemeinsamem Zielbogen: Die
+  Gegenrichtung endet am selben Ziel und beginnt etwa gleich weit davor auf der anderen Seite.
+  Ist ein Sprint in einer Richtung gelernt, leitet die App daraus die Gegenrichtung ab, bis
+  Zwifts Messung sie dort genau liefert. Für Bergwertungen und längere Abschnitte gilt das nicht.
+  `node test/learn-from-logs.mjs` holt das für frühere Fahrten nach, `node test/segmentcheck.mjs`
+  zeigt, welche gefahrenen Wertungen die App richtig kennt.
+- Der Gang stammt aus Zwifts Log und wird nur bei virtueller Schaltung angezeigt.
+
+## Zählung und Routenauswahl
+
+- Gefahrene und offene Kilometer zählt die App wie Zwift nach der Lage auf der Strecke. Die erste
+  Runde enthält die Anfahrt (Lead-in), jede weitere Runde nicht mehr. Die Längen und die Zahl der
+  abgeschlossenen Runden stammen aus Zwifts Log der laufenden Sitzung.
+- Die Anfahrt ist gestrichelt eingezeichnet. Liegt sie nicht in Zwifts Routendaten, zeigt eine
+  gestrichelte Luftlinie zum Start der Route.
+- Der eigene Standort wird immer gezeigt, auch abseits der gespeicherten Strecke.
+- Abbiegehinweise: Auf einer aktivierten Route zeigt die App oben links die nächste
+  Abzweigung ab 600 m davor („Links in 120 m“, an Gabelungen „Links halten“) und einen weißen Pfeil an der
+  Kreuzung. Hat man eine Route verlassen, zeigt sie in Gelb den Weg zurück; fährt man sie in
+  Gegenrichtung, steht dort „Wenden“. Auf der in Zwift gewählten Route kommt nur der Rückweg,
+  weil Zwift ihr ohnehin selbst folgt.
+- Straßennetz und Kreuzungen: Neben den Routen liest ZIDEKICK Zwifts eigene Straßentabelle
+  (`road.xml` aus `C:\Program Files (x86)\Zwift\assets\Worlds\worldN\data_1.wad`). Darin steht
+  jede Straße als Kurve und an jeder Kreuzung, welche Abzweigungen Zwift je Fahrtrichtung anbietet.
+  So kennen Routenangebote, Abbiegehinweise und der Rückweg zur Route auch Abzweigungen und
+  Verbindungsstraßen, über die keine Route führt, und die Karte zeigt diese Straßen mit.
+  Startbereiche und Sackgassen ohne Ausfahrt bleiben weg. Die Daten werden beim ersten Bedarf
+  entpackt und in `data/roads/` zwischengespeichert; nach einem Zwift-Update geschieht das neu.
+  Fehlt die Zwift-Installation (anderer Ordner: `--zwift-install <Ordner>`), arbeitet ZIDEKICK
+  wie bisher nur mit den Routen.
+- Erreicht man über das Straßennetz bald den Start einer anderen Route (bevorzugt in 2 km, sonst
+  bis 5 km) und liegt die nötige Abzweigung höchstens 450 m voraus, erscheint sie unten
+  als Auswahl: ein kurzes Feld mit Richtungspfeil, Name und Länge. Auf der Karte erscheint dafür
+  kein Pfeil. Ein Tipp auf das Feld aktiviert die Route; ab dann zeigt der weiße
+  Abbiegehinweis den Weg. „Zurück zur Zwift-Route“ erscheint nur, solange man seit der Wahl
+  die in Zwift gewählte Route nicht verlassen hat. Wer sie einmal verlässt (oder Zwift meldet
+  „Leaving Route“), sieht den Knopf erst nach einer neuen Wahl wieder. Das ändert nur die Anzeige: In Zwift
+  selbst muss man weiterhin abbiegen oder die Route wählen. Meldet Zwift eine neue Route, gilt
+  wieder diese.
+- Reine Laufrouten werden im Rad-Modus nicht angeboten (dafür gibt es das ZIDEKICK Run, siehe „Laufen“). ZIDEKICK erkennt sie an Zwifts Angabe zur Sportart
+  (`sportType` 2), nicht nur am Namen „… Run“. Darunter sind z. B. „Rues in Rythme“ und „Paris
+  Pacer“ in Paris oder „That's Amore“ und „5K Loop“ in Watopia. Ihre Daten passen fürs Rad oft
+  nicht: Bei „Rues in Rythme“ fehlen 1,5 km zwischen Rundenende und -start.
+- Karte und App sind hell gestaltet, im Stil von Google Maps: Wasser blau, Wiese und Wald grün,
+  Strand und Wüste sandfarben, Fels und Schnee grau. Straßen sind weiße Bänder mit grauem Rand,
+  Brücken haben einen dunkleren Rand. Die offene Strecke ist orange, die gefahrene blau, der
+  Abbiegehinweis ein dunkler Pfeil.
+- Alle Welten haben ein feines Landraster (4–6 m) mit Küsten, Flüssen, Seen, Wiese, Wald, Strand,
+  Wüste, Fels, Schnee und Ortsflächen. Die Küste ist als kräftigere blaue Uferlinie gezeichnet,
+  Straßen über Wasser als Brücken. Das Raster stammt aus Zwifts eigenen Übersichtskarten, die mit
+  Zwift installiert werden (`C:\Program Files (x86)\Zwift\data\Noesis\Blend_Data\Resources\Worlds\worldN`).
+  **Es ist nicht Teil des Projekts:** ZIDEKICK erzeugt es beim ersten Start im Hintergrund auf dem
+  eigenen Rechner aus der eigenen Zwift-Installation und legt es in `data/land/` ab (alle Welten
+  zusammen rund eine Minute, Protokoll in `data/land/erzeugen.log`). Bis es fertig ist, zeigt die Karte das aus den
+  Straßenhöhen berechnete Gelände; nach dem Neuladen der Seite das feine Raster. Nach einem
+  Zwift-Update mit neuen Karten geschieht das von selbst neu.
+  Übernommen wird nur die Klasse je Zelle, gezeichnet wird in den Farben der App. Die Kacheln liegen
+  ohne Lageangabe vor. `src/landbuild.mjs` richtet jede Kachel an Zwifts Straßen aus: Gesucht werden
+  Drehung, Maßstab und Versatz, bei denen die Routenpunkte auf den eingezeichneten Straßen liegen
+  (meist 95–100 %). Die gemessene Lage (nur diese Zahlen) liegt in `src/landfit.json`, damit nicht
+  jeder Rechner neu suchen muss. Passen die Kacheln nicht mehr dazu, wird neu gesucht (rund 30 s je
+  Welt). Von Hand: `node src/landbuild.mjs` (oder nur einzelne Welten, z. B. `… 10 11`); mit
+  `--neu` wird die Lage neu gemessen und in `src/landfit.json` gespeichert.
+- Ortsnamen gibt es nur in Watopia (rund zehn, aus der Lage der Routen berechnet). Crit City hat
+  kein feines Raster (die Karte ließ sich nicht sicher ausrichten); dort ist das Gelände wie bisher
+  aus den Höhen der Straßen berechnet.
+- Demo mit Watopia (Two Bridges Loop): `node src/server.mjs --demo 3312037616 --port 8789`.
+
+## Woher die Daten kommen
+
+| Was | Quelle |
+|---|---|
+| Streckenverlauf und Höhenprofil aller Routen | Zwifts eigene Routendaten in `%LOCALAPPDATA%\Zwift\dlc` |
+| Gewählte Route | Zwifts `Log.txt` in `%LOCALAPPDATA%\Zwift\Logs` |
+(Entpacken nach der Beschreibung im Projekt zwift-utils) |
+| Land, Wasser, Wald usw. auf der Karte | Zwifts Übersichtskarten in `data\Noesis\…\Worlds\worldN`, auf dem eigenen Rechner umgerechnet |
+| Live-Position, Tempo, Leistung, Puls | Zwift-API, alle 2 Sekunden, nur für das eigene Konto |
+
+Die Zwift-API ist inoffiziell. Zwift kann sie jederzeit ändern oder sperren.
+
+**Hinweis:** ZIDEKICK ist ein privates Projekt und steht in keiner Verbindung zu Zwift Inc. „Zwift“
+ist eine Marke von Zwift Inc. ZIDEKICK enthält keine Daten oder Grafiken von Zwift; alles, was aus
+Zwift stammt, liest es zur Laufzeit von der eigenen Zwift-Installation und dem eigenen Konto. Die
+Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
+
+## Anmeldung und gespeicherte Daten
+
+- Das Passwort wird nur für die Anmeldung an Zwift weitergereicht und nirgends gespeichert.
+- In `data/token.json` liegt ein Erneuerungs-Token, damit man sich nicht bei jedem Start neu
+  anmelden muss. Die Datei löschen meldet ab.
+- Anmelden und Abmelden geht nur direkt am Zwift-PC über http://localhost:8787/steuerung (oder die
+  Karte unter http://localhost:8787), nicht von anderen Geräten im Netz.
+- `data/einstellungen.json` hält Sportart, Sprache und Darstellung aus der Steuerung.
+- `data/eigene-routen.json` hält die im Routenplaner gespeicherten Routen (Demo-Server:
+  `data/eigene-routen-demo.json`).
+
+## Optionen
+
+| Option | Wirkung |
+|---|---|
+| `--port 8787` | Port des Servers (ZIDEKICK Run: 8788) |
+| `--laufen` | gleich im Laufmodus starten, Standard-Port dann 8788 (siehe „Laufen“) |
+| `--ohne-fenster` | Steuerung beim Start nicht automatisch im Browser öffnen |
+| `--poll 2000` | Abstand der Positionsabfragen in Millisekunden (mindestens 1000; unter 2000 sperrt Zwift zeitweise) |
+| `--demo [Routen-ID]` | simulierte Fahrt, ohne Zwift und ohne Anmeldung |
+| `--speedup 20` | Zeitraffer im Demo-Modus |
+| `--zwift-install <Ordner>` | Zwift-Installationsordner, falls nicht unter `C:\Program Files (x86)\Zwift` |
+
+## Bekannte Grenzen
+
+- Die Karte zeigt das Straßennetz als Linien, kein Landschaftsbild.
+- Norden ist oben; das wurde für Richmond an einer echten Fahrt geprüft. Andere Welten können
+  um 90° gedreht erscheinen. Der Knopf ⟳ korrigiert das und merkt es sich je Welt.
+- Bei einigen Rundkursen fehlt in Zwifts Daten das kurze Verbindungsstück vom Rundenende zurück
+  zum Rundenstart. Dort bleibt die Anzeige kurz stehen und springt mit der neuen Runde weiter.
+
+## Prüfen
+
+`npm test` prüft ohne Anmeldung, ob die Routendaten lesbar sind und die Rundenzählung stimmt.
+
+## Lizenz
+
+ZIDEKICK ist freie Software unter der [MIT-Lizenz](LICENSE): Nutzen, Ändern und Weitergeben ist
+erlaubt, solange der Lizenzhinweis erhalten bleibt. Es gibt keine Gewähr.

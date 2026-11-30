@@ -1,0 +1,41 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "navi-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs", "--demo", "--port", "8788"],
+      "port": 8788
+    },
+    {
+      "name": "navi-demo-watopia",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs", "--demo", "3312037616", "--port", "8789"],
+      "port": 8789
+    },
+    {
+      "name": "navi-demo-frankreich",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs", "--demo", "2143464829", "--port", "8790"],
+      "port": 8790
+    },
+    {
+      "name": "navi-demo-makuri",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs", "--demo", "4258943387", "--port", "8791"],
+      "port": 8791
+    },
+    {
+      "name": "navi-demo-laufen",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs", "--laufen", "--demo", "263936293", "--port", "8792"],
+      "port": 8792
+    },
+    {
+      "name": "navi",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.mjs"],
+      "port": 8787
+    }
+  ]
+}

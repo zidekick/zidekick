@@ -1,0 +1,202 @@
+{
+ "route": "Cruising",
+ "autoOn": 1795347911480,
+ "decisions": [
+  {
+   "t": 1795347912864,
+   "junction": "192|true|1920002|0.8985877163",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Caldera Cruiser",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Caldera Cruiser) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795348041456,
+   "junction": "195|true|1950000|0.856623123",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Caldera Cruiser Reverse",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Caldera Cruiser Reverse) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795348298774,
+   "junction": "196|false|1960003|0.3104213938",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Power Islands",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Power Islands) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795348477677,
+   "junction": "200|true|2000002|0.5345054448",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Power Islands",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Power Islands) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795348841430,
+   "junction": "200|true|2000000|0.3164635909",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Power Islands",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Power Islands) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795348982073,
+   "junction": "200|true|2000002|0.5345054448",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Seafoam Circuit",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Seafoam Circuit) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795349084657,
+   "junction": "194|false|1940001|0.0473833347",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Seafoam Circuit Reverse",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Seafoam Circuit Reverse) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795349289512,
+   "junction": "201|false|2010003|0.3515634156",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Seafoam Circuit Reverse",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Seafoam Circuit Reverse) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795349436078,
+   "junction": "201|false|2010001|0.8871553035",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Seafoam Circuit Reverse",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Seafoam Circuit Reverse) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795349640981,
+   "junction": "201|false|2010003|0.3515634156",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "links",
+   "label": "Jungle",
+   "reason": null,
+   "zwift": "Zwift hat „links“ (Jungle) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795350237922,
+   "junction": "208|false|2080001|0.0086306126",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Mayan Loop",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Mayan Loop) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795350282136,
+   "junction": "35|false|350005|0.7429558339",
+   "zt": [
+    "left_turn",
+    "straight"
+   ],
+   "key": "right",
+   "want": "geradeaus",
+   "label": "Mayan Loop",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Mayan Loop) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795350336344,
+   "junction": "35|false|350003|0.657485",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "left",
+   "want": "geradeaus",
+   "label": "Jungle Loop",
+   "reason": null,
+   "zwift": "Zwift hat „geradeaus“ (Jungle Loop) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1795350466985,
+   "junction": "35|false|350009|0.5197906783",
+   "zt": [
+    "straight",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "Ciudad La Cumbre",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (Ciudad La Cumbre) genommen.",
+   "takenByZwift": true
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "zidekick",
+  "version": "0.4.0",
+  "description": "Nur lesende Navigationskarte für Zwift: gefahrene und verbleibende Strecke der gewählten Route, rundenweise.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "demo": "node src/server.mjs --demo",
+    "laufen": "node src/server.mjs --laufen",
+    "test": "node test/selftest.mjs && node test/dataage.mjs && node test/abbiegeart.mjs && node test/wiedereinstieg.mjs && node test/ride.mjs && node test/automatik.mjs && node test/anfahrt.mjs && node test/vorgaben.mjs",
+    "paket": "node tools/make-package.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

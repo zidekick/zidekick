@@ -1,0 +1,1511 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>ZIDEKICK</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    /* Helles Design passend zur Karte (Farben im Stil von Google Maps) */
+    --bg: #f4f6f8; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368; --ink: #3c4043;
+    --todo: #f06418; --done: #1a73e8; --rider: #ffffff; --net: #ffffff; --netEdge: #bdc1c6; --warn: #c26401;
+    --sprint: #188038; --kom: #d93025; --water: #aadaff;
+  }
+  * { box-sizing: border-box; }
+  /* Kein Warten auf Doppeltipp-Zoom: Knöpfe reagieren auf dem Handy sofort */
+  button, a, input, select, summary, #profile { touch-action: manipulation; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  #app { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
+  /* Als App vom Home-Bildschirm (iPhone/iPad) liegt die Seite unter der Statusleiste (Uhrzeit, Akku):
+     so viel Platz oben frei lassen. --sbar setzt das Skript in der iOS-App als Untergrenze. */
+  :root { --topInset: max(env(safe-area-inset-top, 0px), var(--sbar, 0px)); }
+  header { position: relative; min-width: 0; padding: calc(10px + var(--topInset)) calc(14px + env(safe-area-inset-right, 0px)) 8px calc(14px + env(safe-area-inset-left, 0px));
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  /* Kopfzeile bleibt einzeilig, damit ☰ rechts oben sitzt; ein langer Routenname wird gekürzt */
+  header > .row { flex-wrap: nowrap; }
+  header > .row > * { flex: none; }
+  header > .row > #routeName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #menuBtn { align-self: center; width: 34px; height: 30px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 8px; background: none;
+    color: var(--muted); font-size: 1.25rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #menuBtn[aria-expanded="true"] { background: var(--bg); color: var(--text); }
+  #menu { position: absolute; right: 10px; top: calc(40px + var(--topInset)); z-index: 20; min-width: 190px; padding: 6px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, .16); display: flex; flex-direction: column; }
+  #menu[hidden] { display: none; }
+  #menu a { padding: 11px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: .95rem; }
+  #menu a[hidden] { display: none; }
+  #menu a:hover, #menu a:focus-visible { background: var(--bg); outline: none; }
+  #menu a::after { content: " ↗"; color: var(--muted); font-size: .8em; }
+  .row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  #routeName { font-size: 1.15rem; font-weight: 650; letter-spacing: .01em; }
+  #lapBadge { font-size: .8rem; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: var(--todo); color: #ffffff; }
+  #lapBadge.leadin { background: var(--line); color: var(--text); }
+  #mode { margin-left: auto; font-size: .75rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  #rideClock { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+  #rideClock[hidden] { display: none; }
+  #rideClock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #rideTime { font-size: .9rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  #bar { position: relative; height: 10px; margin: 9px 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--todo) 38%, var(--bg)); overflow: hidden; }
+  #barDone { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--done); border-radius: 999px; }
+  .nums { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; font-size: .95rem; }
+  .nums b { font-weight: 650; }
+  .done { color: var(--done); } .todo { color: var(--todo); }
+  main { position: relative; min-height: 0; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  /* Unten links die Kartentasten, unten rechts die Automatik (Symbol) */
+  #btns { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 5px; flex-wrap: nowrap; align-items: center; max-width: calc(100% - 100px); }
+  #topBtns { position: absolute; right: 12px; bottom: 12px; }
+  #btns button, #topBtns button { height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+  #btns button.zoom, #btns button.icon { width: 40px; padding: 0; font-size: 1.3rem; line-height: 1; }
+  #btns button[hidden], #topBtns button[hidden] { display: none; }
+  #topBtns button[aria-pressed="true"] { background: var(--todo); border-color: var(--todo); color: #ffffff; font-weight: 650; }
+  /* Automatik als Symbol (Abzweigung): aus = grau, an = orange gefüllt, an und sucht die Route = pulsiert */
+  #autoBtn { width: 44px; padding: 0; display: grid; place-items: center; color: var(--muted); -webkit-tap-highlight-color: transparent; }
+  #autoBtn[hidden] { display: none; }
+  #autoBtn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #autoBtn .other { opacity: .4; }
+  #autoBtn[aria-pressed="true"] .other { opacity: .55; }
+  #topBtns #autoBtn.seek { background: color-mix(in srgb, var(--panel) 88%, transparent); border-color: var(--todo); color: var(--todo); animation: seek 1.6s ease-out infinite; }
+  @keyframes seek { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--todo) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 13px transparent; } }
+  @media (prefers-reduced-motion: reduce) { #topBtns #autoBtn.seek { animation: none; border-style: dashed; border-width: 2px; } }
+  #map { cursor: grab; }
+  #offers { position: absolute; left: 12px; right: 12px; bottom: 66px; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+  #offers[hidden] { display: none; }
+  #offers button { flex: none; padding: 10px 13px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer;
+    background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--text); font: inherit; font-size: .85rem; white-space: nowrap; }
+  #offers button.back { border-color: var(--todo); color: var(--todo); }
+  #offers .dir { font-size: 1.25rem; font-weight: 700; line-height: 0; margin-right: 7px; vertical-align: -2px; }
+  /* Abbiegen und Wenden: große Tasten am rechten Rand, gut mit dem Daumen zu treffen */
+  #steer { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+  #steer[hidden] { display: none; }
+  #steer button { width: 64px; height: 64px; border-radius: 16px; border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 1.8rem; line-height: 1;
+    background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--text); display: grid; place-items: center; }
+  #steer button small { display: block; font-size: .62rem; color: var(--muted); margin-top: -6px; }
+  #steer button.sent { background: var(--todo); color: #ffffff; border-color: var(--todo); }
+  #steer button.sent small { color: #ffffff; }
+  #steer button.fail { border-color: var(--kom); color: var(--kom); }
+  #steer button[hidden] { display: none; }
+  #steer button.wait { opacity: .45; }
+  #steer button.picked { border-color: var(--todo); box-shadow: 0 0 0 2px var(--todo) inset; }
+  #steer button.small { height: 44px; font-size: .72rem; font-weight: 650; }
+  #steer button.small small { margin-top: 0; font-size: .58rem; font-weight: 400; }
+  /* Abbiegehinweis für die gewählte Route, oben links */
+  #turn { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px;
+    border-radius: 12px; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--rider); max-width: min(62%, 320px); }
+  #turn[hidden] { display: none; }
+  #turnIcon { font-size: 2rem; font-weight: 700; line-height: 1; min-width: 1.2em; text-align: center; }
+  #turnText { font-size: 1.15rem; font-weight: 700; }
+  #turnSub { font-size: .76rem; color: var(--muted); }
+  #turn.back { border-color: var(--warn); } #turn.back #turnIcon { color: var(--warn); }
+  #awake { position: absolute; left: 12px; top: 12px; max-width: min(46%, 300px); padding: 8px 12px; border-radius: 10px; font-size: .8rem;
+    background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--warn); color: var(--warn); text-decoration: none; }
+  #awake[hidden], #tapAwake[hidden] { display: none; }
+  #tapAwake { position: absolute; left: 12px; top: 12px; max-width: min(46%, 300px); padding: 8px 12px; border-radius: 10px; font-size: .8rem;
+    background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line, var(--muted)); color: var(--muted); }
+  #wach { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+  /* Einblendung für Sprint- und Bergwertungen, unter den Ansichtsknöpfen */
+  #seg { position: absolute; right: 12px; top: 64px; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px;
+    border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 94%, transparent);
+    transform: translateX(calc(100% + 24px)); opacity: 0; transition: transform .45s cubic-bezier(.2, .9, .3, 1.2), opacity .3s; pointer-events: none; }
+  #seg.show { transform: none; opacity: 1; }
+  #seg.sprint { border-color: var(--sprint); } #seg.kom { border-color: var(--kom); }
+  #segTitle { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  #segDist { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  #seg.hot #segIcon { animation: jersey 0.9s ease-in-out infinite; }
+  @keyframes jersey { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.14) rotate(-4deg); } }
+  @media (prefers-reduced-motion: reduce) { #seg { transition: opacity .3s; } #seg.hot #segIcon { animation: none; } }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
+  #note { position: absolute; left: 12px; top: 92px; max-width: min(90%, 420px); padding: 8px 12px; border-radius: 10px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); font-size: .88rem; color: var(--warn); display: none; }
+  footer { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 14px calc(8px + env(safe-area-inset-bottom)); }
+  #profile { width: 100%; height: 84px; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* Farben des Höhenprofils (Canvas liest sie aus der Fußleiste) */
+  footer { --pText: var(--text); --pBg: var(--bg); --pGrid: rgba(60, 64, 67, .14); --pLabel: rgba(60, 64, 67, .75); }
+  /* Darstellung „Dunkel“ (Steuerung, gilt für alle Geräte): Kopf- und Fußleiste und die Tasten auf der Karte
+     im Schiefergrau der Werte-Leiste; die Karte selbst bleibt hell. „Wie Gerät“ folgt dem Gerät. */
+  html[data-theme="dark"] :is(header, footer, #btns, #topBtns, #steer, #offers) {
+    --panel: #263442; --bg: #1c2733; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --done: #6ea8fe; color: var(--text); color-scheme: dark;
+    --pBg: #263442; --pGrid: rgba(255, 255, 255, .12); --pLabel: rgba(255, 255, 255, .7);
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] :is(header, footer, #btns, #topBtns, #steer, #offers) {
+      --panel: #263442; --bg: #1c2733; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --done: #6ea8fe; color: var(--text); color-scheme: dark;
+      --pBg: #263442; --pGrid: rgba(255, 255, 255, .12); --pLabel: rgba(255, 255, 255, .7);
+    }
+  }  /* Fünf Werte als dunkle Leiste oben auf der Karte, angelehnt an Zwifts HUD: große Zahlen, kleine Einheiten, ohne Beschriftung */
+  .stats { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-around; padding: 4px 6px;
+    border-radius: 12px; background: rgba(38, 52, 66, .86); color: #ffffff; box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nums .total { color: var(--muted); }
+  .nums .total b { color: var(--text); }
+  .stat { flex: 0 1 auto; min-width: 0; padding: 2px 4px; text-align: center; }
+  .stat span { display: none; } /* Beschriftung bleibt im Quelltext, Einheit genügt zum Erkennen */
+  .stat b { font-size: clamp(1.05rem, 5.4vw, 1.6rem); font-weight: 750; letter-spacing: -.02em; color: #ffffff; }
+  .stat b small { font-size: .5em; font-weight: 650; margin-left: 2px; letter-spacing: .02em; opacity: .85; text-transform: uppercase; }
+  .stat + .stat { border-left: 1px solid rgba(255, 255, 255, .14); }
+  .stats[hidden] { display: none; }
+  /* % FTP: Zone als farbiges Kästchen hinter der Zahl, Farben wie in Zwift (Z1 grau … Z6 rot) */
+  .stat b i.zone { font-style: normal; font-size: .5em; font-weight: 750; margin-left: 4px; padding: 1px 4px; border-radius: 4px;
+    vertical-align: .25em; color: #ffffff; }
+  /* Windschatten: schmaler Balken unter der Leiste, mehr Füllung = mehr Windschatten */
+  #draftBar { position: absolute; top: calc(100% + 4px); left: 50%; width: min(46%, 220px); transform: translateX(-50%); height: 6px;
+    border-radius: 3px; background: rgba(38, 52, 66, .55); overflow: hidden; }
+  #draftBar[hidden] { display: none; }
+  #draftBar i { display: block; height: 100%; width: 0; background: #57c1ff; border-radius: 3px; transition: width .6s; }
+  /* Tempo, Leistung, Puls: Tipp wechselt zwischen aktuellem Wert und Durchschnitt der Fahrt.
+     Kennzeichen ist allein das Ø vor Wert und Bezeichnung, keine Hinterlegung oder andere Farbe. */
+  .avgBtn { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; background: none; border: 0; border-radius: 0; margin: 0; }
+  .avgBtn[aria-pressed="true"] b::before { content: "Ø"; font-size: .62em; font-weight: 650; margin-right: 2px; vertical-align: .12em; }
+  #overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(32, 33, 36, .45); padding: 16px; z-index: 5; }
+  .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h1 { margin: 0 0 6px; font-size: 1.2rem; }
+  .card p { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .card button { margin-top: 16px; width: 100%; padding: 11px; border: 0; border-radius: 9px; background: var(--todo); color: #ffffff; font: inherit; font-weight: 650; cursor: pointer; }
+  #loginErr { color: var(--kom); font-size: .85rem; min-height: 1.2em; margin-top: 10px; }
+  @media (max-width: 520px) { #routeName { font-size: 1rem; } .nums { font-size: .85rem; } #profile { height: 60px; } }
+  /* Kleine Handys: die Kartentasten sollen in einer Zeile bleiben */
+  @media (max-width: 400px) { #btns { gap: 5px; } #btns button { padding: 0 8px; font-size: .76rem; } #btns button.zoom, #btns button.icon { width: 40px; padding: 0; font-size: 1.3rem; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="row">
+      <span id="routeName">ZIDEKICK</span>
+      <span id="lapBadge" hidden></span>
+      <span id="mode"><span id="demoTag"></span><span id="rideClock" title="Fahrtzeit gesamt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M12 14V9.5M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"/></svg><b id="rideTime">–</b></span></span>
+      <button id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menü">☰</button>
+    </div>
+    <!-- Menü: Steuerung und Routenplaner, je in einem neuen Tab (das Navi läuft weiter) -->
+    <nav id="menu" hidden>
+      <a href="/steuerung" target="_blank" rel="noopener" id="menuCtl">Steuerung</a>
+      <a href="/planer" target="_blank" rel="noopener" id="menuPlan">Routenplaner</a>
+      <a href="/zertifikat" target="_blank" rel="noopener" id="menuCert" hidden>Zertifikat</a>
+    </nav>
+    <div id="bar"><div id="barDone"></div></div>
+    <div class="nums">
+      <span><span class="done"><b id="kmDone">–</b> gefahren</span><span class="total"> · <span>Gesamt</span> <b id="sTotal">–</b></span></span>
+      <span id="pct"></span>
+      <span class="todo"><b id="kmTodo">–</b> offen</span>
+    </div>
+  </header>
+  <main>
+    <canvas id="map"></canvas>
+    <!-- Fünf Werte als HUD-Leiste oben auf der Karte -->
+    <div class="stats">
+      <button class="stat avgBtn" data-avg="speed" aria-pressed="false" title="Tippen: Durchschnitt"><span>Tempo</span><b id="sSpeed">–</b></button>
+      <button class="stat avgBtn" data-avg="power" aria-pressed="false" title="Tippen: Durchschnitt"><span>Leistung</span><b id="sPower">–</b></button>
+      <button class="stat avgBtn" data-avg="wkg" aria-pressed="false" title="Tippen: Durchschnitt"><span>W/kg</span><b id="sWkg">–</b></button>
+      <div class="stat"><span>% FTP</span><b id="sFtp">–</b></div>
+      <div class="stat"><span>Trittfrequenz</span><b id="sCad">–</b></div>
+      <button class="stat avgBtn" data-avg="heartrate" aria-pressed="false" title="Tippen: Durchschnitt"><span>Puls</span><b id="sHr">–</b></button>
+      <div class="stat"><span>Gang</span><b id="sGear">–</b></div>
+      <div class="stat"><span>Steigung</span><b id="sGrade">–</b></div>
+      <div id="draftBar" hidden><i></i></div>
+    </div>
+    <div id="turn" hidden><span id="turnIcon"></span><div><div id="turnText"></div><div id="turnSub"></div></div></div>
+    <div id="note"></div>
+    <a id="awake" hidden>Bildschirm kann ausgehen – hier tippen für die sichere Verbindung, die ihn wach hält</a>
+    <div id="tapAwake" hidden>Einmal tippen, damit der Bildschirm an bleibt</div>
+    <!-- Unten rechts die Automatik: zeigt auf einen Blick, ob sie an ist -->
+    <div id="topBtns">
+      <button id="autoBtn" type="button" hidden aria-pressed="false" aria-label="Automatisch abbiegen: aus"
+        title="An Kreuzungen automatisch der gewählten Route folgen (drückt ← / → am Zwift-PC)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13L18 6"/><path d="M14.5 5.5H18.5V9.5"/><path class="other" d="M12 13L6.5 6.5"/></svg>
+      </button>
+    </div>
+    <div id="seg" aria-live="polite">
+      <svg id="segIcon" viewBox="0 0 48 44" width="44" height="40" aria-hidden="true">
+        <defs>
+          <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="2.6" fill="#e0263c"/></pattern>
+          <path id="shirt" d="M16 3 L4 9 L1 20 L9 23 L11 18 L11 41 L37 41 L37 18 L39 23 L47 20 L44 9 L32 3 Q24 10 16 3 Z"/>
+        </defs>
+        <use href="#shirt" id="segShirt" fill="#188038" stroke="#3c4043" stroke-width="2" stroke-linejoin="round"/>
+        <use href="#shirt" id="segDots" fill="url(#dots)" stroke="none"/>
+      </svg>
+      <div><div id="segTitle"></div><div id="segDist"></div></div>
+    </div>
+    <div id="steer" hidden>
+      <button type="button" data-dir="left" aria-label="An der nächsten Kreuzung links abbiegen">←</button>
+      <button type="button" data-dir="uturn" aria-label="Wenden">↶<small>Wenden</small></button>
+      <button type="button" data-dir="right" aria-label="An der nächsten Kreuzung rechts abbiegen">→</button>
+      <!-- Vorerst ausgeblendet, bis klar ist, ob statt des Mausklicks eine Taste reicht -->
+      <button type="button" id="arrowSetup" class="small" hidden aria-label="Lage des Routenpfeils in Zwift einrichten">Pfeil<small id="arrowState">einrichten</small></button>
+    </div>
+    <div id="offers" hidden aria-label="Andere Route anzeigen"></div>
+    <!-- Kartentasten unten links: Zoom, Ansicht (Übersicht ↔ Fahrtrichtung), Drehen, Vollbild -->
+    <div id="btns">
+      <button id="zoomIn" class="zoom" type="button" aria-label="Hineinzoomen">+</button>
+      <button id="zoomOut" class="zoom" type="button" aria-label="Herauszoomen">−</button>
+      <button id="viewBtn" type="button" title="Zwischen Übersicht und Fahrtrichtung oben wechseln">Fahrtrichtung</button>
+      <button id="rotBtn" class="icon" type="button" title="Karte um 90° drehen" aria-label="Karte um 90° drehen">⟳</button>
+      <button id="fullBtn" class="icon" type="button" title="Vollbild ein- oder ausschalten" aria-label="Vollbild ein- oder ausschalten" hidden>⛶</button>
+    </div>
+  </main>
+  <footer>
+    <canvas id="profile"></canvas>
+  </footer>
+</div>
+<script>
+  // HUD-Leiste: Einheit klein hinter die Zahl („31 km/h“ → 31 KM/H, „12 / 24“ → 12 /24).
+  // Die Werte werden anderswo als Text gesetzt; hier wird jede neue Zahl sofort aufgeteilt.
+  for (const b of document.querySelectorAll('.stats b')) {
+    const split = () => {
+      if (b.firstElementChild) return;
+      const m = b.textContent.match(/^(-?[\d.,:]+)\s*(.+)$/);
+      if (m) { b.textContent = m[1]; const u = document.createElement('small'); u.textContent = m[2].replace(/\s+/g, ''); b.appendChild(u); }
+    };
+    new MutationObserver(split).observe(b, {childList: true, characterData: true, subtree: true});
+    split();
+  }
+</script>
+
+<div id="overlay">
+  <div class="card" id="loginCard">
+    <h1>Mit Zwift anmelden</h1>
+    <p>Die Karte liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="user">E-Mail</label>
+      <input id="user" type="email" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" required>
+      <label for="pass">Passwort</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <button type="submit">Anmelden</button>
+      <div id="loginErr" role="alert"></div>
+    </form>
+  </div>
+  <div class="card" id="remoteCard" hidden>
+    <h1>Noch nicht angemeldet</h1>
+    <p>Bitte einmal direkt am Zwift-PC die Seite <b>http://localhost:<span id="portHint"></span></b> öffnen und dort mit dem Zwift-Konto anmelden. Danach läuft die Karte hier von selbst.</p>
+  </div>
+</div>
+
+<script src="/terrain.js"></script>
+<script>
+'use strict';
+// iOS-App vom Home-Bildschirm: Die Statusleiste liegt über der Seite. Meldet das Gerät dafür keinen
+// Abstand (manche iPads), wenigstens ihre Höhe frei lassen.
+if (navigator.standalone === true) document.documentElement.style.setProperty('--sbar', '24px');
+// Abgewählte HUD-Kacheln liegen außerhalb der Seite; ihre Felder bleiben über `offPage` erreichbar.
+const offPage = {};
+const $ = id => document.getElementById(id) || offPage[id];
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const C = {warn: css('--warn'), sprint: css('--sprint'), kom: css('--kom'), todo: css('--todo'), done: css('--done'), net: css('--net'), rider: css('--rider'), bg: css('--bg'), muted: css('--muted'), line: css('--line'),
+    netEdge: css('--netEdge'), water: css('--water'), ink: css('--ink'), text: css('--text')};
+// Darstellung hell/dunkel (Steuerung, Server trägt sie in <html data-theme> ein): Das CSS färbt die Leisten,
+// hier nur die Farben fürs Höhenprofil (Canvas) und die Statusleiste des Handys.
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+let P = {};
+function applyTheme(theme) {
+    const root = document.documentElement;
+    if (theme) root.dataset.theme = theme;
+    const t = root.dataset.theme || 'light', dark = t === 'dark' || (t === 'auto' && darkMq.matches);
+    const fs = getComputedStyle(document.querySelector('footer'));
+    const v = n => fs.getPropertyValue(n).trim();
+    P = {text: v('--pText'), bg: v('--pBg'), grid: v('--pGrid'), label: v('--pLabel')};
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#263442' : '#ffffff';
+}
+darkMq.addEventListener('change', () => applyTheme());
+applyTheme();
+// Sprache (im Kontrollfenster gewählt, vom Server in <html lang> eingetragen): Deutsch oder Englisch.
+// Feste Texte der Seite werden beim Laden über das Wörterbuch übersetzt, alles andere über tx(de, en).
+const EN = document.documentElement.lang === 'en';
+const LOC = EN ? 'en-GB' : 'de-DE';
+const tx = (de, en) => EN ? en : de;
+const DICT_EN = {
+    'gefahren': 'ridden', 'offen': 'to go', 'Mitfahren': 'Follow', 'Fahrtrichtung': 'Heading up', 'Drehen': 'Rotate', 'Vollbild': 'Full screen',
+    'Bildschirm kann ausgehen – hier tippen für die sichere Verbindung, die ihn wach hält': 'Screen may turn off – tap here for the secure connection that keeps it awake',
+    'Karte dreht sich mit, Fahrtrichtung zeigt nach oben': 'Map rotates with you, direction of travel points up',
+    'Karte um 90° drehen': 'Rotate map by 90°', 'Zwischen Übersicht und Fahrtrichtung oben wechseln': 'Switch between overview and heading up', 'Vollbild ein- oder ausschalten': 'Toggle full screen',
+    'An Kreuzungen automatisch der gewählten Route folgen (drückt ← / → am Zwift-PC)': 'Follow the chosen route automatically at junctions (presses ← / → on the Zwift PC)',
+    'An der nächsten Kreuzung links abbiegen': 'Turn left at the next junction', 'An der nächsten Kreuzung rechts abbiegen': 'Turn right at the next junction',
+    'Wenden': 'U-turn', 'Lage des Routenpfeils in Zwift einrichten': 'Set up the position of Zwift’s route arrow', 'Pfeil': 'Arrow', 'einrichten': 'set up',
+    'Andere Route anzeigen': 'Show another route', 'Hineinzoomen': 'Zoom in', 'Herauszoomen': 'Zoom out',
+    'Tempo': 'Speed', 'Leistung': 'Power', 'Puls': 'HR', 'Gang': 'Gear', 'Gesamt': 'Total', 'Steigung': 'Grade', 'Fahrtzeit gesamt': 'Total ride time',
+    'Mit Zwift anmelden': 'Sign in with Zwift', 'E-Mail': 'E-mail', 'Passwort': 'Password', 'Anmelden': 'Sign in', 'Noch nicht angemeldet': 'Not signed in yet',
+    'Die Karte liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.':
+        'The map only reads your own position with it. The password is not stored, only a refresh token on this PC.',
+    'Bitte einmal direkt am Zwift-PC die Seite': 'Please open the page',
+    'öffnen und dort mit dem Zwift-Konto anmelden. Danach läuft die Karte hier von selbst.':
+        'directly on the Zwift PC once and sign in with your Zwift account there. After that the map runs here by itself.',
+    'Menü': 'Menu', 'Steuerung': 'Control panel', 'Routenplaner': 'Route planner', 'Zertifikat': 'Certificate',
+    'Einmal tippen, damit der Bildschirm an bleibt': 'Tap once to keep the screen on',
+};
+// Menü ☰ oben rechts: Steuerung und Routenplaner in neuen Tabs
+{
+    const btn = $('menuBtn'), menu = $('menu');
+    const setOpen = open => { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+    btn.addEventListener('click', ev => { ev.stopPropagation(); setOpen(menu.hidden); });
+    menu.addEventListener('click', () => setOpen(false));
+    document.addEventListener('click', ev => { if (!menu.hidden && !menu.contains(ev.target)) setOpen(false); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); } });
+}
+function translatePage(root) {
+    if (!EN) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+        const core = n.nodeValue.trim();
+        if (core && DICT_EN[core]) n.nodeValue = n.nodeValue.replace(core, DICT_EN[core]);
+    }
+    for (const el of root.querySelectorAll('[title], [aria-label]')) for (const a of ['title', 'aria-label']) {
+        const v = el.getAttribute(a);
+        if (v && DICT_EN[v]) el.setAttribute(a, DICT_EN[v]);
+    }
+}
+translatePage(document.body);
+// Richtungswörter kommen vom Server deutsch (links, rechts …); nur für die Anzeige übersetzen
+const WORD_EN = {links: 'left', rechts: 'right', geradeaus: 'straight on', wenden: 'U-turn', 'links halten': 'keep left', 'rechts halten': 'keep right', halblinks: 'bear left', halbrechts: 'bear right'};
+const W = w => EN ? (WORD_EN[w] || w) : w;
+const km = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
+
+// Lauf-Navi (im Kontrollfenster gewählt): eigene Beschriftung, Pace statt Tempo, ohne Leistung und Gang
+const RUN = document.documentElement.dataset.sport === 'run';
+// Eine Taste für die Ansicht: Übersicht ↔ Mitfahren mit Fahrtrichtung oben. Sie nennt die Ansicht,
+// zu der ein Tipp wechselt.
+const FOLLOW_TXT = RUN ? tx('Laufrichtung', 'Heading up') : tx('Fahrtrichtung', 'Heading up');
+// Wechselt im Kontrollfenster die Sportart oder Sprache, lädt die Seite neu (dann mit passenden Texten)
+const PAGE_SPORT = document.documentElement.dataset.sport || 'ride', PAGE_LANG = document.documentElement.lang || 'de';
+if (RUN) {
+    $('kmDone').parentNode.lastChild.textContent = tx(' gelaufen', ' run');
+    $('rideClock').title = tx('Laufzeit gesamt', 'Total run time');
+    $('sSpeed').previousElementSibling.textContent = 'Pace';
+    $('sPower').parentNode.remove();
+    $('sGear').parentNode.remove();
+    $('sWkg').parentNode.remove();
+    $('sFtp').parentNode.remove();
+    $('draftBar').remove();
+    $('sCad').previousElementSibling.textContent = tx('Schrittfrequenz', 'Step rate');
+}
+// HUD nach der Steuerung (s.hud): ein-/ausblenden und nur die gewählten Kacheln, in fester Reihenfolge.
+// Nicht gewählte Kacheln werden aus der Leiste genommen (nicht nur versteckt), damit die Trennlinien stimmen.
+const HUD_TILES = {speed: 'sSpeed', power: 'sPower', wkg: 'sWkg', ftp: 'sFtp', cadence: 'sCad', heartrate: 'sHr', gear: 'sGear', grade: 'sGrade'};
+const hudEls = Object.fromEntries(Object.entries(HUD_TILES).map(([k, id]) => [k, $(id) && $(id).parentNode]).filter(([, el]) => el));
+for (const id of Object.values(HUD_TILES)) if ($(id)) offPage[id] = $(id);
+let hudKey = '';
+function applyHud(h) {
+    const key = JSON.stringify(h || {});
+    if (key === hudKey) return;
+    hudKey = key;
+    const bar = document.querySelector('main > .stats'), want = h ? h.fields : Object.keys(HUD_TILES);
+    for (const el of Object.values(hudEls)) el.remove();
+    const tiles = want.filter(k => hudEls[k]); // Reihenfolge aus der Steuerung
+    for (const k of tiles) bar.insertBefore(hudEls[k], $('draftBar'));
+    bar.hidden = !!h && (h.show === false || !tiles.length && !h.draft);
+    document.body.classList.toggle('noHud', bar.hidden);
+}
+// Zwifts Leistungszonen nach % FTP (Z1 bis 59 %, Z2 bis 75 %, Z3 bis 89 %, Z4 bis 104 %, Z5 bis 118 %, darüber Z6)
+const ZONES = [[60, '#7f7f7f'], [76, '#338cff'], [90, '#59bf59'], [105, '#ffcc3f'], [119, '#ff6639'], [Infinity, '#ff3434']];
+function zoneOf(pct) { const i = ZONES.findIndex(([lim]) => pct < lim); return {z: i + 1, color: ZONES[i][1]}; }
+// Windschatten: Zwift liefert die gesparte Leistung in Watt. Die wächst mit Tempo³ (Luftwiderstand),
+// in einer langsamen Gruppe gibt es also trotz vollem Windschatten nur wenige Watt. Der Balken zeigt
+// daher gespart / Tempo³. Bei vollem Windschatten liegt das an einer festen Obergrenze (gemessen
+// rund 0,0019 W pro (km/h)³; hängt etwas von Größe und Gewicht ab): Start bei 0,0016, dann der
+// größte Wert der Sitzung (erst ab 15 km/h, darunter sind die ganzen Watt zu grob).
+let draftFull = 0.0016;
+// Pace aus km/h als „m:ss /km“; unter 2 km/h (Stehen, Gehen) keine sinnvolle Pace
+function pace(kmh) {
+    if (!(kmh >= 2)) return '–';
+    const s = Math.round(3600 / kmh);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /km`;
+}
+
+// Tipp auf Tempo, Leistung oder Puls: dieses Feld zeigt den Durchschnitt der Fahrt (Ø), erneuter Tipp
+// wieder den aktuellen Wert. Die Wahl bleibt gespeichert.
+const showAvg = {speed: false, power: false, wkg: false, heartrate: false};
+try { Object.assign(showAvg, JSON.parse(localStorage.getItem('showAvg') || '{}')); } catch {}
+function paintAvgBtns() {
+    for (const b of document.querySelectorAll('.avgBtn')) {
+        const k = b.dataset.avg, span = b.querySelector('span');
+        span.dataset.label ??= span.textContent;
+        span.textContent = (showAvg[k] ? 'Ø ' : '') + span.dataset.label;
+        b.setAttribute('aria-pressed', String(!!showAvg[k]));
+        const of = RUN ? tx('des Laufs', 'of the run') : tx('der Fahrt', 'of the ride');
+        b.title = showAvg[k] ? tx(`Durchschnitt ${of} – tippen für den aktuellen Wert`, `Average ${of} – tap for the current value`)
+            : tx(`Tippen für den Durchschnitt ${of}`, `Tap for the average ${of}`);
+    }
+}
+for (const b of document.querySelectorAll('.avgBtn')) b.addEventListener('click', () => {
+    showAvg[b.dataset.avg] = !showAvg[b.dataset.avg];
+    try { localStorage.setItem('showAvg', JSON.stringify(showAvg)); } catch {}
+    paintAvgBtns();
+    if (st) onStatus(st, true);
+});
+paintAvgBtns();
+
+let st = null, stAt = 0;          // letzter Serverstand und Empfangszeit
+let route = null, network = null; // Geometrie
+let bridges = [];                 // Straßenstücke über Wasser
+let follow = false;
+const view = {headUp: false, zoomFollow: 1, zoomOverview: 1, panX: 0, panY: 0};
+let viewAng = null;               // aktuelle Kartendrehung bei "Fahrtrichtung oben"
+const pointers = new Map();       // aktive Finger/Maus auf der Karte
+let lastTouch = 0;
+let dispU = null;                 // angezeigte Position (cm, abgerollt)
+let isLocal = false;
+let segVer = null;                // Stand der Wertungen auf dem Server
+
+// --- Daten ---
+async function loadRoute(hash, world) {
+    route = null; network = null; dispU = null;
+    const r = await (await fetch(`/api/route/${hash}`)).json();
+    if (r.error) return;
+    r.L0 = r.leadin ? r.leadin.d.at(-1) : 0;
+    r.L = r.lap.d.at(-1);
+    try { rot = +(localStorage.getItem('rot-' + world) || 0); } catch { rot = 0; }
+    route = r;
+    calcBox();
+    const n = await (await fetch(`/api/network/${world}`)).json();
+    network = n.lines || [];
+    bridges = n.bridges || [];
+    if (!terrain || terrain.world !== world) {
+        terrain = null;
+        try {
+            const t = await (await fetch(`/api/terrain/${world}`)).json();
+            // Feines Landraster (Watopia, 8 m): ein Byte je Zelle, der Browser entpackt gzip selbst
+            if (t && t.land) t.cls = new Uint8Array(await (await fetch(`/api/land/${world}`)).arrayBuffer());
+            terrain = paintTerrain(t, world);
+        } catch (e) { console.warn('Gelände nicht verfügbar', e); }
+    }
+}
+
+// Geländebild: Höhenstufen in eigenen Farben, nur rund um die Straßen; der Rest bleibt "Wasser".
+let terrain = null;
+// Weltkoordinaten -> Kartenebene. Zwift: z zeigt nach Osten, x nach Norden (an einer echten Fahrt geprüft).
+// "rot" dreht die Karte in 90°-Schritten, falls eine Welt anders ausgerichtet sein soll.
+let rot = 0;
+function proj(x, z) {
+    let px = z, py = -x;
+    for (let k = 0; k < rot; k++) [px, py] = [-py, px];
+    return [px, py];
+}
+function calcBox() {
+    if (!route) return;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const t of [route.leadin, route.lap]) if (t) for (let i = 0; i < t.x.length; i++) {
+        const [px, py] = proj(t.x[i], t.z[i]);
+        minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+    }
+    route.box = {minX, maxX, minY, maxY};
+}
+
+function onStatus(s, redrawOnly) {
+    if (!redrawOnly && ((s.sport && s.sport !== PAGE_SPORT) || (s.lang && s.lang !== PAGE_LANG))) { location.reload(); return; }
+    if (s.theme && s.theme !== document.documentElement.dataset.theme) applyTheme(s.theme);
+    const prevHash = st?.route?.hash;
+    st = s;
+    if (!redrawOnly) stAt = performance.now(); // nur bei echten neuen Messungen die Uhr neu stellen
+    if (s.route && s.route.hash !== prevHash || (s.route && !route)) loadRoute(s.route.hash, s.route.world);
+    if (!s.route) { route = null; }
+    // Wertungen haben sich geändert (die App hat eine dazugelernt): nur diese nachladen
+    if (s.segVer != null && s.segVer !== segVer) {
+        const first = segVer == null;
+        segVer = s.segVer;
+        if (!first && route) {
+            const target = route;
+            fetch(`/api/route/${route.hash}`).then(r => r.json()).then(r => {
+                if (route === target && !r.error) { route.segments = r.segments; route.leadinSegments = r.leadinSegments; }
+            }).catch(() => {});
+        }
+    }
+    $('overlay').style.display = s.auth ? 'none' : 'grid';
+    $('loginCard').hidden = !isLocal; $('remoteCard').hidden = isLocal;
+    // Oben rechts: Stoppuhr mit der Zeit der ganzen Fahrt (Zwifts Zähler seit Fahrtbeginn, nicht je Route)
+    $('demoTag').textContent = s.mode === 'demo' ? 'DEMO' : '';
+    $('rideClock').hidden = !(s.riding && s.avg && s.avg.time != null);
+    // Je Feld aktueller Wert oder (nach Tipp) Durchschnitt der Fahrt
+    const av = s.riding && s.avg ? s.avg : {};
+    const pick = k => showAvg[k] ? av[k] : s[k];
+    const spd = pick('speed'), pw = pick('power'), hr = pick('heartrate');
+    $('sSpeed').textContent = !(s.riding && spd != null) ? '–' : RUN ? pace(spd)
+        : (showAvg.speed ? spd.toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : Math.round(spd)) + ' km/h';
+    $('sHr').textContent = s.riding && hr ? hr + ' bpm' : '–';
+    applyHud(s.hud);
+    $('sCad').textContent = s.riding && s.cadence > 0 ? s.cadence + (RUN ? ' spm' : ' rpm') : '–';
+    if (!RUN) {
+        $('sPower').textContent = s.riding && pw != null ? pw + ' W' : '–';
+        $('sGear').textContent = s.riding && s.gear ? s.gear.gear + (s.gear.of ? ' / ' + s.gear.of : '') : '–';
+        // W/kg und % FTP aus Gewicht und FTP des Zwift-Profils; ohne diese Angaben bleibt „–“
+        const kg = s.athlete && s.athlete.weight, ftp = s.athlete && s.athlete.ftp;
+        const wkgPw = showAvg.wkg ? av.power : s.power;
+        $('sWkg').textContent = s.riding && kg && wkgPw != null ? (wkgPw / kg).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' W/kg' : '–';
+        const fb = $('sFtp');
+        let ftpHtml = '–', ftpTitle = tx('% FTP und Leistungszone', '% FTP and power zone');
+        if (s.riding && ftp && s.power != null) {
+            const pct = Math.round(s.power / ftp * 100), zn = zoneOf(pct);
+            ftpHtml = `${pct}<small>%</small><i class="zone" style="background:${zn.color}">Z${zn.z}</i>`;
+            ftpTitle = tx(`${pct} % deiner FTP (${ftp} W), Zone ${zn.z}`, `${pct} % of your FTP (${ftp} W), zone ${zn.z}`);
+        } else if (s.riding && !ftp) ftpTitle = tx('Keine FTP im Zwift-Profil', 'No FTP in the Zwift profile');
+        if (fb.innerHTML !== ftpHtml) fb.innerHTML = ftpHtml;
+        fb.parentNode.title = ftpTitle;
+        // Windschatten-Balken (nur wenn in der Steuerung gewählt und Zwift einen Wert liefert)
+        const db = $('draftBar'), dr = s.riding && s.hud && s.hud.draft && s.hud.show !== false ? s.draft : null;
+        db.hidden = dr == null;
+        if (dr != null) {
+            const v = s.speed || 0, k = v > 3 && dr > 0 ? dr / v ** 3 : 0;
+            if (v >= 15) draftFull = Math.max(draftFull, Math.min(k, 0.003)); // Ausreißer begrenzen
+            const lvl = Math.min(1, k / draftFull);
+            db.firstElementChild.style.width = lvl * 100 + '%';
+            db.title = tx(`Windschatten ${Math.round(lvl * 100)} % (${dr} W gespart)`, `Draft ${Math.round(lvl * 100)} % (${dr} W saved)`);
+        }
+    }
+    let note = '';
+    if (s.error) note = tx('Verbindung zu Zwift gestört: ', 'Connection to Zwift disrupted: ') + s.error;
+    else if (s.auth && !s.riding) note = tx('Du bist gerade in keiner Zwift-Welt unterwegs.', 'You are not in a Zwift world right now.')
+        + (s.route ? tx(' Zuletzt gewählte Route: ', ' Last chosen route: ') + s.route.name + '.' : '');
+    else if (s.riding && !s.route) note = RUN ? tx('Keine Route erkannt (freier Lauf).', 'No route detected (free run).') : tx('Keine Route erkannt (freie Fahrt).', 'No route detected (free ride).');
+    else if (s.riding && s.prog && s.prog.inLeadin) note = '';
+    else if (s.riding && s.track && s.track.wrongWay) note = '';                 // steht schon im Abbiegehinweis
+    else if (s.riding && s.guide && s.guide.kind === 'back') note = '';        // dito
+    else if (s.riding && s.route && s.route.own && s.track && s.track.u == null) note = tx('Eigene Route: Fahre zu ihrem Start (Flagge auf der Karte). Mehr als 10 km entfernt – Einstieg über die im Planer vorgeschlagene Zwift-Route.',
+        'Own route: ride to its start (flag on the map). More than 10 km away – get there via the Zwift route suggested in the planner.');
+    else if (s.riding && s.track && s.track.offRoute) note = s.prog ? tx('Position liegt gerade nicht auf der gespeicherten Strecke.', 'Position is not on the stored course right now.') : tx('Abseits der gewählten Route.', 'Off the chosen route.');
+    // Was Zwift laut seinem Log für die nächste Kreuzung vorgemerkt bzw. entschieden hat
+    const br = s.riding ? s.branch : null;
+    if (br && !br.decided) note = tx(`Zwift hat „${br.dir}“ für die nächste Abzweigung vorgemerkt.`, `Zwift queued “${W(br.dir)}” for the next turn.`);
+    else if (br && br.decided === 'switchCourse') note = tx('Zwift ist abgebogen', 'Zwift turned') + (br.chosen ? ': ' + br.chosen : '') + '.';
+    else if (br) note = tx('Zwift ist auf der Route geblieben.', 'Zwift stayed on the route.');
+    if (s.riding && s.auto && s.auto.note) note = s.auto.note; // was die Automatik gerade tut
+    if (steerNote && performance.now() < steerNoteUntil) note = steerNote; // Rückmeldung zum Abbiegen geht vor
+    $('note').textContent = note; $('note').style.display = note ? 'block' : 'none';
+    $('steer').hidden = !(s.steer && s.riding);
+    // Automatik-Schalter nur auf einer im Navi gewählten Route (nicht Zwifts), solange man auf ihr fährt
+    const au = s.riding && s.auto ? s.auto : null, autoBtn = $('autoBtn');
+    // Sichtbar, sobald sie für die Navi-Route möglich ist – auch beim Einrasten, dann pulsiert sie
+    autoBtn.hidden = !(au && (au.can ?? au.avail));
+    const seek = !!(au && au.armed);
+    autoBtn.setAttribute('aria-pressed', String(!!(au && (au.on || seek))));
+    autoBtn.classList.toggle('seek', seek);
+    const autoLbl = seek ? tx('Automatisch abbiegen: an – sucht die Route', 'Auto-steer: on – looking for the route')
+        : au && au.on ? tx('Automatisch abbiegen: an', 'Auto-steer: on') : tx('Automatisch abbiegen: aus', 'Auto-steer: off');
+    if (autoBtn.getAttribute('aria-label') !== autoLbl) autoBtn.setAttribute('aria-label', autoLbl);
+    // ← / → nur, wenn eine Wahl ansteht (Routenauswahl oder Abbiegehinweis); Wenden nur ohne diese,
+    // also bei freier Fahrt, oder wenn der Hinweis selbst „Wenden“ sagt. Kurz nachhalten, damit die
+    // Taste nicht unter dem Finger verschwindet.
+    const gTurn = s.riding && s.guide ? s.guide.turn : null;
+    const choice = (s.riding && (s.offers || []).length > 0) || (gTurn && gTurn !== 'wenden' && gTurn !== 'geradeaus') || (br && !br.decided);
+    // Vorgemerkte Richtung an der Taste markieren
+    for (const b of document.querySelectorAll('#steer button[data-dir]')) b.classList.toggle('picked', !!(br && !br.decided && b.dataset.dir === (br.dir === 'links' ? 'left' : 'right')));
+    // Zwifts Abbiegefenster laut Log (null = unbekannt, z. B. Demo): Nur darin wählen ← / → eine Richtung.
+    const zt = s.riding ? s.zwiftTurns : null, open = !zt || zt.length > 0;
+    if (choice || (zt && zt.length)) arrowsUntil = performance.now() + 8000;
+    const arrows = performance.now() < arrowsUntil;
+    // Bei zwei Abzweigungen ist klar, wohin welche Taste führt: unter die Taste schreiben, wenn es nicht die Pfeilrichtung ist
+    const TURN_WORD = {left_turn: 'links', straight: 'geradeaus', right_turn: 'rechts'};
+    const cap = {left: '', right: ''};
+    if (zt && zt.length === 2) { cap.left = TURN_WORD[zt[0]]; cap.right = TURN_WORD[zt[1]]; }
+    for (const b of document.querySelectorAll('#steer button[data-dir="left"], #steer button[data-dir="right"]')) {
+        b.hidden = !arrows;
+        b.classList.toggle('wait', !open);
+        const d = b.dataset.dir, word = !open ? '' : (cap[d] && cap[d] !== (d === 'left' ? 'links' : 'rechts') ? cap[d] : '');
+        const html = (d === 'left' ? '←' : '→') + (word ? `<small>${W(word)}</small>` : '');
+        if (b.innerHTML !== html) b.innerHTML = html;
+    }
+    document.querySelector('#steer button[data-dir="uturn"]').hidden = arrows && gTurn !== 'wenden';
+    $('arrowState').textContent = s.steerArrow ? tx('eingerichtet', 'ready') : tx('einrichten', 'set up');
+    renderTurn(s);
+    renderOffers(s);
+    layoutTop();
+}
+
+// Einblendungen oben auf der Karte so stapeln, dass keine unter den Tasten oder einer anderen liegt.
+// Die Tasten oben rechts brechen auf schmalen Bildschirmen um; jede Einblendung rutscht dann unter
+// das, was an ihrer Stelle schon liegt. Reihenfolge = Wichtigkeit.
+function layoutTop() {
+    const TOP_BOXES = [['awake', 12], ['turn', 12], ['seg', 64], ['note', 92]];
+    // Hindernisse: alle Tasten und (Probe ?kacheln) die Werte-Reihe auf der Karte, in Kartenkoordinaten
+    const main = document.querySelector('main').getBoundingClientRect(), placed = [];
+    // Der Windschatten-Balken hängt unter der Leiste, zählt also extra
+    const blockers = [...$('btns').children, ...$('topBtns').children, ...document.querySelectorAll('main > .stats'), $('draftBar')];
+    for (const b of blockers) if (!b.hidden && b.offsetWidth) {
+        const q = b.getBoundingClientRect();
+        placed.push({l: q.left - main.left, r: q.right - main.left, t: q.top - main.top, b: q.bottom - main.top});
+    }
+    for (const [id, def] of TOP_BOXES) {
+        const el = $(id);
+        if (el.hidden || !el.offsetWidth || (id === 'seg' && !el.classList.contains('show'))) continue;
+        const l = el.offsetLeft, r = l + el.offsetWidth, h = el.offsetHeight;
+        let top = def, moved = true;
+        while (moved) {
+            moved = false;
+            for (const p of placed) if (l < p.r + 4 && r > p.l - 4 && top < p.b + 6 && top + h > p.t - 6) { top = p.b + 8; moved = true; }
+        }
+        if (el.style.top !== top + 'px') el.style.top = top + 'px';
+        placed.push({l, r, t: top, b: top + h});
+    }
+}
+addEventListener('resize', () => layoutTop());
+
+// Abbiegehinweis oben links
+const TURN_ICON = {links: '←', rechts: '→', 'links halten': '↖', 'rechts halten': '↗', halblinks: '↖', halbrechts: '↗', geradeaus: '↑', wenden: '↶'};
+function renderTurn(s) {
+    const g = s.riding ? s.guide : null, box = $('turn');
+    if (!g) { box.hidden = true; return; }
+    box.hidden = false;
+    box.className = g.kind === 'back' ? 'back' : '';
+    const dist = m => m >= 1000 ? (m / 1000).toLocaleString(LOC, {maximumFractionDigits: 1}) + ' km' : Math.round(m / 10) * 10 + ' m';
+    const word = t => { t = W(t); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; };
+    $('turnIcon').textContent = g.turn ? TURN_ICON[g.turn] || '↑' : '⤴';
+    if (g.turn === 'wenden' && g.kind === 'turn') {
+        // Geplante Wende einer eigenen Route
+        $('turnText').textContent = tx(`Wenden in ${dist(g.in)}`, `U-turn in ${dist(g.in)}`);
+        $('turnSub').textContent = tx('Wende der eigenen Route – in Zwift ↓', 'U-turn of your own route – in Zwift ↓');
+    } else if (g.turn === 'wenden') {
+        $('turnText').textContent = tx('Wenden', 'U-turn');
+        $('turnSub').textContent = g.back != null ? tx(`Route liegt hinter dir – nach dem Wenden in ${dist(g.back)}`, `Route is behind you – ${dist(g.back)} after turning`)
+            : tx('Du fährst die Route in Gegenrichtung', 'You are going the wrong way on the route');
+    } else if (g.kind === 'back') {
+        // Eigene Route, noch nicht eingestiegen: Der Weg führt zu ihrem Start
+        const toStart = s.route && s.route.own && (!s.track || s.track.u == null);
+        $('turnText').textContent = g.turn ? `${word(g.turn)}${g.in != null && g.in > 0 ? ' in ' + dist(g.in) : ''}`
+            : toStart ? tx('Zum Start der Route', 'To the start of the route') : tx('Zurück zur Route', 'Back to the route');
+        $('turnSub').textContent = g.back != null ? (toStart ? tx(`Start in ${dist(g.back)}`, `Start in ${dist(g.back)}`) : tx(`Route in ${dist(g.back)}`, `Route in ${dist(g.back)}`))
+            : toStart ? tx('Start der eigenen Route', 'Start of your own route') : tx('Abseits der Route', 'Off the route');
+    } else {
+        $('turnText').textContent = `${word(g.turn)} in ${dist(g.in)}`;
+        $('turnSub').textContent = tx('nächste Abzweigung der Route', 'next turn of the route');
+    }
+}
+
+// Wählbare Routen an der aktuellen Stelle (Start einer anderen Route oder Abzweig).
+let offersKey = '';
+function renderOffers(s) {
+    const list = s.riding ? (s.offers || []) : [];
+    // Nur neu aufbauen, wenn sich die Auswahl selbst ändert (nicht bei jeder neuen Entfernung)
+    const key = JSON.stringify([list.map(o => [o.hash, o.turn, o.color]), !!s.manual, !!s.canReturn]);
+    if (key === offersKey) return;
+    offersKey = key;
+    const box = $('offers');
+    box.textContent = '';
+    const chip = (label, hash, cls) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
+        b.addEventListener('click', () => fetch('/api/select', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({hash})}));
+        box.appendChild(b);
+    };
+    // Zurück nur, solange man noch auf der Zwift-Route unterwegs ist
+    if (s.manual && s.canReturn) chip(tx('↩ Zurück zur Zwift-Route', '↩ Back to Zwift’s route'), null, 'back');
+    const ARROW = {links: '←', rechts: '→', geradeaus: '↑'};
+    for (const o of list) {
+        // Kurz halten: farbiger Richtungspfeil, Name, Länge. Wo es abgeht, zeigt der gleichfarbige Pfeil auf der Karte.
+        chip(`${o.name} · ${o.km.toLocaleString(LOC)} km`, o.hash);
+        const b = box.lastChild, a = document.createElement('span');
+        a.className = 'dir'; a.textContent = ARROW[o.turn] || '•';
+        a.setAttribute('aria-label', W(o.turn || ''));
+        b.prepend(a);
+    }
+    box.hidden = !box.childElementCount;
+}
+
+// --- Geometrie-Helfer ---
+function idxAt(t, dist) {
+    const d = t.d; let lo = 0, hi = d.length - 1;
+    if (dist <= 0) return {i: 0, f: 0};
+    if (dist >= d[hi]) return {i: hi - 1, f: 1};
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d[m] <= dist) lo = m; else hi = m; }
+    return {i: lo, f: (dist - d[lo]) / ((d[hi] - d[lo]) || 1)};
+}
+function ptAt(t, dist) {
+    const {i, f} = idxAt(t, dist);
+    return {x: t.x[i] + f * (t.x[i + 1] - t.x[i]), z: t.z[i] + f * (t.z[i + 1] - t.z[i]), y: t.y[i] + f * (t.y[i + 1] - t.y[i]),
+        hx: t.x[i + 1] - t.x[i], hz: t.z[i + 1] - t.z[i]};
+}
+
+// --- Zeichnen ---
+function fitCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return {ctx, w, h};
+}
+
+function strokeRange(ctx, T, t, d0, d1) {
+    if (d1 <= d0) return;
+    const a = idxAt(t, d0), b = idxAt(t, d1);
+    const p0 = ptAt(t, d0), p1 = ptAt(t, d1);
+    ctx.beginPath();
+    ctx.moveTo(...T(p0.x, p0.z));
+    for (let i = a.i + 1; i <= b.i; i++) ctx.lineTo(...T(t.x[i], t.z[i]));
+    ctx.lineTo(...T(p1.x, p1.z));
+    ctx.stroke();
+}
+
+function drawMap(pos) {
+    const {ctx, w, h} = fitCanvas($('map'));
+    ctx.clearRect(0, 0, w, h);
+    if (!route || !route.box) return;
+    const b = route.box, pad = 28;
+    let scale, cx, cy, ang = 0, ox = w / 2, oy = h / 2;
+    const hd = pos ? proj(pos.hx, pos.hz) : null;
+    const following = follow && pos;
+    if (following) {
+        scale = Math.min(w, h) / 90000 * view.zoomFollow; // Grundstufe: rund 900 m im Bild
+        [cx, cy] = proj(pos.x, pos.z);
+        if (view.headUp) {
+            // Karte so drehen, dass die Fahrtrichtung nach oben zeigt; weich nachführen.
+            if (hd && (hd[0] || hd[1])) {
+                const target = -Math.PI / 2 - Math.atan2(hd[1], hd[0]);
+                if (viewAng == null) viewAng = target;
+                else viewAng += Math.atan2(Math.sin(target - viewAng), Math.cos(target - viewAng)) * 0.12;
+            }
+            ang = viewAng || 0;
+            oy = h * 0.66; // Fahrer etwas unterhalb der Mitte: mehr Sicht nach vorn
+        }
+    } else {
+        scale = Math.min((w - 2 * pad) / ((b.maxX - b.minX) || 1), (h - 2 * pad) / ((b.maxY - b.minY) || 1)) * view.zoomOverview;
+        cx = (b.minX + b.maxX) / 2; cy = (b.minY + b.maxY) / 2;
+    }
+    if (!(following && view.headUp)) viewAng = null;
+    // Verschobene Karte kehrt beim Mitfahren nach ein paar Sekunden zum Fahrer zurück.
+    if (following && !pointers.size && performance.now() - lastTouch > 5000) { view.panX *= 0.9; view.panY *= 0.9; }
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const T = (x, z) => {
+        const q = proj(x, z), dx = (q[0] - cx) * scale, dy = (q[1] - cy) * scale;
+        return [ox + view.panX + dx * ca - dy * sa, oy + view.panY + dx * sa + dy * ca];
+    };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const lw = Math.max(4, Math.min(12, scale * 1400));
+
+    // Wasser als Grund, darauf das Gelände
+    ctx.fillStyle = terrain && terrain.fine ? 'rgb(156, 192, 249)' : C.water; ctx.fillRect(0, 0, w, h);
+    if (terrain) {
+        const o = T(terrain.x0, terrain.z0), a = T(terrain.x0 + terrain.w, terrain.z0), bb = T(terrain.x0, terrain.z0 + terrain.h);
+        ctx.save();
+        ctx.transform((a[0] - o[0]) / terrain.nx, (a[1] - o[1]) / terrain.nx, (bb[0] - o[0]) / terrain.nz, (bb[1] - o[1]) / terrain.nz, o[0], o[1]);
+        // Feines Raster beim Hineinzoomen weich (keine Treppen), beim Herauszoomen gut gefiltert
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(terrain.cv, 0, 0);
+        ctx.restore();
+    }
+    // Straßennetz der Welt
+    if (network) {
+        // Straßen wie bei Google Maps: weißes Band in echter Breite (rund 9 m) mit grauem Rand.
+        // Ein Pfad für alle Straßen, damit Kreuzungen sauber ineinander übergehen.
+        const rw = Math.max(2.5, 900 * scale);
+        const roads = () => {
+            ctx.beginPath();
+            for (const ln of network) for (let i = 0; i < ln.length; i += 2) { const p = T(ln[i], ln[i + 1]); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+        };
+        roads();
+        ctx.strokeStyle = C.netEdge; ctx.lineWidth = rw + 2; ctx.stroke();
+        ctx.strokeStyle = C.net; ctx.lineWidth = rw; ctx.stroke();
+        // Brücken und Stege: Straße über Wasser mit dunklerem Rand, eckige Enden
+        if (bridges.length) {
+            const path = () => { ctx.beginPath(); for (const ln of bridges) for (let i = 0; i < ln.length; i += 2) { const p = T(ln[i], ln[i + 1]); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); } };
+            ctx.lineCap = 'butt';
+            ctx.strokeStyle = '#80868b'; ctx.lineWidth = rw + 5; path(); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = rw + 1; path(); ctx.stroke();
+            ctx.lineCap = 'round';
+        }
+    }
+    const s = scene, L0 = route.L0, L = route.L, lap = route.lap;
+    const mod = d => ((d % L) + L) % L;
+    // Bogen auf der Runde von a bis a+len; läuft bei Rundkursen über das Rundenende hinweg.
+    const arc = (a, len) => {
+        len = Math.min(len, L);
+        if (len <= 0) return;
+        if (!route.loop) { strokeRange(ctx, T, lap, Math.max(0, a), Math.min(L, a + len)); return; }
+        a = mod(a);
+        if (a + len <= L) strokeRange(ctx, T, lap, a, a + len);
+        else { strokeRange(ctx, T, lap, a, L); strokeRange(ctx, T, lap, 0, a + len - L); }
+    };
+    const dashed = draw => {
+        ctx.strokeStyle = C.bg; ctx.lineWidth = lw + 2; draw();              // Orange darunter ausblenden
+        ctx.strokeStyle = C.todo; ctx.lineWidth = lw * 0.7; ctx.setLineDash([lw * 0.2, lw * 1.5]); draw(); ctx.setLineDash([]);
+    };
+
+    // Wertungsabschnitte: farbiger Rand um die Strecke (grün = Sprint, rot = Bergwertung)
+    for (const g of route.segments || []) {
+        ctx.strokeStyle = g.kind === 'kom' ? C.kom : C.sprint; ctx.lineWidth = lw + 7;
+        strokeRange(ctx, T, lap, g.from, g.to);
+    }
+    // Offen: gesamte Runde
+    ctx.strokeStyle = C.todo; ctx.lineWidth = lw;
+    strokeRange(ctx, T, lap, 0, L);
+    let flag = {x: lap.x[0], z: lap.z[0]};
+    if (s.inLeadin) {
+        // Anfahrt gestrichelt: der Weg bis zum Start der Route
+        if (s.onLead && route.leadin) {
+            for (const g of route.leadinSegments || []) { // Wertungen in der Anfahrt
+                if (g.to < s.leadPos) continue;
+                ctx.strokeStyle = g.kind === 'kom' ? C.kom : C.sprint; ctx.lineWidth = lw + 5;
+                strokeRange(ctx, T, route.leadin, Math.max(g.from, s.leadPos), g.to);
+            }
+            ctx.strokeStyle = C.todo; ctx.lineWidth = lw * 0.7; ctx.setLineDash([lw * 0.2, lw * 1.5]);
+            strokeRange(ctx, T, route.leadin, s.leadPos, L0); ctx.setLineDash([]);
+        } else if (s.lapPos != null && s.leadinLeft > 0) {
+            dashed(() => arc(s.lapPos, s.leadinLeft));
+        } else if (pos) {
+            // Anfahrt liegt nicht in den Routendaten: Luftlinie zum Start als Richtungshinweis
+            ctx.strokeStyle = C.todo; ctx.lineWidth = Math.max(2, lw * 0.5); ctx.setLineDash([lw * 0.2, lw * 1.5]);
+            ctx.beginPath(); ctx.moveTo(...T(pos.x, pos.z)); ctx.lineTo(...T(flag.x, flag.z)); ctx.stroke(); ctx.setLineDash([]);
+        }
+    } else if (s.lapPos != null) {
+        // Gefahren: das Stück der Runde, das hinter einem liegt
+        if (s.lapDone > 0) {
+            ctx.strokeStyle = C.bg; ctx.lineWidth = lw + 2; arc(s.lapPos - s.lapDone, s.lapDone);
+            ctx.strokeStyle = C.done; ctx.lineWidth = lw; arc(s.lapPos - s.lapDone, s.lapDone);
+        }
+        if (s.startPos != null) flag = ptAt(lap, s.startPos);
+    }
+    // Angebotene Routen bekommen keinen Pfeil auf der Karte: Solange sie nicht gewählt sind,
+    // irritiert er nur. Erst eine gewählte Route bekommt Abbiegehinweise (weißer Pfeil).
+    // Abbiegehinweis der gewählten Route: weißer Pfeil an der Kreuzung
+    const gd = st && st.riding ? st.guide : null;
+    if (gd && gd.path && gd.path.length >= 6) {
+        const pts = []; for (let i = 0; i < gd.path.length; i += 2) pts.push(T(gd.path[i], gd.path[i + 1]));
+        const col = gd.kind === 'back' ? C.warn : C.ink, aw = Math.max(5, lw * 0.9);
+        const line = () => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = aw + 4; line();
+        ctx.strokeStyle = col; ctx.lineWidth = aw; line();
+        const e = pts[pts.length - 1], f = pts[pts.length - 3] || pts[0], a2 = Math.atan2(e[1] - f[1], e[0] - f[0]), hl = aw * 2.6;
+        ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(a2);
+        ctx.beginPath(); ctx.moveTo(hl, 0); ctx.lineTo(-hl * 0.35, hl * 0.8); ctx.lineTo(-hl * 0.35, -hl * 0.8); ctx.closePath();
+        ctx.fillStyle = col; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fill(); ctx.restore();
+    }
+    // Beginn jeder Wertung als Punkt, Bergwertung weiß mit rotem Rand, Sprint grün
+    for (const g of route.segments || []) {
+        const q = ptAt(lap, g.from), p = T(q.x, q.z);
+        ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(5, lw * 0.75), 0, Math.PI * 2);
+        ctx.fillStyle = g.kind === 'kom' ? '#ffffff' : C.sprint; ctx.fill();
+        ctx.strokeStyle = g.kind === 'kom' ? C.kom : '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+
+    // Beschriftung der Regionen (immer aufrecht, auch bei gedrehter Karte)
+    if (terrain && terrain.labels.length) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        const used = []; // schon belegte Flächen: Namen dürfen sich nicht überdecken
+        const sorted = [...terrain.labels].sort((a, b) => (a.tier || 1) - (b.tier || 1)); // große Gebiete zuerst
+        for (const l of sorted) {
+            if (l.tier === 2 && scale * 1e5 < 110) continue; // kleinere Orte erst, wenn 1 km mindestens 110 Bildpunkte breit ist
+            const p = T(l.x, l.z);
+            if (p[0] < -60 || p[0] > w + 60 || p[1] < -20 || p[1] > h + 20) continue;
+            const text = (l.kind === 'peak' ? '▲ ' : '') + l.name;
+            const big = l.kind === 'region' && l.tier !== 2;
+            ctx.font = (l.kind === 'water' ? 'italic 500 ' : '650 ') + (big ? 14 : 12) + 'px system-ui, "Segoe UI", sans-serif';
+            const y = p[1] - (l.kind === 'peak' ? 14 : 0);
+            const tw = ctx.measureText(text).width / 2 + 6, box = [p[0] - tw, y - 10, p[0] + tw, y + 10];
+            if (used.some(u => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
+            used.push(box);
+            ctx.strokeStyle = 'rgba(255, 255, 255, .9)'; ctx.lineWidth = 3.5; ctx.strokeText(text, p[0], y);
+            ctx.fillStyle = l.kind === 'water' ? '#1967d2' : l.kind === 'peak' ? '#5f4b32' : C.ink; ctx.fillText(text, p[0], y);
+        }
+    }
+
+    // Start und Ziel der Route, beschriftet; am Start ein Pfeil in Fahrtrichtung, damit man sieht, wie
+    // man auf die Route fährt (Fahrt vom 25.11.2026: ohne ihn erst in die falsche Richtung gefahren).
+    // Rundkurs: eine Marke „Start/Ziel“, sonst Zielflagge mit „Ziel“ am Ende.
+    const startD = s.startPos != null && !s.inLeadin ? s.startPos : 0;
+    const sp = T(flag.x, flag.z);
+    // Pfeil ein Stück hinter dem Start (rund 26 Bildpunkte), damit ihn eine Zielflagge daneben nicht verdeckt
+    let ap = sp, aq = sp;
+    for (let k = 500; k <= 100000 && startD + k <= L; k += 500) {
+        const q = ptAt(lap, startD + k), p = T(q.x, q.z);
+        aq = ap; ap = p;
+        if (Math.hypot(p[0] - sp[0], p[1] - sp[1]) >= 26) break;
+    }
+    const sqw = ptAt(lap, Math.min(L, startD + 4000)), sq = T(sqw.x, sqw.z);
+    const fw = route.loop ? null : ptAt(lap, L), fp = fw && T(fw.x, fw.z);
+    // Schild neben Punkt p, in Richtung (ux, uy) versetzt (Bildschirm, Länge egal)
+    const tag = (p, text, ux, uy) => {
+        ctx.font = '700 12px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(text).width / 2 + 7, n = Math.hypot(ux, uy) || 1;
+        const x = p[0] + ux / n * (tw + 10), y = p[1] + uy / n * 22;
+        ctx.fillStyle = C.ink; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - tw, y - 10, tw * 2, 20, 10); else ctx.rect(x - tw, y - 10, tw * 2, 20);
+        ctx.stroke(); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y);
+    };
+    if (fp) {
+        // Ziel: kleine Zielflagge (Schachbrett)
+        const c = 4;
+        for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) { ctx.fillStyle = (i + j) & 1 ? C.ink : '#ffffff'; ctx.fillRect(fp[0] + i * c, fp[1] + j * c, c, c); }
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(fp[0] - 2 * c, fp[1] - 2 * c, 4 * c, 4 * c);
+    }
+    {
+        // Start: weißer Punkt, dahinter ein Pfeil in Fahrtrichtung der Route
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], 5, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+        const moved = ap !== sp && Math.hypot(ap[0] - aq[0], ap[1] - aq[1]) > 0.5;
+        const a = moved ? Math.atan2(ap[1] - aq[1], ap[0] - aq[0]) : Math.atan2(sq[1] - sp[1], sq[0] - sp[0]), r = Math.max(11, lw * 1.4);
+        ctx.save(); ctx.translate(ap[0], ap[1]); ctx.rotate(a);
+        ctx.beginPath(); ctx.moveTo(r * 1.3, 0); ctx.lineTo(-r * 0.8, r * 0.9); ctx.lineTo(-r * 0.35, 0); ctx.lineTo(-r * 0.8, -r * 0.9); ctx.closePath();
+        ctx.fillStyle = C.ink; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fill(); ctx.restore();
+    }
+    // Schild „Start“ auf der dem Pfeil abgewandten Seite; liegt das Ziel daneben, dessen Schild auf
+    // der vom Start abgewandten Seite
+    const back = ap !== sp ? [sp[0] - ap[0], sp[1] - ap[1]] : [0, -1];
+    if (!fp) tag(sp, tx('Start/Ziel', 'Start/Finish'), ...back);
+    else {
+        // Ziel dicht am Start: Schild quer zum Startpfeil, auf der Seite des Ziels
+        const away = [fp[0] - sp[0], fp[1] - sp[1]], perp = [back[1], -back[0]];
+        const side = away[0] * perp[0] + away[1] * perp[1] >= 0 ? 1 : -1;
+        tag(sp, tx('Start', 'Start'), ...back);
+        tag(fp, tx('Ziel', 'Finish'), ...(Math.hypot(...away) < 60 ? [perp[0] * side, perp[1] * side] : [0, -1]));
+    }
+
+    // Fahrer
+    if (pos) {
+        const p = T(pos.x, pos.z);
+        ctx.save(); ctx.translate(p[0], p[1]);
+        ctx.fillStyle = C.rider; ctx.strokeStyle = C.text; ctx.lineWidth = 3;
+        if (hd[0] || hd[1]) {
+            ctx.rotate(Math.atan2(hd[1], hd[0]) + ang);
+            ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-8, 8.5); ctx.lineTo(-4, 0); ctx.lineTo(-8, -8.5); ctx.closePath();
+        } else {
+            ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); // Richtung noch unbekannt
+        }
+        ctx.stroke(); ctx.fill(); ctx.restore();
+    }
+}
+
+// Tipp aufs Höhenprofil: Nahansicht der nächsten 1000 m (und 100 m dahinter); erneuter Tipp zurück.
+const NEAR_BACK = 10000, NEAR_AHEAD = 100000;
+let profNear = false;
+try { profNear = localStorage.getItem('profNear') === '1'; } catch {}
+$('profile').addEventListener('click', () => {
+    profNear = !profNear;
+    try { localStorage.setItem('profNear', profNear ? '1' : '0'); } catch {}
+});
+const GRADE_COLORS = [[-1, '#8ab4f8'], [3, '#34a853'], [6, '#fbbc04'], [9, '#f06418'], [Infinity, '#d93025']];
+const gradeColor = g => GRADE_COLORS.find(([max]) => g < max)[1];
+
+// Nahansicht: Höhe ab der Fahrerposition, über Anfahrt, Rundenende und weitere Runden hinweg
+function drawProfileNear(ctx, w, h) {
+    const s = scene, L = route.L, L0 = route.L0 || 0, lap = route.lap;
+    let u0;
+    if (s.onLead && s.leadPos != null) u0 = s.leadPos;
+    else if (s.lapPos != null) u0 = L0 + s.lapPos;
+    else return false; // keine Position: Gesamtansicht
+    const lapAt = d => route.loop ? ((d % L) + L) % L : Math.min(Math.max(d, 0), L);
+    const yAt = u => (u < L0 && route.leadin ? ptAt(route.leadin, Math.max(0, u)) : ptAt(lap, lapAt(u - L0))).y;
+    const STEP = 1000, n = (NEAR_BACK + NEAR_AHEAD) / STEP;
+    const ys = [];
+    for (let k = 0; k <= n; k++) ys.push(yAt(u0 - NEAR_BACK + k * STEP));
+    let lo = Math.min(...ys), hi = Math.max(...ys);
+    const SCALES = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 50000];
+    const span = SCALES.find(v => v >= (hi - lo) * 1.15) || (hi - lo) * 1.15;
+    lo -= (span - (hi - lo)) / 2;
+    const top = 14, Y = y => h - 4 - (y - lo) / span * (h - 4 - top), X = k => k / n * w;
+    // Fläche je 10 m in der Farbe der Steigung (über 30 m gemittelt, damit sie nicht flackert)
+    for (let k = 0; k < n; k++) {
+        const a = Math.max(0, k - 1), b = Math.min(n, k + 2);
+        const g = (ys[b] - ys[a]) / ((b - a) * STEP) * 100;
+        ctx.fillStyle = gradeColor(g); ctx.globalAlpha = k * STEP < NEAR_BACK ? 0.35 : 0.85;
+        ctx.beginPath(); ctx.moveTo(X(k), h); ctx.lineTo(X(k), Y(ys[k])); ctx.lineTo(X(k + 1) + 0.5, Y(ys[k + 1])); ctx.lineTo(X(k + 1) + 0.5, h); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Wertungen in diesem Stück (nur auf der Runde)
+    if (!s.onLead && s.lapPos != null) {
+        for (const g of route.segments || []) {
+            for (const off of route.loop ? [-L, 0, L] : [0]) {
+                const a = g.from + off - s.lapPos + NEAR_BACK, b = g.to + off - s.lapPos + NEAR_BACK;
+                if (b < 0 || a > NEAR_BACK + NEAR_AHEAD) continue;
+                ctx.fillStyle = g.kind === 'kom' ? C.kom : C.sprint;
+                const xa = Math.max(0, a / STEP / n * w), xb = Math.min(w, b / STEP / n * w);
+                ctx.fillRect(xa, h - 4, Math.max(3, xb - xa), 4);
+            }
+        }
+    }
+    // Steigung je 100 m als Zahl über dem Profil
+    ctx.font = '600 10px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    const per = 10, showNum = w / ((NEAR_BACK + NEAR_AHEAD) / 10000) >= 30;
+    for (let k = NEAR_BACK / STEP; k + per <= n && showNum; k += per) {
+        const g = (ys[k + per] - ys[k]) / (per * STEP) * 100;
+        ctx.fillStyle = P.text; ctx.fillText(Math.round(g) + ' %', X(k + per / 2), 7);
+    }
+    // 100-m-Marken und Fahrer
+    for (let dd = 20000; dd < NEAR_AHEAD; dd += 20000) {
+        const x = X((NEAR_BACK + dd) / STEP);
+        ctx.fillStyle = P.grid; ctx.fillRect(Math.round(x), top, 1, h - top);
+        ctx.fillStyle = P.label; ctx.fillText(dd / 100 + ' m', x, h - 12);
+    }
+    const xr = X(NEAR_BACK / STEP);
+    ctx.fillStyle = P.text; ctx.fillRect(xr - 1, top, 2, h - top);
+    ctx.textAlign = 'right'; ctx.fillStyle = P.label;
+    ctx.fillText(`${tx('Höhe', 'Height')} ${Math.round(span / 100)} m`, w - 4, h - 12);
+    return true;
+}
+
+// Auf dem Weg zur Route (abseits, auf dem Verbindungsstück oder zum Start einer Navi-Route):
+// Höhenprofil genau dieses Wegs aus Zwifts Straßennetz, danach 1 km der Route. Ersetzt solange
+// Gesamt- und Nahansicht, weil beide nur die Route selbst kennen.
+function drawProfileAhead(ctx, w, h, a) {
+    const ys = a.y, n = ys.length - 1;
+    if (n < 2) return false;
+    const len = n * a.step, X = d => d / len * w;           // d: cm ab Profilanfang (a.back hinter dem Fahrer)
+    let lo = Math.min(...ys), hi = Math.max(...ys);
+    const SCALES = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 50000, 80000];
+    const span = SCALES.find(v => v >= (hi - lo) * 1.15) || (hi - lo) * 1.15;
+    lo -= (span - (hi - lo)) / 2;
+    const top = 14, Y = y => h - 4 - (y - lo) / span * (h - 4 - top);
+    const rider = a.back + Math.min(scene.aheadShift || 0, a.join), joinD = a.back + a.join;
+    for (let k = 0; k < n; k++) {
+        const k0 = Math.max(0, k - 1), k1 = Math.min(n, k + 2);
+        const g = (ys[k1] - ys[k0]) / ((k1 - k0) * a.step) * 100;
+        ctx.fillStyle = gradeColor(g);
+        ctx.globalAlpha = k * a.step < rider ? 0.35 : k * a.step >= joinD ? 0.6 : 0.9;
+        ctx.beginPath(); ctx.moveTo(X(k * a.step), h); ctx.lineTo(X(k * a.step), Y(ys[k]));
+        ctx.lineTo(X((k + 1) * a.step) + 0.5, Y(ys[k + 1])); ctx.lineTo(X((k + 1) * a.step) + 0.5, h); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '600 10px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+    // Einmündung in die Route
+    if (joinD < len) {
+        const xj = Math.round(X(joinD));
+        ctx.fillStyle = C.todo; ctx.fillRect(xj - 1, top, 2, h - top);
+        ctx.textAlign = 'left'; ctx.fillText('Route', xj + 4, 7);
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = P.text;
+    ctx.fillText(tx('Weg zur Route ', 'Way to route ') + (a.join >= 1e5 ? km(a.join) : Math.round(a.join / 100) + ' m'), 4, 7);
+    const xr = X(rider);
+    ctx.fillStyle = P.text; ctx.fillRect(xr - 1, top, 2, h - top);
+    ctx.textAlign = 'right'; ctx.fillStyle = P.label;
+    ctx.fillText(`${tx('Höhe', 'Height')} ${Math.round(span / 100)} m`, w - 4, h - 12);
+    return true;
+}
+
+function drawProfile() {
+    const {ctx, w, h} = fitCanvas($('profile'));
+    ctx.clearRect(0, 0, w, h);
+    if (!route) return;
+    if (st && st.riding && st.ahead && drawProfileAhead(ctx, w, h, st.ahead)) return;
+    if (profNear && drawProfileNear(ctx, w, h)) return;
+    const s = scene, t = route.lap, n = t.d.length, L = route.L;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < n; i++) { lo = Math.min(lo, t.y[i]); hi = Math.max(hi, t.y[i]); }
+    // Feste Höhenskala in Stufen (mindestens 200 m), statt das Profil immer auf volle Höhe zu
+    // strecken: Ein 100-m-Hügel sieht so auf jedem Gerät gleich hoch aus und flache Strecken flach.
+    const SCALES = [20000, 30000, 40000, 60000, 80000, 100000, 150000, 200000, 300000];
+    const span = SCALES.find(v => v >= (hi - lo) * 1.08) || (hi - lo) * 1.08;
+    const Y = y => h - 6 - (y - lo) / span * (h - 12);
+    // Das Profil beginnt am Start der Route (S), nicht am Anfang der gespeicherten Runde.
+    const S = route.loop && s.startPos != null ? s.startPos : 0;
+    const piece = (d0, d1, off, color) => {
+        if (d1 <= d0) return;
+        const X = d => (d + off) / L * w;
+        const a = idxAt(t, d0), b = idxAt(t, d1);
+        ctx.beginPath(); ctx.moveTo(X(d0), h); ctx.lineTo(X(d0), Y(ptAt(t, d0).y));
+        for (let i = a.i + 1; i <= b.i; i++) ctx.lineTo(X(t.d[i]), Y(t.y[i]));
+        ctx.lineTo(X(d1), Y(ptAt(t, d1).y)); ctx.lineTo(X(d1), h); ctx.closePath();
+        ctx.fillStyle = color; ctx.fill();
+    };
+    // Abschnitt der Länge len ab Routenstart
+    const area = (len, color) => {
+        len = Math.min(len, L);
+        piece(S, Math.min(L, S + len), -S, color);
+        if (S + len > L) piece(0, S + len - L, L - S, color);
+    };
+    ctx.globalAlpha = .55; area(L, C.todo); ctx.globalAlpha = 1;
+    // Wertungsabschnitte als farbiger Streifen am unteren Rand
+    for (const g of route.segments || []) {
+        ctx.fillStyle = g.kind === 'kom' ? C.kom : C.sprint;
+        ctx.fillRect(g.from / L * w, h - 5, Math.max(3, (g.to - g.from) / L * w), 5);
+    }
+    if (s.active && !s.inLeadin && s.lapDone > 0) {
+        const x = Math.min(s.lapDone, L) / L * w;
+        ctx.fillStyle = P.bg; ctx.fillRect(0, 0, x, h);
+        ctx.globalAlpha = .8; area(s.lapDone, C.done); ctx.globalAlpha = 1;
+        ctx.fillStyle = P.text; ctx.fillRect(x - 1, 0, 2, h);
+    }
+    // Maßstab: Höhenlinien über dem tiefsten Punkt und Kilometermarken
+    ctx.font = '10px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+    const stepY = span <= 20000 ? 5000 : span <= 40000 ? 10000 : span <= 100000 ? 25000 : 50000;
+    for (let dy = stepY; dy < span; dy += stepY) {
+        const y = Y(lo + dy);
+        ctx.fillStyle = P.grid; ctx.fillRect(0, Math.round(y), w, 1);
+        ctx.fillStyle = P.label; ctx.textAlign = 'left'; ctx.fillText('+' + dy / 100 + ' m', 4, y - 6);
+    }
+    const km = L / 1e5, stepX = [1, 2, 5, 10, 20, 50].find(v => km / v <= 8) || 100;
+    ctx.textAlign = 'center';
+    for (let k = stepX; k < km; k += stepX) {
+        const x = k / km * w;
+        ctx.fillStyle = P.grid; ctx.fillRect(Math.round(x), 0, 1, h);
+        ctx.fillStyle = P.label; ctx.fillText(k + ' km', x, 7);
+    }
+}
+
+function frame() {
+    // Ein Zeichenfehler darf die Anzeige nie dauerhaft anhalten.
+    try { render(); } catch (e) { console.error(e); }
+    requestAnimationFrame(frame);
+}
+
+// Marker direkt an der gemeldeten Position (für Abschnitte, die nicht in den Routendaten liegen).
+let rawDisp = null;
+function rawPos() {
+    if (!st || !st.pos || st.pos.x == null) return null;
+    if (!rawDisp || Math.hypot(st.pos.x - rawDisp.x, st.pos.z - rawDisp.z) > 30000) rawDisp = {x: st.pos.x, z: st.pos.z, hx: 0, hz: 0};
+    const dx = st.pos.x - rawDisp.x, dz = st.pos.z - rawDisp.z;
+    if (Math.hypot(dx, dz) > 100) { rawDisp.hx = dx; rawDisp.hz = dz; }
+    rawDisp.x += dx * 0.05; rawDisp.z += dz * 0.05;
+    return rawDisp;
+}
+
+// Was gerade gezeichnet wird: Marker, Lage auf der Strecke und Fortschritt.
+let scene = {};
+// Fahrtzeit h:mm:ss; zwischen zwei Meldungen sekundengenau weiterzählen (höchstens 4 s, wie die Position)
+let clockText = '';
+function updateClock() {
+    const t0 = st && st.riding && st.avg ? st.avg.time : null;
+    if (t0 == null) return;
+    const sec = Math.floor(t0 + (st.mode === 'demo' ? 0 : Math.min(4, (performance.now() - stAt) / 1000)));
+    const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+    const text = `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    if (text !== clockText) { clockText = text; $('rideTime').textContent = text; }
+}
+
+function render() {
+    updateClock();
+    const s = scene = {pos: null, active: false, inLeadin: false, onLead: false, lapPos: null, leadPos: null,
+        lapDone: 0, leadinLeft: 0, startPos: scene.startPos ?? null};
+    let grade = null, lap = 1, done = null, left = null, total = null, finished = false;
+    const riding = st && st.riding;
+    const track = riding && st.track ? st.track : null;
+    const prog = riding && route ? st.prog : null;
+    // Zwischen zwei Messungen mit dem aktuellen Tempo weiterrechnen (höchstens 4 s),
+    // dazu das Alter der Messung selbst (Weg von Zwift bis hierher).
+    const dt = st ? Math.min(4, (performance.now() - stAt) / 1000) + (st.age || 0) / 1000 : 0;
+    const adv = riding ? ((st.simSpeed ?? st.speed) || 0) / 3.6 * 100 * dt : 0;
+    const locked = route && track && track.u != null && !track.offRoute;
+    if (locked) {
+        const target = track.u + adv;
+        if (dispU == null || Math.abs(target - dispU) > 40000) dispU = target;
+        else dispU += (target - dispU) * 0.3;
+        const L0 = route.L0, L = route.L;
+        s.onLead = dispU < L0 && !!route.leadin;
+        if (s.onLead) { s.leadPos = dispU; s.pos = ptAt(route.leadin, dispU); }
+        else { s.lapPos = route.loop ? (((dispU - L0) % L) + L) % L : Math.min(Math.max(dispU - L0, 0), L); s.pos = ptAt(route.lap, s.lapPos); }
+        if (track.transfer) s.pos = rawPos() || s.pos; // Verbindungsstück, das in den Daten fehlt
+        // Aktuelle Steigung aus dem Höhenverlauf der Strecke, gemittelt über 30 m um den Fahrer.
+        const tk = s.onLead ? route.leadin : route.lap, at = s.onLead ? s.leadPos : s.lapPos;
+        const d0 = Math.max(0, at - 1500), d1 = Math.min(tk.d.at(-1), at + 1500);
+        const dy = ptAt(tk, d1).y - ptAt(tk, d0).y, ds = d1 - d0;
+        grade = ds > 100 ? dy / Math.sqrt(Math.max(1, ds * ds - dy * dy)) * 100 : null;
+    } else {
+        dispU = null;
+        if (riding) s.pos = rawPos(); // Position immer zeigen, auch abseits der gespeicherten Strecke
+    }
+    if (prog) {
+        // Zählung wie in Zwift: nach der Lage auf der Strecke, erste Runde inklusive Anfahrt.
+        const a = prog.finished ? 0 : Math.min(adv, prog.left);
+        s.active = true; lap = prog.lap; finished = prog.finished;
+        done = prog.done + a; left = prog.left - a; total = prog.total;
+        s.leadinLeft = Math.max(0, prog.leadinLeft - a);
+        s.inLeadin = prog.inLeadin && s.leadinLeft > 0;
+        // Gefahren ist das Stück vom Rundenstart bis zum Fahrer.
+        s.lapDone = s.inLeadin || s.lapPos == null ? 0 : s.lapPos;
+    } else if (locked) {
+        // Ohne Zwifts Längenangaben (Demo, von Hand gewählte Route): Fortschritt aus der Lage auf der Strecke.
+        const L0 = route.L0, L = route.L;
+        s.active = true;
+        if (track.phase === 'approach') { s.inLeadin = true; s.leadinLeft = track.approachLeft; }
+        else if (s.onLead) { s.inLeadin = true; s.leadinLeft = L0 - dispU; }
+        else {
+            finished = !route.loop && dispU >= L0 + L;
+            lap = Math.floor((dispU - L0) / L) + 1;
+            s.lapDone = finished ? L : s.lapPos; done = s.lapDone; left = L - s.lapDone; total = L;
+        }
+    }
+    s.startPos = 0;
+    updateSegmentBanner(s);
+    layoutTop();
+
+    const badge = $('lapBadge');
+    if (s.active) {
+        badge.hidden = false; badge.className = s.inLeadin ? 'leadin' : '';
+        badge.textContent = s.inLeadin ? tx('Anfahrt', 'Lead-in') : finished ? tx('Ziel erreicht', 'Finished') : route.loop ? tx('Runde ', 'Lap ') + lap : tx('Strecke', 'Course');
+        const startIn = s.inLeadin ? tx('Start in ', 'Start in ') + (s.leadinLeft >= 1e5 ? km(s.leadinLeft) : Math.round(s.leadinLeft / 100) + ' m') : '';
+        if (total != null) {
+            $('kmDone').textContent = km(done); $('kmTodo').textContent = km(left);
+            $('pct').textContent = s.inLeadin ? startIn : Math.round(done / total * 100) + ' %';
+            $('barDone').style.width = Math.min(100, done / total * 100) + '%';
+        } else {
+            $('kmDone').textContent = '–'; $('kmTodo').textContent = km(route.L);
+            $('pct').textContent = startIn; $('barDone').style.width = '0%';
+        }
+    } else {
+        badge.hidden = true; $('kmDone').textContent = '–'; $('kmTodo').textContent = route ? km(route.L) : '–';
+        $('pct').textContent = ''; $('barDone').style.width = '0%';
+    }
+    $('routeName').textContent = st?.route ? (st.route.own ? '✎ ' : '') + st.route.name : document.title;
+    $('routeName').title = st?.route?.own ? tx('Eigene Route aus dem Routenplaner', 'Own route from the route planner') : '';
+    // Gesamtkilometer der Aktivität (Zwifts Distanzzähler), zwischen den Messungen weitergerechnet
+    $('sTotal').textContent = riding && st.distance != null ? km(st.distance * 100 + adv) : '–';
+    // Auf dem Weg zur Route (abseits oder Verbindungsstück): Steigung aus dem Höhenprofil des Wegs
+    s.aheadShift = adv;
+    if (riding && st.ahead && (!locked || track.transfer)) {
+        const a = st.ahead, i = Math.round((a.back + adv) / a.step), i0 = Math.max(0, i - 2), i1 = Math.min(a.y.length - 1, i + 1);
+        const ds = (i1 - i0) * a.step, dy = a.y[i1] - a.y[i0];
+        grade = ds > 0 ? dy / Math.sqrt(Math.max(1, ds * ds - dy * dy)) * 100 : null;
+    }
+    const g = grade == null ? null : Math.round(grade);
+    $('sGrade').textContent = g == null ? '–' : (g === 0 ? '0' : g) + ' %'; // "-0" vermeiden
+    drawMap(s.pos); drawProfile();
+}
+
+// --- Einblendung für Sprint- und Bergwertungen ---
+let segKey = '';
+function updateSegmentBanner(s) {
+    const box = $('seg');
+    let hit = null;
+    // Kandidaten: Wertungen mit ihrem Abstand voraus (negativ = man ist schon drin).
+    const consider = (g, ahead) => {
+        const len = g.to - g.from;
+        if (ahead <= 0 && ahead >= -len) { hit = {g, inside: true, dist: len + ahead}; return true; }
+        if (ahead > 0 && ahead <= 100000 && (!hit || (!hit.inside && ahead < hit.dist))) hit = {g, inside: false, dist: ahead}; // ab 1 km vorher
+        return false;
+    };
+    if (route && s.active && s.onLead && s.leadPos != null) {
+        // Auf der Anfahrt: Wertungen dort, danach die ersten der Runde
+        for (const g of route.leadinSegments || []) if (consider(g, g.from - s.leadPos)) break;
+        if (!hit || !hit.inside) for (const g of route.segments || []) consider(g, route.L0 - s.leadPos + g.from);
+    } else if (route && s.active && s.lapPos != null) {
+        for (const g of route.segments || []) {
+            let ahead = g.from - s.lapPos;
+            if (ahead < -(g.to - g.from) && route.loop) ahead += route.L; // Wertung liegt hinter dem Rundenende
+            if (consider(g, ahead)) break;
+        }
+    }
+    if (!hit) { if (segKey) { box.className = ''; segKey = ''; } return; }
+    const m = hit.dist / 100, shown = m > 100 ? Math.round(m / 10) * 10 : Math.round(m / 5) * 5; // Countdown in ruhigen Schritten
+    const kom = hit.g.kind === 'kom';
+    const key = [hit.g.from, hit.inside, shown].join();
+    if (key === segKey) return;
+    segKey = key;
+    const len = ((hit.g.to - hit.g.from) / 1e5).toLocaleString(LOC, {maximumFractionDigits: 1}) + ' km';
+    const KOM = tx('Bergwertung', 'KOM');
+    $('segTitle').textContent = hit.inside ? (kom ? KOM + tx(' läuft · noch', ' · to go') : tx('Sprint läuft · noch', 'Sprint · to go'))
+        : (kom ? `${KOM} · ${len} · ${hit.g.grade.toLocaleString(LOC)} % · in` : `Sprint · ${len} · in`);
+    $('segDist').textContent = shown + ' m';
+    $('segShirt').setAttribute('fill', kom ? '#ffffff' : C.sprint);   // Bergtrikot weiß mit roten Punkten, Sprint grün
+    $('segDots').style.display = kom ? '' : 'none';
+    box.className = 'show ' + hit.g.kind + (hit.inside || m <= 200 ? ' hot' : '');
+}
+
+// --- Abbiegen und Wenden per Tipp (drückt am Zwift-PC die Pfeiltaste) ---
+let steerNote = '', steerNoteUntil = 0, arrowsUntil = 0;
+// Routenpfeil einrichten: Auf einer Route blendet Zwift die Abzweigungen erst nach einem Mausklick
+// auf seinen Pfeil ein. Das Navi merkt sich, wo dieser Pfeil liegt, und klickt beim Abbiegen dort.
+$('arrowSetup').addEventListener('click', async () => {
+    const set = st && st.steerArrow;
+    let body;
+    if (set && !confirm(tx('Der Routenpfeil ist eingerichtet.\n\nOK = neu einrichten\nAbbrechen = Einrichtung löschen', 'The route arrow is set up.\n\nOK = set up again\nCancel = delete setup'))) {
+        if (!confirm(tx('Einrichtung wirklich löschen? Danach drückt ZIDEKICK nur noch die Pfeiltaste.', 'Really delete the setup? ZIDEKICK will then only press the arrow key.'))) return;
+        body = {forget: true};
+    } else {
+        if (!confirm(tx('So geht es:\n1. In Zwift an eine Kreuzung fahren, an der der Routenpfeil zu sehen ist.\n2. Am PC den Mauszeiger genau auf diesen Pfeil legen (nicht klicken).\n3. Dann hier OK tippen.',
+            'How it works:\n1. In Zwift, ride to a junction where the route arrow is shown.\n2. On the PC, put the mouse pointer exactly on that arrow (don’t click).\n3. Then tap OK here.'))) return;
+        body = {learn: true};
+    }
+    let r;
+    try { r = await (await fetch('/api/steer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json(); }
+    catch { r = {ok: false, reason: tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.')}; }
+    steerNote = r.ok ? (body.learn ? tx('Routenpfeil gemerkt. Beim Abbiegen klickt ZIDEKICK zuerst dort.', 'Route arrow saved. When turning, ZIDEKICK clicks there first.') : tx('Einrichtung gelöscht.', 'Setup deleted.')) : (r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'));
+    steerNoteUntil = performance.now() + 6000;
+    if (st) { st.steerArrow = r.ok ? !!body.learn : st.steerArrow; onStatus(st, true); }
+});
+
+// Automatisch abbiegen ein/aus
+$('autoBtn').addEventListener('click', async () => {
+    const on = !(st && st.auto && st.auto.on);
+    let r;
+    try { r = await (await fetch('/api/steer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({auto: on})})).json(); }
+    catch { r = {ok: false, reason: tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.')}; }
+    if (!r.ok) { steerNote = r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'); steerNoteUntil = performance.now() + 6000; }
+    else if (st && st.auto) st.auto.on = r.on;
+    if (st) onStatus(st, true);
+});
+
+for (const btn of document.querySelectorAll('#steer button[data-dir]')) {
+    btn.addEventListener('click', async () => {
+        btn.disabled = true; btn.classList.add('sent'); // sofort rückmelden; Wenden hält die Taste gut zwei Sekunden
+        let r;
+        try {
+            r = await (await fetch('/api/steer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dir: btn.dataset.dir})})).json();
+        } catch { r = {ok: false, reason: tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.')}; }
+        btn.disabled = false; btn.classList.remove('sent'); btn.classList.toggle('fail', !r.ok);
+        if (!r.ok) {
+            steerNote = r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'); steerNoteUntil = performance.now() + 6000;
+            if (st) onStatus(st, true);
+            setTimeout(() => { btn.classList.remove('fail'); if (st) onStatus(st, true); }, 6100);
+        }
+    });
+}
+
+// --- Vollbild ---
+// Blendet Adresszeile und Systemleisten aus. Geht auch ohne Installation als App.
+{
+    const el = document.documentElement, btn = $('fullBtn');
+    const enter = el.requestFullscreen || el.webkitRequestFullscreen;
+    const leave = document.exitFullscreen || document.webkitExitFullscreen;
+    const active = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; // als App gestartet: schon Vollbild
+    if (enter && !standalone) {
+        btn.hidden = false;
+        btn.addEventListener('click', () => {
+            try { const r = active() ? leave.call(document) : enter.call(el, {navigationUI: 'hide'}); if (r && r.catch) r.catch(() => {}); } catch { /* vom Browser abgelehnt */ }
+        });
+        const sync = () => { btn.setAttribute('aria-pressed', String(!!active())); keepAwake(); };
+        document.addEventListener('fullscreenchange', sync);
+        document.addEventListener('webkitfullscreenchange', sync);
+    }
+}
+// Als App installierbar machen (nur auf sicheren Seiten möglich)
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// --- Bildschirm wach halten ---
+// Am liebsten mit Wake Lock; den gibt es aber nur auf sicheren Seiten (localhost oder https).
+// Sonst (über http im Heimnetz, ohne Zertifikat) ein winziges, stummes Video in Endlosschleife:
+// Solange ein Video läuft, lassen Android, iPhone/iPad und Chromebook den Bildschirm an. Starten
+// darf es der Browser erst nach einem Tippen, bis dahin steht oben links ein kurzer Hinweis.
+let wakeLock = null, wach = null;
+function wachVideo() {
+    if (wach) return wach;
+    wach = document.createElement('video');
+    wach.id = 'wach';
+    wach.muted = true; wach.loop = true; wach.playsInline = true;
+    for (const a of ['muted', 'loop', 'playsinline']) wach.setAttribute(a, '');
+    wach.setAttribute('aria-hidden', 'true'); wach.tabIndex = -1;
+    wach.src = '/wach.mp4';
+    document.body.append(wach);
+    return wach;
+}
+async function keepAwake() {
+    if (document.visibilityState !== 'visible') return;
+    if (wakeLock) return;
+    if ('wakeLock' in navigator) {
+        try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+            $('awake').hidden = true; $('tapAwake').hidden = true;
+            if (wach) wach.pause();
+            return;
+        } catch { /* z. B. Energiesparmodus: dann das Video */ }
+    }
+    const v = wachVideo();
+    if (!v.paused) return;
+    try { await v.play(); $('tapAwake').hidden = true; } catch { $('tapAwake').hidden = false; }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('pointerdown', keepAwake);
+keepAwake();
+
+// --- Bedienung: Ansicht, Zoom, Verschieben ---
+function savePrefs() {
+    try { localStorage.setItem('view', JSON.stringify({follow, headUp: view.headUp, zoomFollow: view.zoomFollow, zoomOverview: view.zoomOverview})); } catch { /* privater Modus */ }
+}
+function syncButtons() {
+    $('viewBtn').textContent = follow ? tx('Übersicht', 'Overview') : FOLLOW_TXT;
+    $('rotBtn').hidden = follow; // beim Mitfahren dreht die Karte selbst
+}
+function zoomBy(f) {
+    if (follow) view.zoomFollow = Math.min(12, Math.max(0.15, view.zoomFollow * f));
+    else view.zoomOverview = Math.min(40, Math.max(0.5, view.zoomOverview * f));
+    savePrefs();
+}
+try {
+    const p = JSON.parse(localStorage.getItem('view') || '{}');
+    follow = !!p.follow; view.headUp = follow; // Mitfahren gibt es nur noch mit Fahrtrichtung oben
+    if (p.zoomFollow > 0) view.zoomFollow = p.zoomFollow;
+    if (p.zoomOverview > 0) view.zoomOverview = p.zoomOverview;
+} catch { /* Standardwerte */ }
+syncButtons();
+
+$('viewBtn').addEventListener('click', () => { follow = !follow; view.headUp = follow; view.panX = view.panY = 0; syncButtons(); savePrefs(); });
+$('zoomIn').addEventListener('click', () => zoomBy(1.4));
+$('zoomOut').addEventListener('click', () => zoomBy(1 / 1.4));
+const mapEl = $('map');
+mapEl.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(Math.exp(-ev.deltaY * 0.0015)); }, {passive: false});
+mapEl.addEventListener('dblclick', () => { view.panX = view.panY = 0; });
+let pinchDist = 0;
+const pinchNow = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+mapEl.addEventListener('pointerdown', ev => {
+    mapEl.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (pointers.size === 2) pinchDist = pinchNow();
+    lastTouch = performance.now();
+});
+mapEl.addEventListener('pointermove', ev => {
+    const p = pointers.get(ev.pointerId);
+    if (!p) return;
+    const dx = ev.clientX - p.x, dy = ev.clientY - p.y;
+    p.x = ev.clientX; p.y = ev.clientY;
+    lastTouch = performance.now();
+    if (pointers.size === 1) { view.panX += dx; view.panY += dy; }
+    else if (pointers.size === 2) { const d = pinchNow(); if (pinchDist > 0 && d > 0) zoomBy(d / pinchDist); pinchDist = d; }
+});
+for (const type of ['pointerup', 'pointercancel']) mapEl.addEventListener(type, ev => { pointers.delete(ev.pointerId); pinchDist = 0; });
+
+// --- Start ---
+$('rotBtn').addEventListener('click', () => {
+    rot = (rot + 1) % 4; calcBox();
+    try { if (route) localStorage.setItem('rot-' + route.world, rot); } catch { /* privater Modus */ }
+});
+$('portHint').textContent = location.port || '80';
+$('loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    $('loginErr').textContent = tx('Anmeldung läuft …', 'Signing in …');
+    try {
+        const r = await fetch('/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({username: $('user').value, password: $('pass').value})});
+        const j = await r.json();
+        $('pass').value = '';
+        $('loginErr').textContent = r.ok ? '' : (j.error || tx('Anmeldung fehlgeschlagen', 'Sign-in failed'));
+    } catch (e) { $('loginErr').textContent = tx('Server nicht erreichbar', 'Server not reachable'); }
+});
+fetch('/api/status').then(r => r.json()).then(s => {
+    isLocal = !!s.local; onStatus(s);
+    secureCheck(s);
+});
+// Mit Zertifikat geht es über https (echter Wake Lock, App-Installation). Über http (im Heimnetz,
+// nicht am Zwift-PC) prüfen, ob das Gerät dem Zertifikat des Navis vertraut: Die Anfrage an den
+// Prüf-Port gelingt nur dann, sonst bricht der Browser sie still ab. Dort gilt ein eigenes, vom
+// Navi-Zertifikat ausgestelltes Zertifikat, damit eine früher weggeklickte Warnung nicht als
+// „vertraut“ zählt. Vertraut es: gleich zur https-Adresse wechseln. Sonst bleibt es bei http,
+// das Video hält den Bildschirm wach; die Einrichtung (/zertifikat) steht im Menü.
+async function secureCheck(s) {
+    const host = location.hostname;
+    // Menüpunkt „Zertifikat“ nur auf anderen Geräten (am Zwift-PC braucht es keins)
+    if (s.httpsPort && !['localhost', '127.0.0.1', '[::1]'].includes(host)) $('menuCert').hidden = false;
+    if (!s.httpsPort || !s.probePort || host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return;
+    const base = `https://${host}:${s.httpsPort}`;
+    let ok = false;
+    try { ok = (await fetch(`https://${host}:${s.probePort}/api/ping`, {cache: 'no-store', signal: AbortSignal.timeout(4000)})).ok; } catch { ok = false; }
+    const a = $('awake');
+    if (location.protocol === 'https:') {
+        // Schon auf https: Der Bildschirm bleibt wach. Nur kurz darauf hinweisen, wenn die Warnung
+        // bloß weggeklickt wurde (sie kommt dann z. B. bei jedem Start als App wieder).
+        if (ok) return;
+        a.href = '/zertifikat';
+        a.textContent = tx('Zertifikat nicht eingerichtet, die Warnung kommt wieder – hier tippen', 'Certificate not set up, the warning will come back – tap here');
+        a.hidden = false;
+        setTimeout(() => { a.hidden = true; }, 20000);
+        return;
+    }
+    const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    if (ok && !standalone) { location.replace(base + location.pathname + location.search + location.hash); return; }
+    if (ok) {
+        // App vom Home-Bildschirm, über http angelegt: Die sichere Adresse läge außerhalb der App
+        a.href = base + '/'; a.target = '_blank';
+        a.textContent = tx('Zertifikat ist eingerichtet: App-Symbol löschen und auf der sicheren Seite neu anlegen – hier tippen',
+            'Certificate is set up: delete the app icon and add it again on the secure page – tap here');
+        a.hidden = false;
+    }
+    // Ohne Zertifikat kein Hinweis mehr: Das Video hält den Bildschirm wach, das Zertifikat
+    // (für die App-Installation) gibt es im Menü.
+}
+const es = new EventSource('/api/events');
+es.onmessage = ev => onStatus(JSON.parse(ev.data));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

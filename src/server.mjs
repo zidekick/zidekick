@@ -1,0 +1,1046 @@
+// ZIDEKICK – Bike Computer for Zwift: kleiner lokaler Server, der die Karte im Heimnetz bereitstellt.
+// Liest nur: Zwifts lokale Routendaten, Zwifts Log.txt und die eigene Live-Position über die Zwift-API.
+import http from 'node:http';
+import https from 'node:https';
+import {loadOrCreateCert, certDer, makeProbeCert} from './selfsigned.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import {spawn} from 'node:child_process';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {loadRoutes, defaultZwiftDataDir, mapSegments} from './routes.mjs';
+import {SegmentLearner, sampleFromState} from './learn.mjs';
+import {pointAt} from './tracker.mjs';
+import {Ride} from './ride.mjs';
+import {DataAge} from './dataage.mjs';
+import {ZwiftAPI} from './zwiftapi.mjs';
+import {ZwiftLog} from './zwiftlog.mjs';
+import {buildNetwork} from './network.mjs';
+import {worldRoads, setRunning, zwiftInstallDir} from './worldroads.mjs';
+import {decideTurn, decideWay, wayOption, nextKey, simulatedTurns, junctionAt} from './autosteer.mjs';
+import {buildTerrain} from './terrain.mjs';
+import {buildLayer, resetLand} from './worlds.mjs';
+import {LAND_DIR} from './landbuild.mjs';
+import {progress} from './progress.mjs';
+
+const terrains = new Map(); // Welt -> Geländeraster
+import {findOffers, passesHere, guideFull} from './offers.mjs';
+import {Steer} from './steer.mjs';
+import {setLang, getLang, tx, word} from './i18n.mjs';
+import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
+import {LearnedStarts} from './spawns.mjs';
+import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
+import {randomUUID} from 'node:crypto';
+import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
+
+const networks = new Map(); // Welt und Sportart -> Straßennetz
+
+// Feines Landraster aus Zwifts Übersichtskarten: wird auf diesem Rechner erzeugt (nicht mitgeliefert),
+// beim ersten Start und nach Zwift-Updates. Läuft als eigener Prozess, damit die Karte nicht hängt;
+// bis es fertig ist, zeigt die Karte das aus den Straßenhöhen berechnete Gelände.
+function makeLand() {
+    const install = zwiftInstallDir();
+    if (!install || args.includes('--ohne-landkarte')) return;
+    fs.mkdirSync(LAND_DIR, {recursive: true});
+    const lock = path.join(LAND_DIR, 'erzeugen.lock');
+    try { if (Date.now() - fs.statSync(lock).mtimeMs > 20 * 60e3) fs.rmSync(lock); } catch {}
+    let fd;
+    try { fd = fs.openSync(lock, 'wx'); } catch { return; } // läuft schon (z. B. Lauf-Modus daneben)
+    fs.closeSync(fd);
+    const out = fs.openSync(path.join(LAND_DIR, 'erzeugen.log'), 'w');
+    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install], {stdio: ['ignore', out, out], windowsHide: true});
+    child.on('exit', code => {
+        try { fs.rmSync(lock); } catch {}
+        fs.closeSync(out);
+        if (code !== 0) return console.log(`  Landkarte: Erzeugen fehlgeschlagen (${path.relative(ROOT, path.join(LAND_DIR, 'erzeugen.log'))})`);
+        resetLand(); terrains.clear(); networks.clear();
+    });
+    child.on('error', () => { try { fs.rmSync(lock); } catch {} });
+}
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const args = process.argv.slice(2);
+const argVal = (name, def) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
+// Datenordner (Anmeldung, eigene Routen, Mitschriften …); Tests nehmen mit --daten einen eigenen.
+const DATA = path.resolve(argVal('--daten', path.join(ROOT, 'data')));
+// Nur für Tests: eine Mitschrift (eine JSON-Zeile je Abfrage, {state} oder {logLine}) Schritt für Schritt
+// nachspielen, gesteuert über POST /api/nachspielen. Ohne Zwift, ohne Anmeldung, ohne Tastendruck.
+const REPLAY_FILE = argVal('--nachspielen', null);
+// Start per Doppelklick: unsichtbar im Hintergrund weiterlaufen (siehe background.mjs)
+const PORT0 = +argVal('--port', process.env.PORT || (args.includes('--laufen') ? 8788 : 8787));
+if (args.includes('--hintergrund')) process.exit(await launchInBackground({script: fileURLToPath(import.meta.url), args, port: PORT0, root: ROOT}));
+const BACKGROUND = args.includes('--im-hintergrund');
+const logBook = setupLogging(logFileFor(DATA, PORT0));
+// Einstellungen aus dem Kontrollfenster (/steuerung): Rad oder Laufen, Sprache. Bleiben gespeichert.
+const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
+// theme: Darstellung des Navis für alle Geräte – light, dark (dunkle Leisten) oder auto (wie das Gerät)
+// hud: Werteleiste oben auf der Karte – ein-/ausgeblendet, welche Kacheln (feste Reihenfolge) und der
+// Windschatten-Balken darunter. Gilt für alle Geräte.
+const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null};
+const THEMES = ['light', 'dark', 'auto'];
+const HUD_FIELDS = ['speed', 'power', 'wkg', 'ftp', 'cadence', 'heartrate', 'gear', 'grade'];
+const HUD_MAX = 5; // mehr Kacheln passen auf dem Handy nicht lesbar nebeneinander
+const HUD_DEFAULT = {show: true, fields: ['speed', 'power', 'heartrate', 'gear', 'grade'], draft: false};
+function cleanHud(h) {
+    // Reihenfolge wie gewählt (in der Steuerung per Ziehen); nur bekannte Werte, jeder einmal
+    const fields = Array.isArray(h?.fields) ? [...new Set(h.fields)].filter(f => HUD_FIELDS.includes(f)).slice(0, HUD_MAX) : HUD_DEFAULT.fields;
+    return {show: h?.show !== false, fields, draft: !!h?.draft};
+}
+try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch { /* noch keine gespeichert */ }
+function saveSettings() {
+    if (DEMO) return; // Demo-Server ändern die Einstellungen des echten Navis nicht
+    try { fs.mkdirSync(path.dirname(SETTINGS_FILE), {recursive: true}); // Mit --laufen gestartet und Sportart nicht selbst umgestellt: gespeicherte Sportart behalten
+        fs.writeFileSync(SETTINGS_FILE, JSON.stringify({...settings, sport: sportChosen ? settings.sport : savedSport}, null, 2)); }
+    catch (e) { console.warn('Einstellungen nicht gespeichert:', e.message); }
+}
+// Laufen: Lauf- statt Radrouten, Pace statt Tempo, ohne Leistung, Gang und Abbiegeautomatik.
+// Sonst derselbe Code. Umschaltbar im Kontrollfenster; --laufen startet gleich im Laufmodus.
+const RUN_ARG = args.includes('--laufen');
+const savedSport = settings.sport === 'run' ? 'run' : 'ride';
+let sportChosen = !RUN_ARG; // Sportart stammt aus der Steuerung (nicht nur vom Startschalter)
+if (RUN_ARG) settings.sport = 'run';
+if (!['ride', 'run'].includes(settings.sport)) settings.sport = 'ride';
+let RUN = settings.sport === 'run';
+setRunning(RUN);
+setLang(settings.lang);
+if (!THEMES.includes(settings.theme)) settings.theme = 'light';
+settings.hud = cleanHud(settings.hud ?? HUD_DEFAULT);
+const PORT = PORT0;
+// Zwift lässt nur eine begrenzte Zahl Abfragen pro Minute zu: Bei 1 s Abstand sperrt der Server
+// nach etwa 45 s für rund eine halbe Minute. 2 s liefen über 20 Minuten ohne Aussetzer.
+const POLL_MS = Math.max(1000, +argVal('--poll', 2000));
+const HTTPS_PORT = +argVal('--https-port', PORT + 656); // 8787 -> 9443
+const PROBE_PORT = HTTPS_PORT + 100; // Prüfung, ob das Gerät dem Zertifikat vertraut (9543, siehe makeProbeCert)
+const DEMO = args.includes('--demo');
+// Abbiegen per Tipp (Tastendruck am Zwift-PC); mit --nur-lesen abgeschaltet
+// Beim Nachspielen ein Ersatz, der nur so tut: Er drückt nie eine Taste (Zwift läuft evtl. nebenher),
+// sondern schreibt mit, welche Taste wann (Zeit der Mitschrift) an welcher Kreuzung gedrückt würde.
+// Zwifts Auswahl im Abbiegefenster bildet er nach, wie an echten Fahrten beobachtet: Jede Taste
+// verschiebt sie um eine Stelle, am Rand bleibt sie stehen, und Zwift meldet sie im Log. Bei drei
+// Möglichkeiten beginnt sie in der Mitte (so braucht „geradeaus“ wirklich mehrere Schritte).
+const steer = REPLAY_FILE ? {available: true, arrow: null, sent: [], sel: null, drop: 0,
+        async send(dir) {
+            const z = log.turnList().length ? log.turnList() : ride.auto.zt?.length ? ride.auto.zt : turnWindow();
+            let zwift = null;
+            if (this.drop > 0) this.drop--; // Zwift schluckt die Taste: keine Wirkung, keine Zeile im Log
+            else if (z.length) {
+                if (this.sel == null) this.sel = z.length === 3 ? 1 : 0;
+                this.sel = Math.max(0, Math.min(z.length - 1, this.sel + (dir === 'left' ? -1 : 1)));
+                const ZW = {left_turn: 'LEFT', straight: 'STRAIGHT', right_turn: 'RIGHT'}[z[this.sel]];
+                log._line(`[Nachspielen] Player manually selected a branch direction ${ZW}`);
+                zwift = log.branch?.dir ?? null;
+            }
+            this.sent.push({dir, t: replay.rows[replay.pos - 1]?.t ?? null, junction: ride.auto.done, zwift});
+            return {ok: true};
+        },
+        async learnArrow() { return {ok: false}; }, forgetArrow() { return {ok: true}; }}
+    : args.includes('--nur-lesen') ? null : new Steer(path.join(DATA, 'steer.json'));
+const DEMO_HASH = +argVal('--demo', 2196019512) || 2196019512;
+const DEMO_SPEEDUP = +argVal('--speedup', 20);
+
+const zwiftDir = defaultZwiftDataDir();
+// Gelernte Lagen von Wertungen (aus Zwifts Zeitmessung) gehen den Angaben der Routendaten vor.
+// Im Testpaket liegen in vorgaben/ Gelerntes und eine Beispielroute (siehe tools/make-package.mjs);
+// im Entwicklungsordner gibt es den Ordner nicht.
+const SEED = path.join(ROOT, 'vorgaben');
+const learner = new SegmentLearner(path.join(DATA, 'wertungen.json'), path.join(SEED, 'wertungen.json'));
+const db = loadRoutes(zwiftDir, learner.byWorld());
+const history = [];  // Positionsverlauf der letzten Zeit, zum Lernen von Wertungen
+let segVer = 0;      // zählt hoch, wenn sich Wertungen geändert haben: Die Anzeige lädt sie dann neu
+const api = new ZwiftAPI(path.join(DATA, 'token.json'));
+// Beim Nachspielen liest das Navi nicht Zwifts echtes Log; Log-Zeilen kommen aus der Mitschrift.
+const log = new ZwiftLog(REPLAY_FILE ? path.join(DATA, 'kein-zwift') : zwiftDir);
+if (REPLAY_FILE) log.live = true;
+const replay = REPLAY_FILE ? {rows: fs.readFileSync(REPLAY_FILE, 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l)), pos: 0} : null;
+// Eigene Routen aus dem Planer (Demo: eigene Datei, damit Versuche die echten Routen nicht berühren)
+const own = new OwnRoutes(path.join(DATA, args.includes('--demo') ? 'eigene-routen-demo.json' : 'eigene-routen.json'), path.join(SEED, 'eigene-routen.json'));
+// Bei Fahrtbeginn gelernte echte Startpunkte der Zwift-Routen (für Fähnchen und Einstiegsvorschläge).
+// Die Demo liest sie nur und lernt nichts dazu.
+const starts = new LearnedStarts(path.join(DATA, 'startpunkte.json'), path.join(SEED, 'startpunkte.json'));
+setLearnedStarts(h => starts.get(h));
+
+// Welche Routen Zwifts Routenauswahl anbietet (für die Einstiegsvorschläge des Planers): aus Zwifts
+// Spielkatalog, nur lesend abgerufen und in data/zwift-routenauswahl.json zwischengespeichert.
+// Höchstens einmal am Tag neu, solange man angemeldet ist.
+const MENU_FILE = path.join(DATA, 'zwift-routenauswahl.json');
+const routeMenu = {at: 0, trying: false};
+try {
+    const c = JSON.parse(fs.readFileSync(MENU_FILE, 'utf8'));
+    applyRouteMenu(db, new Map(c.routes.map(([id, ev]) => [id, {eventsOnly: !!ev}])));
+    routeMenu.at = c.at || 0;
+} catch { /* noch kein Katalog: Schätzung aus den Routendaten */ }
+async function refreshRouteMenu() {
+    if (DEMO || routeMenu.trying || !api.loggedIn || Date.now() - routeMenu.at < 24 * 3600e3) return;
+    routeMenu.trying = true;
+    try {
+        const menu = routeMenuFromGameInfo(await api.getGameInfo());
+        if (menu.size > 50) {
+            applyRouteMenu(db, menu);
+            routeMenu.at = Date.now();
+            fs.mkdirSync(path.dirname(MENU_FILE), {recursive: true});
+            fs.writeFileSync(MENU_FILE, JSON.stringify({at: routeMenu.at, routes: [...menu].map(([id, m]) => [id, m.eventsOnly ? 1 : 0])}));
+            console.log(`Zwifts Routenauswahl gelesen: ${menu.size} Routen`);
+        }
+    } catch (e) {
+        routeMenu.at = Date.now() - 23 * 3600e3; // in einer Stunde noch einmal
+        console.warn('Zwifts Routenauswahl nicht lesbar:', e.message);
+    } finally { routeMenu.trying = false; }
+}
+
+// Zwifts courseId -> Nummer des Welt-Ordners (nur als Ersatz, wenn das Log keine Welt nennt).
+const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
+
+// Fahrt-Zustand (Navi-Route, Spur, Automatik, Aussetzer …): siehe ride.mjs
+const ride = new Ride();
+const dataAge = new DataAge(); // Alter von Zwifts Daten ohne PC-Uhr
+let status ={ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, auth: api.loggedIn, riding: false, route: null};
+let pollDelay = POLL_MS;
+let fetchMs = 0; // Dauer der letzten Positionsabfrage
+let errorCount = 0; // fehlgeschlagene Abfragen in Folge
+const clients = new Set();
+
+function publish(patch) {
+    status = {...patch, ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, segVer, steer: !!steer?.available, steerArrow: !!steer?.arrow,
+        zwiftTurns: !DEMO && log ? turnWindow() : null}; // null = unbekannt (Demo)
+    const msg = `data: ${JSON.stringify(status)}\n\n`;
+    for (const res of clients) res.write(msg);
+}
+
+// Durchschnittswerte der laufenden Fahrt.
+// Tempo: direkt aus Zwifts Zählern (Strecke und Zeit seit Fahrtbeginn), gilt also für die ganze
+// Fahrt. Leistung und Puls liefert Zwift nicht als Mittel: Die App gewichtet jeden Messwert mit
+// der Zeit bis zur nächsten Messung (0 W beim Rollen zählt mit, Puls 0 = kein Sensor zählt nicht).
+// Sie zählen erst ab dem Start der App; "since" sagt, ab welcher Fahrtsekunde.
+const avg = {last: null};
+// Gewicht (kg) und FTP (W) aus dem Zwift-Profil, für W/kg und % FTP im HUD
+let athlete = {weight: null, ftp: null};
+function averages(state) {
+    const t = state.time, d = state.distance;
+    if (t == null || d == null) return null;
+    const a = avg, l = a.last;
+    if (!l || t < l.t || d < l.d - 50) Object.assign(a, {since: t, pw: 0, pwT: 0, hr: 0, hrT: 0}); // neue Fahrt
+    else {
+        const dt = t - l.t;
+        if (dt > 0 && (dt <= 30 || DEMO)) { // längere Lücke (App aus, Abbruch): nicht mitzählen; Demo läuft im Zeitraffer
+            if (l.power != null) { a.pw += l.power * dt; a.pwT += dt; }
+            if (l.hr > 0) { a.hr += l.hr * dt; a.hrT += dt; }
+        }
+    }
+    a.last = {t, d, power: state.power, hr: state.heartrate};
+    return {
+        speed: t > 0 ? d / t * 3.6 : null,
+        power: a.pwT >= 5 ? Math.round(a.pw / a.pwT) : null,
+        heartrate: a.hrT >= 5 ? Math.round(a.hr / a.hrT) : null,
+        time: t, since: a.since,
+    };
+}
+
+function routeMeta(r) {
+    return r && {hash: r.hash, name: r.name, world: r.world, loop: r.loop, own: !!r.own};
+}
+
+// Eigene Route (Planer) als Navi-Route bereitstellen: aus den Wegpunkten neu berechnet und unter
+// ihrer Kennung (siehe ownHash) zu den Routen gelegt. Ergebnis: Route oder {error}.
+function ownRoute(id) {
+    const entry = own.get(id);
+    if (!entry) return {error: tx('Route unbekannt', 'Unknown route')};
+    if ((entry.sport || 'ride') !== settings.sport) return {error: tx('Die Route ist für die andere Sportart geplant.', 'This route was planned for the other sport.')};
+    const routes = db.byWorld.get(entry.world);
+    if (!routes) return {error: tx('Welt unbekannt', 'Unknown world')};
+    const r = ownToRoute(routes, entry);
+    if (r.error) return r;
+    db.byHash.set(r.hash, r);
+    return r;
+}
+// Gewählte eigene Route nach Speichern oder Löschen im Planer neu aufbauen bzw. abwählen
+function refreshOwn(id, removed = false) {
+    const h = ownHash(id);
+    if (ride.manualHash !== h) { db.byHash.delete(h); return; }
+    const gone = removed || !!ownRoute(id).error;
+    if (gone) db.byHash.delete(h);
+    ride.ownChanged(h, {gone}); // neu einrasten
+}
+
+function useRoute(route, joined = false) {
+    if (ride.useRoute(route, joined)) console.log(`Route: ${route.name} (Welt ${route.world}, ${(route.lap.length / 1e5).toFixed(1)} km je Runde)`);
+}
+
+// --- Automatisch abbiegen (siehe autosteer.mjs) ---
+// Nur auf einer im Navi gewählten Route, die nicht Zwifts Route ist, und nur, solange man auf ihr
+// fährt. Je Abbiegefenster höchstens ein Tastendruck; danach wird Zwifts Vormerkung geprüft.
+const auto = ride.auto;
+// Jede Meldung der Automatik landet auch in data/automatik.log (nur lokal, für die Fehlersuche),
+// zusammen mit dem, was zu dem Zeitpunkt bekannt ist.
+function autoLog(what, extra = {}) {
+    if (DEMO) return;
+    try {
+        fs.mkdirSync(DATA, {recursive: true});
+        fs.appendFileSync(path.join(DATA, 'automatik.log'), JSON.stringify({t: new Date().toISOString(), what, ...extra}) + '\n');
+    } catch { /* nur Mitschrift */ }
+}
+function autoNote(text, extra) { auto.note = text; auto.noteAt = Date.now(); autoLog(text, extra); }
+
+// ← / → an Zwift geben und auf Zwifts Bestätigung im Log warten ("Player manually selected a branch").
+// Erst nur die Taste: Im Abbiegefenster zeigt Zwift die Abzweigungen schon, ein Klick davor kann die
+// Taste in die Aktionsleiste umlenken (so in Paris beobachtet). Bestätigt Zwift nicht, ein zweiter
+// Versuch mit derselben Taste: Am 23.11.2026 schluckte Zwift den ersten Tipp ohne jede Zeile im Log,
+// der zweite gut eine Sekunde später wirkte sofort. Eine angenommene Taste meldet Zwift sonst immer
+// binnen 0,4 s; ohne Meldung hat die erste also nichts verschoben. Danach noch ein Versuch mit Klick
+// auf den eingerichteten Routenpfeil (falls eingerichtet). Jeder Versuch kommt ins Protokoll
+// data/automatik.log.
+let autoPress = null; // laufende Tastendrücke der Automatik (Promise), sonst null
+async function pressTurn(dir, source) {
+    const attempts = steer.arrow ? [false, false, true] : [false, false];
+    let r = null;
+    for (const [n, withClick] of attempts.entries()) {
+        const t0 = Date.now();
+        r = await steer.send(dir, {withClick});
+        let confirmed = false;
+        if (r.ok) {
+            // Vor einem weiteren Versuch nur 1 s warten (das Fenster ist kurz), beim letzten 2 s
+            const polls = n < attempts.length - 1 ? 4 : 8;
+            for (let i = 0; i < polls && !confirmed; i++) {
+                await new Promise(res => setTimeout(res, REPLAY_FILE ? 5 : 250)); // Nachspielen: Ersatz bestätigt sofort
+                log.poll();
+                confirmed = !!log.branch && log.branch.at >= t0;
+            }
+        }
+        autoLog('Tastendruck', {source, key: dir, withClick, ok: r.ok, confirmed, foreground: r.fg ?? null, reason: r.reason ?? null,
+            ms: Date.now() - t0, zwiftWindowOpen: log.turnList().length > 0, try: n + 1, zwiftDir: confirmed ? log.branch.dir : null});
+        if (!r.ok) return r;
+        if (confirmed) return {...r, confirmed: true, dir: log.branch.dir};
+        // Fenster schon zu (laut Log bzw. Kreuzungstabelle): kein weiterer Versuch, sonst blättert die Taste in Zwifts Aktionsleiste
+        if (!turnWindow().length) break;
+    }
+    return {...r, confirmed: false};
+}
+// Zwifts Abbiegefenster für ← / → per Tipp. Manche Sitzungen schreiben es nicht ins Log (23.11.2026:
+// den ganzen Tag keine Zeile; an der Kreuzung Power Islands / Seafoam wurde der Tipp deshalb abgewiesen,
+// obwohl Zwift die Taste annimmt). Dann gilt wie bei der Automatik das Fenster aus Zwifts
+// Kreuzungstabelle an der zuletzt gemeldeten Stelle (siehe autoSteer).
+function turnWindow() {
+    const z = log ? log.turnList() : [];
+    if (z.length) return z;
+    const tw = auto.tableWin;
+    return tw && Date.now() - tw.at < 5000 ? tw.zt : [];
+}
+function autoSteer(state, route, track, manual, zt, way = null) {
+    // Beim Laufen vorerst keine Automatik: noch nicht geprüft, ob Zwift dort die Pfeiltasten gleich annimmt
+    // can: für diese Navi-Route grundsätzlich möglich; avail: jetzt zuständig (auf der Route eingerastet)
+    const can = !RUN && !!steer?.available && !!manual && (DEMO || log.route?.hash !== manual.hash);
+    const avail = can && !!track && track.u != null && !track.offRoute;
+    // onWay: noch nicht (wieder) auf der Route, aber der Weg dorthin ist bekannt (Anfahrt zum Start
+    // einer eigenen Route, zurück nach Verlassen): Die Automatik folgt dem angezeigten Weg. Nicht beim
+    // Wenden (das bleibt Sache des Fahrers) und nicht, solange man schon auf Straßen der Route fährt und
+    // nur noch nicht eingerastet ist: Dort führt der Weg zum Start, gemeint ist aber meist die Route.
+    let onWay = false;
+    try { onWay = can && !avail && !!way && !(track && track.wrongWay) && !passesHere(route, state); } catch { /* ohne Weg */ }
+    const active = avail || onWay;
+    if (ride.autoFollows(manual)) autoLog('Automatik aus: gewählte Route gewechselt', {manual: manual?.name ?? null});
+    let wr = null;
+    try { wr = route ? worldRoads(route.world) : null; } catch { /* ohne Kreuzungstabelle */ }
+    // Welche Kreuzung? Aus Zwifts Kreuzungstabelle, damit jede nur einmal behandelt wird, auch wenn
+    // Zwifts Log das Fenster meldet und die Tabelle es ebenfalls kennt.
+    const jn = wr && active ? junctionAt(wr, state) : null;
+    // Auf dem Weg zur Route: Er wird bei jeder Messung neu berechnet und kann bei fast gleich langen
+    // Wegen umspringen. Gedrückt wird nur, wenn zwei Messungen nacheinander an derselben Kreuzung
+    // dieselbe Möglichkeit ergeben.
+    let wayStable = false;
+    if (onWay && jn) {
+        let w = null;
+        try { w = wayOption(wr, state, way); } catch { /* unklar */ }
+        const cur = {key: jn.key, id: w?.id ?? null};
+        wayStable = cur.id != null && auto.wayLast?.key === cur.key && auto.wayLast.id === cur.id;
+        auto.wayLast = cur;
+    } else auto.wayLast = null;
+    // Für ← / → per Tipp (auch auf dem Weg zur Route): Fenster aus der Tabelle, falls Zwifts Log keins meldet
+    try { auto.tableWin = {zt: (wr && junctionAt(wr, state)?.zt) || [], at: Date.now()}; } catch { auto.tableWin = null; }
+    // Meldet Zwifts Log kein Abbiegefenster (kam in Paris vor), gilt das Fenster aus der Tabelle.
+    let z = zt, fromTable = false;
+    if (!z.length && !DEMO && jn && jn.zt.length) { z = jn.zt; fromTable = true; }
+    if (z.length && !auto.open) auto.win++;
+    auto.open = z.length > 0;
+    auto.zt = z; // geltendes Angebot (auch aus der Tabelle), für die Ersatz-Steuerung beim Nachspielen
+    // Jede Durchfahrt einer Kreuzung zählt einzeln (Rundkurse kommen mehrmals an dieselbe)
+    if (jn && jn.key !== auto.jnKey) { auto.jnKey = jn.key; auto.pass++; }
+    const pass = jn ? `${jn.key}#${auto.pass}` : 'w' + auto.win;
+    // Rastet man im selben Fenster auf der Route ein, entscheidet die Route neu – außer die Automatik hat
+    // auf dem Weg dorthin schon gedrückt (eine zweite Taste würde Zwifts Auswahl weiterschieben).
+    if (avail && auto.wayPressed === pass) auto.done = pass;
+    // Kurz abseits und wieder eingerastet: Die Route entscheidet im selben Fenster neu (wie bisher;
+    // im Kreisel bei Jungle Ruins war sie davor „unklar“ und danach eindeutig, Fahrt vom 20.11.2026)
+    if (!avail && auto.done === pass) auto.done = null;
+    const id = avail ? pass : pass + '~weg';
+    if (z.length && auto.on && auto.done !== id && !active) {
+        // Fenster offen, Automatik an, aber gerade nicht zuständig: Grund mitschreiben (einmal je Fenster)
+        auto.done = id;
+        autoLog('Fenster ohne Automatik', {zt: z, manual: manual?.name ?? null, zwiftRoute: log.route?.name ?? null,
+            offRoute: track?.offRoute ?? null, u: track?.u ?? null, steer: !!steer?.available});
+    }
+    // Auf dem Weg zur Route mit unsicherem Weg: noch nicht entscheiden, die nächste Messung abwarten
+    if (auto.on && active && auto.open && auto.done !== id && (avail || wayStable)) {
+        auto.done = id;
+        let d;
+        try { d = avail ? decideTurn(wr, route, state, track, z) : decideWay(wr, state, way, z); } catch (e) { d = {key: null, reason: tx('Fehler: ', 'Error: ') + e.message}; }
+        // Ohne Zwifts Angebot ist nur sicher, welche Seite (← / →), nicht ob es "geradeaus" heißt
+        const q = t => tx(`„${t}“`, `“${t}”`);
+        const what = fromTable ? (d.label ? q(d.label) : '') : d.want ? `${q(word(d.want))}${d.label ? ` (${d.label})` : ''}` : '';
+        const ctx = {junction: id, zt: z, fromTable, onWay: !avail, road: state.roadId, rt: state.roadTime, fwd: state.forward, decision: d};
+        const A = tx('Automatik: ', 'Auto: ');
+        const arrow = d.middle ? tx('← / → schrittweise', '← / → step by step') : d.key === 'left' ? '←' : '→';
+        if (!d.key) { if (d.reason) autoNote(A + d.reason, ctx); else autoLog('keine Wahl nötig', ctx); }
+        else if (DEMO) autoNote(tx(`Automatik (Demo, ohne Tastendruck): würde ${arrow} drücken für ${what}.`, `Auto (demo, no key press): would press ${arrow} for ${what}.`));
+        else {
+            auto.expect = {want: fromTable && !d.middle ? null : d.want, label: d.label || null, what, at: Date.now(), busy: true};
+            if (!avail) auto.wayPressed = pass;
+            const ex = auto.expect;
+            autoNote(A + tx(`${arrow} für ${what} …`, `${arrow} for ${what} …`), ctx);
+            // Mitte von drei: nach jeder Meldung Zwifts die nächste Taste Richtung Ziel (höchstens drei Drücke)
+            autoPress = (async () => {
+                let r = await pressTurn(d.key, 'auto');
+                for (let n = 1; d.middle && n < 3 && r.ok && r.confirmed && (fromTable || log.turnList().length); n++) {
+                    const k = nextKey(r.dir, d.want);
+                    if (!k) break;
+                    r = await pressTurn(k, 'auto');
+                }
+                return r;
+            })().then(r => {
+                ex.busy = false; autoPress = null;
+                if (!r.ok) { if (auto.expect === ex) auto.expect = null; autoNote(A + r.reason); }
+                else if (!r.confirmed) autoNote(A + tx(`Zwift hat ${arrow} nicht angenommen – bitte selbst wählen.`, `Zwift did not accept ${arrow} – please choose yourself.`));
+            });
+        }
+    }
+    // Hat Zwift vorgemerkt bzw. genommen, was die Automatik wollte?
+    const b = log?.branch, dc = log?.decision, ex = auto.expect;
+    const A = tx('Automatik: ', 'Auto: '), q = t => tx(`„${t}“`, `“${t}”`);
+    if (ex && dc && dc.at >= ex.at - 500 && ex.label) {
+        // Zwifts Entscheidung an der Kreuzung (Name der Abzweigung)
+        autoNote(A + (dc.chosen === ex.label ? tx(`Zwift hat ${ex.what} genommen.`, `Zwift took ${ex.what}.`)
+            : tx(`Zwift hat ${q(dc.chosen)} genommen statt ${ex.what}.`, `Zwift took ${q(dc.chosen)} instead of ${ex.what}.`)));
+        auto.expect = null;
+    } else if (ex && !ex.ack && !ex.busy && b && b.at >= ex.at - 500 && ex.want) {
+        autoNote(A + (b.dir === ex.want ? tx(`Zwift hat ${ex.what} vorgemerkt.`, `Zwift queued ${ex.what}.`)
+            : tx(`Zwift hat ${q(b.dir)} vorgemerkt statt ${q(ex.want)} – bitte selbst wählen.`,
+                `Zwift queued ${q(word(b.dir))} instead of ${q(word(ex.want))} – please choose yourself.`)));
+        ex.ack = true;
+        if (!ex.label) auto.expect = null;
+    } else if (ex && Date.now() - ex.at > (ex.label ? 60000 : 8000)) {
+        if (!ex.ack) autoNote(A + tx('Zwift hat keine Wahl gemeldet – bitte selbst prüfen.', 'Zwift reported no choice – please check yourself.'));
+        auto.expect = null;
+    }
+    // armed: eingeschaltet, wartet aber gerade auf die Route (Einrasten, abseits ohne Weg) – die Karte zeigt das
+    return {can, avail, onWay, on: auto.on && active, armed: auto.on && can && !active, note: auto.note && Date.now() - auto.noteAt < 12000 ? auto.note : null};
+}
+
+// Rad/Laufen, Sprache und Darstellung umschalten (Kontrollfenster). Beim Sportwechsel gelten andere
+// Routen und Straßen: Navi-Wahl, Angebote und Automatik beginnen neu. Bei Sport und Sprache laden sich
+// die Seiten danach selbst neu; die Darstellung wechselt die Karte ohne Neuladen.
+function applySettings({sport, lang, theme, hud}) {
+    let changed = false;
+    if ((sport === 'ride' || sport === 'run') && sport !== settings.sport) {
+        settings.sport = sport; sportChosen = true; RUN = sport === 'run'; setRunning(RUN);
+        if (ride.newSport()) autoLog('Automatik aus: Sportart gewechselt');
+        console.log(`Modus: ${RUN ? 'Laufen' : 'Rad'}`);
+        changed = true;
+    }
+    if ((lang === 'de' || lang === 'en') && lang !== settings.lang) { settings.lang = lang; setLang(lang); changed = true; }
+    if (THEMES.includes(theme) && theme !== settings.theme) { settings.theme = theme; changed = true; }
+    if (hud && typeof hud === 'object') {
+        const h = cleanHud({...settings.hud, ...hud});
+        if (JSON.stringify(h) !== JSON.stringify(settings.hud)) { settings.hud = h; changed = true; }
+    }
+    if (changed) { saveSettings(); publish({...status}); }
+    return changed;
+}
+
+// Was die Anzeige außer der Position braucht: Fortschritt nach Zwifts Zählung und wählbare Routen.
+function navInfo(state, route, track, manual) {
+    if (ride.startPending != null) {
+        // Route während der Fahrt gewechselt: ab hier zählt die Distanz neu.
+        ride.startDist = ride.startPending && state.distance > 50 ? state.distance : 0;
+        ride.startPending = null;
+    }
+    const lastProg = ride.lastProg;
+    let prog = null;
+    const lr = log.route;
+    if (!manual && route && lr && lr.hash === route.hash && lr.lapCm > 0 && state.distance != null) {
+        // Lage auf der Runde nur, wenn die Zuordnung sicher auf der Runde liegt (nicht in der Anfahrt).
+        const onLap = track && track.u != null && !track.offRoute && track.phase === 'lap';
+        prog = progress({
+            lapCm: lr.lapCm, leadinCm: lr.leadinCm || 0, L: route.lap.length, loop: route.loop,
+            lapPos: onLap ? track.lapPos : null,
+            ridden: Math.max(0, (state.distance - ride.startDist) * 100),
+            checkpoint: state.routeCheckpointIndex || 0, completed: log.completed,
+            lastLapDone: lastProg && lastProg.hash === route.hash && lastProg.lap === log.completed + 1 ? lastProg.lapDone : 0,
+        });
+        ride.lastProg = {hash: route.hash, lap: prog.lap, lapDone: prog.lapDone};
+    }
+    if (++ride.offerTick % 3 === 1) {
+        // Lage auf der Runde nur, wenn sie sicher ist (abseits der Route wäre sie veraltet)
+        const lapPos = track && track.u != null && !track.offRoute && track.u >= track.L0 ? track.lapPos : null;
+        try { ride.offers = findOffers(db.byWorld.get(route?.world ?? lr?.world), state, route, lapPos); } catch { ride.offers = []; }
+    }
+    // Gang der virtuellen Schaltung: Die Zahl aus dem Log entspricht direkt Zwifts Anzeige.
+    const gear = log.gear ? {gear: log.gear.rear, of: log.gears?.rear || null} : null;
+    // Zurück zur Zwift-Route nur anbieten, solange man noch auf ihr unterwegs ist.
+    // Nur, solange man seit der Wahl im Navi noch nie von Zwifts Route abgekommen ist: Viele Routen
+    // teilen Straßen, sonst tauchte der Knopf auf jeder gemeinsamen Straße wieder auf. Hat Zwift seine
+    // Route aufgegeben ("Leaving Route"), gibt es nichts mehr, wohin man zurückkehren könnte.
+    let canReturn = false;
+    if (manual && !ride.returnGone) {
+        if (log.routeLeft) ride.returnGone = true;
+        else if (passesHere(db.byHash.get(lr?.hash), state)) { canReturn = true; ride.returnMiss = 0; }
+        else if (++ride.returnMiss >= 3) ride.returnGone = true; // drei Messungen nacheinander abseits (≈ 6 s)
+    }
+    // Abbiegehinweise: auf einer im Navi gewählten Route an jeder Kreuzung (Zwift folgt ihr nicht
+    // selbst), auf jeder Route außerdem der Weg zurück, wenn man sie verlassen hat.
+    let turnHint = null, ahead = null, way = null; // ahead: Höhenprofil des Wegs zur Route, wenn man nicht auf ihr fährt
+    if (route && track && (manual || track.offRoute || track.transfer)) {
+        try { ({hint: turnHint, profile: ahead, way} = guideFull(db.byWorld.get(route.world), route, state, track)); } catch (e) { console.warn('Abbiegehinweis:', e.message); }
+        if (!(manual || track.offRoute)) turnHint = null; // auf Zwifts Verbindungsstück nur das Profil, wie bisher kein Hinweis
+    }
+    // Von Hand vorgemerkte Richtung laut Zwift-Log (bis zur Kreuzung, danach noch kurz das Ergebnis)
+    const b = log.branch;
+    const branch = b && Date.now() - b.at < (b.decided ? 8000 : 90000) ? {dir: b.dir, decided: b.decided || null, chosen: b.chosen || null} : null;
+    // An der Kreuzung, für die gerade der Abbiegehinweis der gewählten Route gilt, nur dessen Pfeil
+    // zeichnen: ein zweiter Pfeil für eine andere Route an derselben Stelle verwirrt nur.
+    const offers = ride.offers;
+    const shown = turnHint && turnHint.path && turnHint.in != null
+        ? offers.map(o => o.path && o.turnIn != null && Math.abs(o.turnIn - turnHint.in) <= 60 ? {...o, path: null} : o)
+        : offers;
+    const autoState = autoSteer(state, route, track, manual, log.turnList(), way);
+    return {prog, offers: shown, manual: !!manual, canReturn, gear, guide: turnHint, ahead, branch, auto: autoState};
+}
+
+function applyState(state, user) {
+    // Bevorzugt die im Log gemeldete Route (das ist die lokal gewählte), sonst die aus der Position.
+    // Eine in der Karte von Hand gewählte Route geht vor, bis Zwift eine neue Route meldet.
+    const manual = ride.manualHash ? db.byHash.get(ride.manualHash) : null;
+    const route = manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
+    if (!DEMO && state.routeId != null && starts.note(state.routeId, state)) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
+    useRoute(route, !!manual);
+    // Beim Nachspielen die aufgezeichnete Zeit, damit Wartezeiten (z. B. Einstieg mitten in der Route)
+    // wie bei der echten Fahrt ablaufen
+    const track = ride.tracker ? ride.tracker.update(state, replay?.now ?? Date.now()) : null;
+    const nav = navInfo(state, route, track, manual);
+    const sample = sampleFromState(state, Date.now());
+    if (sample) { history.push(sample); if (history.length > 4000) history.splice(0, 1000); }
+    // Mitschrift der eigenen Fahrt für die Fehlersuche (nur lokal, data/fahrt.jsonl bzw. data/lauf.jsonl).
+    try {
+        fs.mkdirSync(DATA, {recursive: true});
+        fs.appendFileSync(path.join(DATA,RUN ? 'lauf.jsonl' : 'fahrt.jsonl'), JSON.stringify({t: Date.now(), ms: fetchMs, route: route?.name, state, track, prog: nav.prog, offers: nav.offers.map(o => o.name),
+            auto: nav.auto ? {on: nav.auto.on, avail: nav.auto.avail} : null, zt: log?.turnList() ?? null}) + '\n');
+    } catch { /* Mitschrift ist optional */ }
+    // Alter der Messung in ms: Die Anzeige rechnet damit bis "jetzt" weiter. Unabhängig von der
+    // Uhr dieses PCs geschätzt (siehe dataage.mjs); rawAge bleibt zur Fehlersuche im Status.
+    const now = Date.now();
+    const rawAge = state.measuredAt ? now - state.measuredAt : null;
+    const age = Math.round(dataAge.age(rawAge, now, state.measuredAt));
+    publish({
+        auth: true, user, riding: true, age, rawAge, ...nav,
+        route: routeMeta(route),
+        world: route?.world ?? log.route?.world ?? COURSE_TO_WORLD[state.courseId] ?? null,
+        track,
+        speed: state.speed, power: state.power, heartrate: state.heartrate, cadence: state.cadence, draft: state.draft, athlete,
+        distance: state.distance, climbing: state.climbing, avg: averages(state),
+        pos: {x: state.x, z: state.z},
+    });
+}
+
+// --- Demo: simulierte Fahrt, damit man die Anzeige ohne Zwift ansehen kann ---
+let demoT = 0;
+function demoTick() {
+    // Im Navi gewählte Route (auch eine eigene) wird vorgeführt, sonst die Demo-Route
+    const route = (ride.manualHash && db.byHash.get(ride.manualHash)) || db.byHash.get(DEMO_HASH) || [...db.byHash.values()][0];
+    if (ride.tracker && ride.tracker.route.hash !== route.hash) ride.demoU = 0;
+    useRoute(route);
+    const tracker = ride.tracker, L0 = tracker.L0, L = tracker.L;
+    let demoU = ride.demoU;
+    const kmh = RUN ? 11 + 1.5 * Math.sin(Date.now() / 9000) : 34 + 6 * Math.sin(Date.now() / 9000);
+    demoU = ride.demoU += kmh / 3.6 * 100 * (POLL_MS / 1000) * DEMO_SPEEDUP;
+    demoT += POLL_MS / 1000 * DEMO_SPEEDUP; // Fahrtzeit im Zeitraffer, passend zur Strecke
+    const inLead = demoU < L0;
+    const tr = inLead ? route.leadin : route.lap;
+    const dist = inLead ? demoU : (demoU - L0) % L;
+    const p = pointAt(tr, dist);
+    const j = Math.min(p.i + 1, tr.t.length - 1);
+    const f = (dist - tr.d[p.i]) / ((tr.d[j] - tr.d[p.i]) || 1);
+    let tb = tr.t[j];
+    if (tb - tr.t[p.i] > 0.5) tb -= 1; else if (tr.t[p.i] - tb > 0.5) tb += 1;
+    const t = tr.t[p.i] + f * (tb - tr.t[p.i]);
+    const state = {roadId: tr.road[p.i], roadTime: ((t % 1) + 1) % 1, forward: route.own ? tr.fwd[p.i] : undefined, x: p.x, z: p.z, speed: kmh * DEMO_SPEEDUP,
+        power: Math.round(180 + 40 * Math.sin(Date.now() / 5000)), heartrate: Math.round(138 + 8 * Math.sin(Date.now() / 11000)),
+        distance: Math.round(demoU / 100), time: Math.round(demoT), climbing: 0,
+        cadence: RUN ? null : Math.round(86 + 6 * Math.sin(Date.now() / 6000)), draft: Math.max(0, Math.round(60 * Math.sin(Date.now() / 8000)))};
+    const track = tracker.update(state);
+    if (++ride.offerTick % 3 === 1) ride.offers = findOffers(db.byWorld.get(route.world), state, route, track.u >= track.L0 ? track.lapPos : null);
+    const offers = ride.offers;
+    let demoGuide = null, demoAhead = null;
+    try { ({hint: demoGuide, profile: demoAhead} = guideFull(db.byWorld.get(route.world), route, state, track)); } catch { /* nur Vorführung */ }
+    // Automatik vorführen: Zwifts Abbiegefenster aus der Kreuzungstabelle nachgebildet, ohne Tastendruck
+    let demoAuto = null;
+    try { demoAuto = autoSteer(state, route, track, route, simulatedTurns(worldRoads(route.world), state)); } catch { /* nur Vorführung */ }
+    publish({auth: true, user: 'Demo', riding: true, route: routeMeta(route), world: route.world, track, offers, guide: demoGuide, ahead: demoAhead, auto: demoAuto, gear: {gear: 9 + Math.round(3 * Math.sin(Date.now() / 7000)), of: 24},
+        speed: kmh, simSpeed: kmh * DEMO_SPEEDUP, power: state.power, heartrate: state.heartrate, cadence: state.cadence, draft: state.draft,
+        athlete: {weight: 75, ftp: 250}, distance: state.distance, pos: {x: p.x, z: p.z},
+        avg: averages(state)});
+}
+
+// Ohne Fahrt (nicht in der Welt): die im Navi gewählte Route (z. B. aus dem Planer) zeigen, sonst Zwifts letzte
+const idleRoute = () => (ride.manualHash && db.byHash.get(ride.manualHash)) || db.byHash.get(log.route?.hash) || null;
+// Wahl im Navi ohne laufende Fahrt gleich anzeigen, nicht erst bei der nächsten Abfrage
+function publishIdleRoute() {
+    if (DEMO || status.riding || !status.auth) return;
+    publish({...status, route: routeMeta(idleRoute())});
+}
+
+// Eine Positionsmeldung verarbeiten (null = Zwift meldet „nicht in der Welt“)
+function handleState(state, user) {
+    if (!state) {
+        const r = ride.away(status.riding);
+        if (r === 'bridged') {
+            if (ride.absent === 1) console.warn('Zwift meldet kurz „nicht in der Welt“ – überbrückt, Route und Fortschritt bleiben.');
+            publish({...status});
+            return;
+        }
+        if (r === 'ended') console.log('Nicht mehr in der Zwift-Welt: Fahrt beendet.');
+        publish({auth: true, user, riding: false, route: routeMeta(idleRoute())});
+        return;
+    }
+    const gaps = ride.present();
+    if (gaps) console.log(`Wieder in der Welt nach ${gaps} Aussetzer${gaps > 1 ? 'n' : ''} – weiter wie bisher.`);
+    applyState(state, user);
+}
+
+// Nachspielen (Tests): n Zeilen der Mitschrift verarbeiten, wie sonst je eine Abfrage bei Zwift
+async function replaySteps(n) {
+    for (let i = 0; i < n && replay.pos < replay.rows.length; i++) {
+        if (autoPress) await autoPress; // in echt dauern Tastendrücke kürzer als der Abstand der Abfragen
+        const row = replay.rows[replay.pos++];
+        if (row.t) replay.now = row.t;
+        if (row.logLine != null) { log._line(row.logLine); continue; }
+        // Zwifts Abbiegefenster zur Zeit der Messung, wie es damals im Log stand
+        if (Array.isArray(row.zt)) {
+            log.turns = Object.fromEntries(row.zt.map(k => [k, true]));
+            if (!row.zt.length) steer.sel = null; // Fenster zu: nächstes beginnt mit Zwifts eigener Auswahl
+        }
+        handleState(row.state ?? null, 'Nachspielen');
+    }
+    return {pos: replay.pos, total: replay.rows.length};
+}
+
+async function liveTick() {
+    if (!api.loggedIn) { publish({auth: false, riding: false, route: null}); return; }
+    refreshRouteMenu(); // läuft nebenher, höchstens einmal am Tag
+    try {
+        const me = await api.getProfile();
+        const user = `${me.firstName || ''} ${me.lastName || ''}`.trim();
+        athlete = {weight: me.weight ?? null, ftp: me.ftp ?? null};
+        const t0 = Date.now();
+        const state = await api.getMyState();
+        fetchMs = Date.now() - t0;
+        errorCount = 0;
+        // Abfragen im festen Takt: Die Dauer der Abfrage selbst wird vom Abstand abgezogen.
+        pollDelay = Math.max(100, POLL_MS - fetchMs);
+        handleState(state, user);
+    } catch (e) {
+        // Zwift bremst (HTTP 429): kurz warten, dann im normalen Takt weiter.
+        pollDelay = e.status === 429 ? 5000 : POLL_MS;
+        errorCount++;
+        console.warn(`${new Date().toLocaleTimeString('de-DE')} Abfrage fehlgeschlagen (${e.status || 'Netz'}): ${e.message}`);
+        // Einzelne Aussetzer überbrückt die Anzeige selbst; erst ab dem dritten in Folge melden.
+        publish({...status, auth: api.loggedIn, error: errorCount >= 3 ? e.message : undefined});
+    }
+}
+
+async function loop() {
+    try { if (DEMO) demoTick(); else await liveTick(); } catch (e) { console.error('Fehler im Abfragezyklus:', e.message); }
+    setTimeout(loop, pollDelay);
+}
+
+// --- HTTP ---
+const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.mp4': 'video/mp4', '.webmanifest': 'application/manifest+json; charset=utf-8'};
+const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const sendJSON = (res, code, obj) => { res.writeHead(code, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(obj)); };
+const ints = arr => arr.map(Math.round);
+const trackOut = t => t && {x: ints(t.x), z: ints(t.z), y: ints(t.y), d: ints(t.d)};
+
+// Schutz vor fremden Webseiten: Eine im Browser geöffnete fremde Seite könnte sonst Befehle an das
+// Navi schicken (Tasten in Zwift drücken, Routen löschen, beenden), auch über localhost am Zwift-PC.
+// - Host muss eine IP-Adresse, localhost oder der Name dieses PCs sein (gegen DNS-Rebinding).
+// - Befehle (alles außer GET) nur als JSON und nur von der eigenen Seite (Origin = Host). Fremde
+//   Seiten können JSON nicht ohne Rückfrage des Browsers (CORS) senden, und die beantwortet das Navi nicht.
+const PC_NAME = os.hostname().toLowerCase();
+function foreignRequest(req) {
+    const hostHdr = req.headers.host || '';
+    const host = hostHdr.replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+    const okHost = host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')
+        || host === PC_NAME || host === PC_NAME + '.local' || host === PC_NAME + '.fritz.box';
+    if (!okHost) return 'Host';
+    if (req.method === 'GET' || req.method === 'HEAD') return null;
+    const origin = req.headers.origin;
+    if (origin) { try { if (new URL(origin).host !== hostHdr) return 'Origin'; } catch { return 'Origin'; } }
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return 'Content-Type';
+    return null;
+}
+let foreignWarned = 0;
+
+function readBody(req) {
+    return new Promise((resolve, reject) => {
+        let data = '';
+        req.on('data', c => { data += c; if (data.length > 10000) req.destroy(); });
+        req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { reject(e); } });
+        req.on('error', reject);
+    });
+}
+
+// Seiten in der eingestellten Sprache und Sportart: Die Seite selbst übersetzt ihre Texte anhand von
+// <html lang> und data-sport (data-theme: Darstellung der Karte, schon beim ersten Zeichnen); hier nur Titel und App-Name, die schon vor dem Skript sichtbar sind.
+// App-Name: ZIDEKICK (Rad), ZIDEKICK Run (Laufen, eigener Port und eigenes App-Symbol)
+function appName(short) {
+    const n = RUN ? 'ZIDEKICK Run' : 'ZIDEKICK';
+    return short ? n : `${n} – ${RUN ? 'Run' : 'Bike'} Computer for Zwift`;
+}
+function localize(file) {
+    const text = fs.readFileSync(file, 'utf8');
+    if (file.endsWith('.webmanifest')) {
+        const m = JSON.parse(text), en = getLang() === 'en';
+        m.name = appName(); m.short_name = appName(true); m.lang = getLang();
+        m.description = en ? `${RUN ? 'Run' : 'Bike'} computer for Zwift: map, route, live data, ${RUN ? 'run' : 'ridden'} and remaining distance.`
+            : `${RUN ? 'Laufcomputer' : 'Fahrradcomputer'} für Zwift: Karte, Route, Werte, ${RUN ? 'gelaufene' : 'gefahrene'} und offene Strecke.`;
+        return JSON.stringify(m, null, 2);
+    }
+    return text.replace('<html lang="de">', `<html lang="${getLang()}" data-sport="${settings.sport}" data-theme="${settings.theme}">`)
+        .replaceAll('>ZIDEKICK</', `>${appName(true)}</`);
+}
+
+const handler = async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname;
+    try {
+        if (p.startsWith('/api/')) {
+            const why = foreignRequest(req);
+            if (why) {
+                if (Date.now() - foreignWarned > 60000) { foreignWarned = Date.now(); console.warn(`Fremde Anfrage abgewiesen (${why}): ${req.method} ${p} von ${req.headers.origin || req.headers.host || '?'}`); }
+                return sendJSON(res, 403, {error: tx('Anfrage abgewiesen: nur von ZIDEKICK selbst.', 'Request refused: only from ZIDEKICK itself.')});
+            }
+        }
+        if (p === '/api/events') {
+            res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive'});
+            res.write(`data: ${JSON.stringify(status)}\n\n`);
+            clients.add(res);
+            req.on('close', () => clients.delete(res));
+            return;
+        }
+        if (p === '/api/nachspielen' && req.method === 'POST' && replay) {
+            // {n}: so viele Zeilen nachspielen; {logLine}: nur eine Zeile aus Zwifts Log einspeisen
+            // {dropKeys}: so viele der nächsten Tasten schluckt Zwift ohne Wirkung (am 23.11.2026 beobachtet)
+            const {n = 1, logLine, dropKeys} = await readBody(req);
+            if (dropKeys != null) { steer.drop = +dropKeys || 0; return sendJSON(res, 200, {ok: true, drop: steer.drop}); }
+            if (logLine != null) log._line(String(logLine));
+            const r = logLine != null ? {pos: replay.pos, total: replay.rows.length} : await replaySteps(Math.max(1, +n || 1));
+            if (autoPress) await autoPress;
+            return sendJSON(res, 200, {...r, status, sent: steer.sent, manual: ride.manualHash});
+        }
+        // Lebenszeichen; die Prüfung, ob das Gerät dem Zertifikat vertraut, läuft über PROBE_PORT
+        if (p === '/api/ping') {
+            res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'});
+            return res.end('{"ok":true}');
+        }
+        // Zertifikat zum Installieren auf Handy/Tablet (nur das Zertifikat, nie der Schlüssel)
+        if (p === '/zertifikat.crt' || p === '/certificate.crt') {
+            if (!certPem) { res.writeHead(404); return res.end('Kein Zertifikat'); }
+            res.writeHead(200, {'Content-Type': 'application/x-x509-ca-cert', 'Cache-Control': 'no-store',
+                'Content-Disposition': 'attachment; filename="ZIDEKICK.crt"'});
+            return res.end(certDer(certPem));
+        }
+        if (p === '/api/status') return sendJSON(res, 200, {...status, local: isLocal(req), pollMs: pollDelay, httpsPort: httpsOn ? HTTPS_PORT : null, probePort: httpsOn && probeOn ? PROBE_PORT : null,
+            port: PORT, lan: lanIps, readOnly: !steer, demo: DEMO, background: BACKGROUND});
+        let m;
+        if ((m = p.match(/^\/api\/route\/(\d+)$/))) {
+            const r = db.byHash.get(+m[1]);
+            if (!r) return sendJSON(res, 404, {error: 'Route unbekannt'});
+            return sendJSON(res, 200, {...routeMeta(r), distance: r.distance, ascent: r.ascent, leadin: trackOut(r.leadin), lap: trackOut(r.lap), segments: r.segments, leadinSegments: r.leadinSegments});
+        }
+        if ((m = p.match(/^\/api\/network\/(\d+)$/))) {
+            // Straßennetz der Welt, aus allen Routen der Welt zusammengesetzt (einmal berechnet).
+            const w = +m[1];
+            const nk = w + settings.sport; // Rad- und Laufnetz unterscheiden sich
+            if (!networks.has(nk)) {
+                const routes = db.byWorld.get(w) || [];
+                networks.set(nk, buildNetwork(routes, buildLayer(w, routes).land, worldRoads(w)));
+            }
+            return sendJSON(res, 200, {world: w, ...networks.get(nk)});
+        }
+        if (p === '/api/login' && req.method === 'POST') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Anmeldung nur direkt am Zwift-PC (http://localhost) möglich.', 'Sign-in only directly on the Zwift PC (http://localhost).')});
+            const {username, password} = await readBody(req);
+            if (!username || !password) return sendJSON(res, 400, {error: tx('E-Mail und Passwort angeben.', 'Enter e-mail and password.')});
+            try {
+                const me = await api.login(username, password);
+                console.log('Am Zwift-Konto angemeldet.'); // ohne Namen: Das Protokoll geht in Fehlerberichte
+                return sendJSON(res, 200, {ok: true, user: `${me.firstName || ''} ${me.lastName || ''}`.trim()});
+            } catch (e) {
+                console.warn(`Anmeldung fehlgeschlagen: ${e.message}`);
+                return sendJSON(res, 401, {error: e.message});
+            }
+        }
+        if ((m = p.match(/^\/api\/terrain\/(\d+)$/))) {
+            const w = +m[1];
+            if (!terrains.has(w)) {
+                const routes = db.byWorld.get(w) || [];
+                terrains.set(w, buildTerrain(routes, buildLayer(w, routes)));
+            }
+            return sendJSON(res, 200, terrains.get(w) || {});
+        }
+        if ((m = p.match(/^\/api\/land\/(\d+)$/))) {
+            // Feines Landraster: ein Byte je Zelle, schon gzip-gepackt; der Browser entpackt selbst.
+            const land = buildLayer(+m[1], db.byWorld.get(+m[1]) || []).land;
+            if (!land || !land.path) return sendJSON(res, 404, {error: 'Kein Landraster'});
+            res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=3600'});
+            return res.end(fs.readFileSync(land.path));
+        }
+        if (p === '/api/steer' && req.method === 'POST') {
+            if (!steer) return sendJSON(res, 403, {ok: false, reason: tx('Abbiegen per Tipp ist abgeschaltet.', 'Tap-to-turn is switched off.')});
+            const {dir, learn, forget, auto: autoOn} = await readBody(req);
+            if (typeof autoOn === 'boolean') {
+                ride.setAuto(autoOn);
+                autoNote(autoOn ? tx('Automatik an: ZIDEKICK wählt an jeder Kreuzung die Richtung der Route.', 'Auto on: ZIDEKICK picks the route’s direction at every junction.')
+                    : tx('Automatik aus.', 'Auto off.'));
+                return sendJSON(res, 200, {ok: true, on: auto.on});
+            }
+            if (learn) return sendJSON(res, 200, await steer.learnArrow());
+            if (forget) return sendJSON(res, 200, steer.forgetArrow());
+            // ← / → nur im Abbiegefenster senden, sonst blättert Zwift damit in seiner Aktionsleiste
+            if ((dir === 'left' || dir === 'right') && !DEMO && log && !turnWindow().length) {
+                return sendJSON(res, 200, {ok: false, reason: tx('Zwift bietet die Abzweigung noch nicht an. Kurz vor der Kreuzung noch einmal tippen.',
+                    'Zwift isn’t offering the turn yet. Tap again just before the junction.')});
+            }
+            if ((dir === 'left' || dir === 'right') && !DEMO && log) {
+                const r = await pressTurn(dir, 'tipp');
+                if (r.ok && !r.confirmed) return sendJSON(res, 200, {ok: false, reason: tx('Zwift hat die Taste nicht angenommen. Bitte noch einmal tippen.', 'Zwift didn’t accept the key. Please tap again.')});
+                return sendJSON(res, 200, r);
+            }
+            return sendJSON(res, 200, await steer.send(dir));
+        }
+        if (p === '/api/select' && req.method === 'POST') {
+            // Nur die Anzeige wechselt die Route; an Zwift wird nichts gesendet.
+            const {hash, own: ownId} = await readBody(req);
+            if (ownId != null) {
+                // Eigene Route aus dem Planer
+                const r = ownRoute(String(ownId));
+                if (r.error) return sendJSON(res, 400, {error: r.error});
+                // Schon gewählt (z. B. nochmal „Im Navi fahren“ im Planer): Fortschritt und Runden behalten
+                if (!ride.select(r.hash, {newTrack: true})) return sendJSON(res, 200, {ok: true, hash: r.hash, world: r.world, already: true});
+                publishIdleRoute();
+                return sendJSON(res, 200, {ok: true, hash: r.hash, world: r.world});
+            }
+            if (hash != null && !db.byHash.has(+hash)) return sendJSON(res, 404, {error: 'Route unbekannt'});
+            const prev = ride.manualHash;
+            if (prev != null && isOwnHash(prev) && prev !== +hash) db.byHash.delete(prev);
+            ride.select(hash == null ? null : +hash);
+            publishIdleRoute();
+            return sendJSON(res, 200, {ok: true});
+        }
+        // Protokoll und Beenden: nur direkt am Zwift-PC (Steuerung)
+        if (p === '/api/log') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            const since = +(new URL(req.url, 'http://x').searchParams.get('since')) || 0;
+            return sendJSON(res, 200, {lines: logBook.lines(since), file: path.relative(ROOT, logBook.file)});
+        }
+        if (p === '/api/quit' && req.method === 'POST') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            console.log('ZIDEKICK beendet (Steuerung).');
+            sendJSON(res, 200, {ok: true});
+            setTimeout(() => process.exit(0), 300);
+            return;
+        }
+        if (p === '/api/logout' && req.method === 'POST') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            api.logout();
+            console.log('Vom Zwift-Konto abgemeldet (Steuerung).');
+            return sendJSON(res, 200, {ok: true});
+        }
+        // --- Routenplaner (/planer): nur Rechnen und Speichern im Navi, an Zwift geht nichts ---
+        if (p === '/api/plan/worlds') {
+            const list = [];
+            for (const [w, name] of Object.entries(WORLD_NAMES)) {
+                const routes = db.byWorld.get(+w) || [];
+                const n = routes.filter(r => forSport(r) && !r.eventOnly).length;
+                if (n) list.push({world: +w, name, routes: n});
+            }
+            return sendJSON(res, 200, {worlds: list, sport: settings.sport, current: ride.tracker?.route?.world ?? log.route?.world ?? null});
+        }
+        if ((m = p.match(/^\/api\/plan\/starts\/(\d+)$/))) {
+            const routes = db.byWorld.get(+m[1]) || [];
+            return sendJSON(res, 200, {starts: zwiftStarts(routes), segments: worldSegments(routes)});
+        }
+        if (p === '/api/plan/snap' && req.method === 'POST') {
+            const {world, x, z} = await readBody(req);
+            const routes = db.byWorld.get(+world);
+            if (!routes) return sendJSON(res, 404, {error: tx('Welt unbekannt', 'Unknown world')});
+            return sendJSON(res, 200, {point: snap(routes, +x, +z)});
+        }
+        if (p === '/api/plan/route' && req.method === 'POST') {
+            const {world, waypoints, loop} = await readBody(req);
+            const routes = db.byWorld.get(+world);
+            if (!routes || !Array.isArray(waypoints)) return sendJSON(res, 400, {error: tx('Welt oder Wegpunkte fehlen', 'World or waypoints missing')});
+            const plan = planRoute(routes, waypoints, {loop: !!loop});
+            const starts = plan.error ? [] : startSuggestions(routes, waypoints[0], plan.startFwd);
+            const {track: _, ...shown} = plan; // Straßenstellen braucht nur das Navi
+            // Wertungen auf dem geplanten Weg (für das Höhenprofil des Planers)
+            let segments = [];
+            if (!plan.error && routes.findSegments) {
+                try { segments = routes.findSegments({x: plan.x, y: plan.y, z: plan.z, d: plan.d, road: plan.track.road, t: plan.track.t, fwd: plan.track.fwd, seg: plan.track.seg, length: plan.distance}); }
+                catch (e) { console.warn('Wertungen im Plan:', e.message); }
+            }
+            return sendJSON(res, 200, {...shown, starts, segments});
+        }
+        if (p === '/api/own' && req.method === 'GET') {
+            return sendJSON(res, 200, {routes: own.list.map(({waypoints, ...meta}) => ({...meta, points: waypoints.length, hash: ownHash(meta.id),
+                active: ride.manualHash === ownHash(meta.id)}))});
+        }
+        if (p === '/api/own' && req.method === 'POST') {
+            const {id, name, world, waypoints, loop} = await readBody(req);
+            const routes = db.byWorld.get(+world);
+            if (!routes || !Array.isArray(waypoints) || waypoints.length < 2) return sendJSON(res, 400, {error: tx('Mindestens zwei Wegpunkte nötig', 'At least two waypoints needed')});
+            const plan = planRoute(routes, waypoints, {loop: !!loop});
+            if (plan.error) return sendJSON(res, 400, {error: plan.error});
+            const wps = waypoints.map(w => ({road: +w.road, rt: +w.rt, x: Math.round(+w.x || 0), z: Math.round(+w.z || 0)}));
+            const entry = own.upsert({id: id && own.get(id) ? id : randomUUID().slice(0, 8), name: String(name || '').slice(0, 80) || tx('Eigene Route', 'Own route'),
+                world: +world, sport: settings.sport, loop: !!loop, distance: plan.distance, ascent: plan.ascent, saved: new Date().toISOString(), waypoints: wps});
+            refreshOwn(entry.id);
+            return sendJSON(res, 200, {ok: true, id: entry.id});
+        }
+        if ((m = p.match(/^\/api\/own\/([\w-]+)$/))) {
+            if (req.method === 'DELETE') { const ok = own.remove(m[1]); refreshOwn(m[1], true); return sendJSON(res, 200, {ok}); }
+            const r = own.get(m[1]);
+            if (!r) return sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});
+            return sendJSON(res, 200, r);
+        }
+        if (p === '/api/settings' && req.method === 'POST') {
+            // Nur Anzeige und Auswahl der Routen; an Zwift wird nichts gesendet. Auch vom Handy aus erlaubt.
+            const body = await readBody(req);
+            applySettings(body);
+            return sendJSON(res, 200, {ok: true, sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud});
+        }
+        const page = p === '/' ? 'index.html' : p === '/steuerung' || p === '/control' ? 'steuerung.html'
+            : p === '/planer' || p === '/planner' ? 'planer.html' : p === '/zertifikat' || p === '/certificate' ? 'zertifikat.html' : path.normalize(p).replace(/^([/\\])+/, '');
+        const file = path.join(ROOT, 'public', page);
+        if (!file.startsWith(path.join(ROOT, 'public')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+            res.writeHead(404); res.end('Nicht gefunden'); return;
+        }
+        const type = MIME[path.extname(file)] || 'application/octet-stream';
+        if (file.endsWith('.mp4')) {
+            // Safari spielt Videos nur ab, wenn der Server Teilabrufe (Range) beantwortet
+            const buf = fs.readFileSync(file);
+            const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+            if (!m || (m[1] === '' && m[2] === '')) {
+                res.writeHead(200, {'Content-Type': type, 'Content-Length': buf.length, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=86400'});
+                return res.end(buf);
+            }
+            let start = m[1] === '' ? buf.length - Number(m[2]) : Number(m[1]);
+            let end = m[1] === '' || m[2] === '' ? buf.length - 1 : Math.min(Number(m[2]), buf.length - 1);
+            start = Math.max(0, start);
+            if (start > end || start >= buf.length) {
+                res.writeHead(416, {'Content-Range': `bytes */${buf.length}`}); return res.end();
+            }
+            res.writeHead(206, {'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${buf.length}`,
+                'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=86400'});
+            return res.end(buf.subarray(start, end + 1));
+        }
+        res.writeHead(200, {'Content-Type': type, 'Cache-Control': 'no-store'});
+        // Seiten und App-Name gleich in Sprache und Sportart ausliefern (keine Beschriftung, die erst umspringt)
+        if (/\.html$|\.webmanifest$/.test(file)) return res.end(localize(file));
+        fs.createReadStream(file).pipe(res);
+    } catch (e) {
+        sendJSON(res, 500, {error: e.message});
+    }
+};
+
+// http für den Zwift-PC, zusätzlich https fürs Heimnetz: Nur auf sicheren Seiten darf der Browser
+// den Bildschirm wach halten. Das Zertifikat ist selbst signiert (einmalige Warnung im Browser).
+// Reihenfolge: typische Heimnetze (192.168.x) zuerst, virtuelle Adapter (Hyper-V/WSL meist 172.x) zuletzt,
+// selbst vergebene 169.254.x gar nicht – die erste Adresse zeigt die Steuerung als QR-Code.
+const ipRank = ip => ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2;
+const lanIps = Object.values(os.networkInterfaces()).flat()
+    .filter(a => a && a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'))
+    .map(a => a.address).sort((a, b) => ipRank(a) - ipRank(b));
+const server = http.createServer(handler);
+let httpsOn = false, probeOn = false, certPem = null;
+try {
+    const ca = loadOrCreateCert(DATA, lanIps);
+    certPem = ca.cert; // zum Installieren: das Navi-Zertifikat (Stammstelle)
+    // Die Seiten zeigen ein davon ausgestelltes Zertifikat (siehe issueCert in selfsigned.mjs)
+    https.createServer({cert: ca.server.cert, key: ca.server.key}, handler).listen(HTTPS_PORT, '0.0.0.0', () => { httpsOn = true; })
+        .on('error', e => console.warn(`https nicht verfügbar: ${e.message}`));
+    // Nur für die Prüfung (/api/ping), mit einem vom Navi-Zertifikat ausgestellten Zertifikat
+    const probe = makeProbeCert(ca);
+    https.createServer({cert: probe.cert, key: probe.key}, (req, res) => {
+        if (req.url.split('?')[0] !== '/api/ping') { res.writeHead(404); return res.end(); }
+        res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'});
+        res.end('{"ok":true}');
+    }).listen(PROBE_PORT, '0.0.0.0', () => { probeOn = true; })
+        .on('error', e => console.warn(`Zertifikatsprüfung nicht verfügbar: ${e.message}`));
+} catch (e) {
+    console.warn(`https nicht verfügbar: ${e.message}`);
+}
+
+server.on('error', e => {
+    console.error(e.code === 'EADDRINUSE'
+        ? `Port ${PORT} ist belegt – läuft schon ZIDEKICK oder ein anderes Programm auf diesem Port? (anderer Port: --port <Zahl>)`
+        : `Server-Fehler: ${e.message}`);
+    setTimeout(() => process.exit(1), 200);
+});
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`${appName(true)} läuft${DEMO ? ' im DEMO-Modus' : ''}${RUN ? ' (Laufen)' : ''}.`);
+    console.log(`  Routendaten: ${db.byHash.size} Routen aus ${db.source}`);
+    console.log(`  Am Zwift-PC:  http://localhost:${PORT}`);
+    console.log(`  Steuerung:    http://localhost:${PORT}/steuerung  (Anmeldung, Rad/Laufen, Sprache)`);
+    for (const address of lanIps) {
+        console.log(`  Im Heimnetz:  https://${address}:${HTTPS_PORT}  (hält den Bildschirm wach; einmalige Zertifikatswarnung bestätigen)`);
+        console.log(`           oder http://${address}:${PORT}`);
+    }
+    if (lanIps.length) console.log('  Fürs Handy: QR-Code in der Steuerung scannen.');
+    makeLand();
+    if (!DEMO) {
+        let live = false; // false, solange das vorhandene Log nur nachgelesen wird
+        log.on('route', r => {
+            console.log(`Log: Route gewählt – ${r.name}`);
+            // Eine eigene Route bleibt gewählt: In Zwift fährt man dafür ohnehin eine Zwift-Route an.
+            ride.zwiftRoute({keepManual: isOwnHash(ride.manualHash), live});
+        });
+        log.on('session', () => ride.newWorld()); // neue Welt geladen: Distanz beginnt bei 0
+        // Zwift hat eine Wertung gestoppt: Lage daraus lernen (nur im laufenden Betrieb, nicht beim Nachlesen).
+        log.on('timing', t => {
+            const named = learner.setName(t.hash, t.name);
+            if (named && db.byWorld.has(named.world)) { mapSegments(db.byWorld.get(named.world), learner.byWorld()[named.world]); segVer++; }
+            if (!live) return;
+            const route = ride.tracker?.route;
+            if (!route) return;
+            const tryLearn = retry => {
+                const e = learner.learn({...t, history, world: route.world, heightScale: route.heightScale});
+                if (e) {
+                    mapSegments(db.byWorld.get(route.world), learner.byWorld()[route.world]);
+                    segVer++;
+                    console.log(`Wertung gelernt: ${(e.len / 100).toFixed(0)} m auf Straße ${e.a.road} (Kennung ${e.hash})`);
+                } else if (retry) {
+                    setTimeout(() => tryLearn(false), 5000); // die Messung vom Zieldurchlauf ist evtl. noch nicht da
+                }
+            };
+            tryLearn(true);
+        });
+        live = true;
+        if (replay) return; // Nachspielen: kein echtes Log, keine Abfragen, kein Browser; Schritte per /api/nachspielen
+        log.start();
+        if (!api.loggedIn) console.log('  Noch nicht angemeldet: Steuerung am Zwift-PC öffnen und mit dem Zwift-Konto anmelden.');
+        // Kontrollfenster im Standardbrowser öffnen (nur am Zwift-PC, abschaltbar mit --ohne-fenster)
+        if (process.platform === 'win32' && !args.includes('--ohne-fenster')) {
+            try { spawn('cmd', ['/c', `start "" "http://localhost:${PORT}/steuerung"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref(); }
+            catch (e) { console.warn('Steuerung nicht geöffnet:', e.message); }
+        }
+    }
+    loop();
+});

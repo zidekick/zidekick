@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>ZIDEKICK</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+  :root {
+    --bg: #f4f6f8; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368;
+    --todo: #f06418; --done: #1a73e8; --ok: #188038; --kom: #d93025;
+  }
+  * { box-sizing: border-box; }
+  button, a, summary { touch-action: manipulation; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { margin: 0 0 6px; font-size: 1.3rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  h2 { margin: 0 0 8px; font-size: 1rem; }
+  #state { font-weight: 650; }
+  #state.ok { color: var(--ok); } #state.no { color: var(--todo); }
+  .btn { font: inherit; cursor: pointer; border-radius: 9px; display: inline-block; text-decoration: none; }
+  .primary { padding: 10px 18px; border: 0; background: var(--todo); color: #ffffff; font-weight: 650; }
+  .ghost { padding: 8px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  ol { margin: 6px 0 0; padding-left: 22px; }
+  li { margin: 7px 0; font-size: .92rem; }
+  .hint { color: var(--muted); font-size: .82rem; }
+  li .hint { display: block; margin-top: 2px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--done); font-size: .9rem; }
+  details p { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-t="Sichere Verbindung (optional)|Secure connection (optional)">Sichere Verbindung (optional)</h1>
+  <p class="sub" data-t="ZIDEKICK läuft auch ohne: Der Bildschirm bleibt so oder so an. Mit dem Zertifikat nutzt das Gerät die sichere Adresse von ZIDEKICK. Dann lässt sich ZIDEKICK richtig als App auf den Home-Bildschirm legen, und der Bildschirm bleibt sparsamer an. Dafür muss das Gerät dem Zertifikat einmal vertrauen.|ZIDEKICK works without it: the screen stays on either way. With the certificate the device uses ZIDEKICK’s secure address. Then ZIDEKICK can be added properly as an app to the home screen, and keeping the screen on uses less power. For that the device has to trust the certificate once.">…</p>
+
+  <section>
+    <h2 data-t="Stand auf diesem Gerät|Status on this device">Stand auf diesem Gerät</h2>
+    <div id="state" role="status" aria-live="polite">…</div>
+    <div class="row">
+      <a class="btn primary" id="go" hidden data-t="Weiter zur Karte|Go to the map">Weiter zur Karte</a>
+      <button type="button" class="btn ghost" id="again" data-t="Nochmal prüfen|Check again">Nochmal prüfen</button>
+      <a class="btn ghost" href="/" data-t="Zurück zur Karte|Back to the map">Zurück zur Karte</a>
+    </div>
+  </section>
+
+  <section id="setup">
+    <h2 data-t="Einrichten (einmal je Gerät)|Set up (once per device)">Einrichten (einmal je Gerät)</h2>
+    <div class="row" style="margin-top:0">
+      <a class="btn primary" href="/zertifikat.crt" id="dl" data-t="Zertifikat laden|Download certificate">Zertifikat laden</a>
+    </div>
+
+    <div id="ios">
+      <ol>
+        <li><span data-t="In Safari „Zertifikat laden“ tippen und „Zulassen“ wählen, dann „Schließen“.|In Safari tap “Download certificate”, choose “Allow”, then “Close”.">…</span>
+          <span class="hint" data-t="Nur Safari kann Profile laden – in einem anderen Browser diese Seite in Safari öffnen.|Only Safari can load profiles – open this page in Safari if you use another browser.">…</span></li>
+        <li><span data-t="Einstellungen öffnen → oben „Profil geladen“ → „Installieren“ (Gerätecode) → „Installieren“ → „Fertig“.|Open Settings → “Profile Downloaded” at the top → “Install” (passcode) → “Install” → “Done”.">…</span>
+          <span class="hint" data-t="Steht dort nichts: Einstellungen → Allgemein → VPN und Geräteverwaltung.|If it is not there: Settings → General → VPN & Device Management.">…</span></li>
+        <li><span data-t="Einstellungen → Allgemein → Info → ganz unten „Zertifikatsvertrauenseinstellungen“ → Schalter bei „ZIDEKICK …“ einschalten → „Fortfahren“.|Settings → General → About → at the very bottom “Certificate Trust Settings” → switch on “ZIDEKICK …” → “Continue”.">…</span></li>
+        <li data-t="Zurück zu dieser Seite: Sie prüft von selbst und wechselt zur Karte.|Back to this page: it checks by itself and switches to the map.">…</li>
+        <li><span data-t="App-Symbol: erst jetzt, auf der Karte, Teilen → „Zum Home-Bildschirm“.|App icon: only now, on the map page, Share → “Add to Home Screen”.">…</span>
+          <span class="hint" data-t="Ein vorher angelegtes Symbol löschen: Es zeigt noch auf die Adresse ohne Verschlüsselung.|Delete an icon created earlier: it still points to the address without encryption.">…</span></li>
+      </ol>
+    </div>
+
+    <div id="android">
+      <ol>
+        <li data-t="„Zertifikat laden“ tippen. Die Datei „ZIDEKICK.crt“ landet bei den Downloads.|Tap “Download certificate”. The file “ZIDEKICK.crt” is saved to Downloads.">…</li>
+        <li><span data-t="Einstellungen öffnen und nach „CA-Zertifikat“ suchen (oder: Sicherheit → Weitere Einstellungen → Verschlüsselung &amp; Anmeldedaten → Zertifikat installieren → CA-Zertifikat).|Open Settings and search for “CA certificate” (or: Security → More settings → Encryption &amp; credentials → Install a certificate → CA certificate).">…</span>
+          <span class="hint" data-t="Pixel: Sicherheit &amp; Datenschutz → Weitere Sicherheits- und Datenschutzeinstellungen → Verschlüsselung &amp; Anmeldedaten.|Pixel: Security &amp; privacy → More security &amp; privacy → Encryption &amp; credentials.">…</span></li>
+        <li data-t="„Trotzdem installieren“, Displaysperre bestätigen, die Datei „ZIDEKICK.crt“ wählen.|“Install anyway”, confirm the screen lock, pick the file “ZIDEKICK.crt”.">…</li>
+        <li data-t="Zurück zu dieser Seite: Sie prüft von selbst und wechselt zur Karte.|Back to this page: it checks by itself and switches to the map.">…</li>
+        <li><span data-t="App-Symbol: erst jetzt, auf der Karte, Menü ⋮ → „Zum Startbildschirm hinzufügen“.|App icon: only now, on the map page, menu ⋮ → “Add to Home screen”.">…</span>
+          <span class="hint" data-t="Android meldet danach evtl. „Netzwerk wird möglicherweise überwacht“. Das ist bei selbst installierten Zertifikaten immer so.|Android may then show “Network may be monitored”. That always happens with certificates you install yourself.">…</span></li>
+      </ol>
+    </div>
+
+    <div id="cros">
+      <ol>
+        <li><span data-t="„Zertifikat laden“ klicken.|Click “Download certificate”.">…</span>
+          <span class="hint" data-t="Chrome meldet meist „Download blockiert“, weil diese Seite über http läuft. Dann mit Strg + J den Downloadverlauf öffnen und beim Eintrag „ZIDEKICK.crt“ über das Menü ⋮ den Download erneut starten („Trotzdem herunterladen“ bzw. „Behalten“).|Chrome usually reports “Download blocked” because this page uses http. Then press Ctrl + J to open the download history and restart the download for “ZIDEKICK.crt” from its ⋮ menu (“Download anyway” or “Keep”).">…</span></li>
+        <li><span data-t="In die Adresszeile chrome://settings/certificates eingeben (oder: Einstellungen → Datenschutz und Sicherheit → Sicherheit → Zertifikate verwalten).|Enter chrome://settings/certificates in the address bar (or: Settings → Privacy and security → Security → Manage certificates).">…</span>
+          <button type="button" class="btn ghost" id="copyCert" data-copy="chrome://settings/certificates" style="display:block; margin-top:6px; padding:4px 10px; font-size:.85rem" data-t="Adresse kopieren|Copy address">Adresse kopieren</button>
+          <span class="hint" data-t="Chrome lässt Webseiten nicht direkt auf chrome://-Seiten verlinken. Also kopieren, neuen Tab öffnen, einfügen, Enter.|Chrome does not let web pages link to chrome:// pages directly. So copy, open a new tab, paste, Enter.">…</span></li>
+        <li><span data-t="Im „Zertifikat-Manager“ unter „Lokale Zertifikate“ importieren und aus „Downloads“ die Datei „ZIDEKICK.crt“ wählen (ältere Chrome-Versionen: Reiter „Zertifizierungsstellen“ → „Importieren“).|In the “Certificate Manager”, import under “Local certificates” and pick the file “ZIDEKICK.crt” from “Downloads” (older Chrome versions: tab “Authorities” → “Import”).">…</span>
+          <span class="hint" data-t="Datei nicht zu sehen: unten rechts im Dateidialog auf „Alle Dateien“ umstellen.|File not shown: switch the file dialog to “All files” at the bottom right.">…</span>
+          <span class="hint" data-t="Fragt er nach einem Passwort, war der Reiter falsch („Eigene Zertifikate“): abbrechen und unter „Lokale Zertifikate“ bzw. „Zertifizierungsstellen“ importieren. Ein Passwort gibt es nicht.|If it asks for a password, it was the wrong tab (“Your certificates”): cancel and import under “Local certificates” or “Authorities”. There is no password.">…</span></li>
+        <li data-t="Fragt Chrome, wofür das Zertifikat gelten soll: Haken bei „Websites identifizieren“ setzen → OK.|If Chrome asks what the certificate is for: tick “identifying websites” → OK.">…</li>
+        <li><span data-t="Zurück zu dieser Seite: Sie prüft von selbst und wechselt zur Karte.|Back to this page: it checks by itself and switches to the map.">…</span>
+          <span class="hint" data-t="Zeigt Chrome danach weiter „Nicht sicher“ (etwa weil vorher die Warnung weggeklickt wurde): einmal am Chromebook ab- und wieder anmelden.|If Chrome still shows “Not secure” afterwards (e.g. because the warning was clicked away before): sign out of the Chromebook once and sign in again.">…</span></li>
+      </ol>
+    </div>
+
+    <details id="otherBox">
+      <summary data-t="Anleitung für andere Geräte|Instructions for other devices">Anleitung für andere Geräte</summary>
+    </details>
+
+    <details>
+      <summary data-t="Ist das sicher?|Is this safe?">Ist das sicher?</summary>
+      <p data-t="ZIDEKICK stellt das Zertifikat auf deinem PC selbst aus. Es gilt nur für die Adressen dieses PCs im Heimnetz: Für andere Seiten erkennt dein Gerät es nicht an, auch nicht, wenn jemand den Schlüssel vom PC hätte. Der Schlüssel bleibt auf dem PC.|ZIDEKICK issues the certificate on your PC itself. It only works for this PC’s addresses in your home network: your device does not accept it for any other site, even if someone had the key from the PC. The key stays on the PC.">…</p>
+      <p data-t="Ändert sich die Adresse des PCs (oder nach etwa einem Jahr), erzeugt ZIDEKICK ein neues Zertifikat. Bis zur neuen Einrichtung bleibt die Karte bei http. Das alte (auch eines namens „Zwift Routen-Navi …“ aus früheren Versionen) kannst du entfernen: iPhone/iPad unter Allgemein → VPN und Geräteverwaltung, Android unter Verschlüsselung &amp; Anmeldedaten → Vertrauenswürdige Anmeldedaten → Nutzer, Chromebook unter chrome://settings/certificates → Lokale Zertifikate.|If the PC’s address changes (or after about a year), ZIDEKICK creates a new certificate. Until it is set up again the map stays on http. You can remove the old one (including one named “Zwift Routen-Navi …” from earlier versions): iPhone/iPad under General → VPN &amp; Device Management, Android under Encryption &amp; credentials → Trusted credentials → User, Chromebook under chrome://settings/certificates → Local certificates.">…</p>
+    </details>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const EN = document.documentElement.lang === 'en';
+const tx = (de, en) => EN ? en : de;
+for (const el of document.querySelectorAll('[data-t]')) {
+    const [de, en] = el.dataset.t.split('|');
+    el.textContent = EN ? en : de;
+}
+
+// Anleitung fürs eigene System zuerst, die anderen eingeklappt (iPad meldet sich als Mac mit Touch)
+const ua = navigator.userAgent;
+const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const SYSTEMS = [['ios', tx('iPhone und iPad', 'iPhone and iPad')], ['android', 'Android'], ['cros', 'Chromebook']];
+const mineId = /CrOS/.test(ua) ? 'cros' : apple ? 'ios' : 'android';
+for (const [id, label] of SYSTEMS) {
+    if (id === mineId) { $('setup').insertBefore($(id), $('otherBox')); continue; }
+    const h = document.createElement('h3');
+    h.textContent = label; h.style.cssText = 'font-size:.9rem; margin:14px 0 0';
+    $('otherBox').append(h, $(id));
+}
+
+// chrome://-Adressen lassen sich nicht verlinken, nur kopieren. Über http gibt es navigator.clipboard
+// nicht (kein sicherer Kontext), daher der alte Weg über ein markiertes Textfeld.
+$('copyCert').addEventListener('click', async e => {
+    const btn = e.currentTarget, text = btn.dataset.copy;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { /* nur über https */ }
+    if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed; opacity:0';
+        document.body.append(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch { /* bleibt false */ }
+        ta.remove();
+    }
+    btn.textContent = ok ? tx('Kopiert – jetzt in einem neuen Tab einfügen', 'Copied – now paste it into a new tab') : text;
+    if (!ok) { // dann wenigstens zum Abschreiben zeigen
+        btn.style.userSelect = 'all';
+    }
+});
+
+const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+let secureUrl = null, probeUrl = null;
+
+// Vertraut das Gerät dem Zertifikat? Die Anfrage an den Prüf-Port gelingt nur dann; sonst bricht
+// der Browser sie still ab (keine Warnung). Dort gilt ein vom Navi-Zertifikat ausgestelltes
+// Zertifikat: Eine früher weggeklickte Warnung zählt so nicht als „vertraut“.
+async function check() {
+    const st = $('state');
+    if (!secureUrl) {
+        try {
+            const s = await (await fetch('/api/status')).json();
+            if (s.httpsPort && s.probePort) { secureUrl = `https://${location.hostname}:${s.httpsPort}/`; probeUrl = `https://${location.hostname}:${s.probePort}/api/ping`; }
+        } catch { /* Navi nicht erreichbar */ }
+    }
+    // Auch auf der https-Adresse prüfen: Dort kann man auch nur die Warnung weggeklickt haben
+    const onHttps = location.protocol === 'https:';
+    if (!secureUrl) { st.className = 'no'; st.textContent = tx('ZIDEKICK bietet gerade keine sichere Adresse an.', 'ZIDEKICK currently offers no secure address.'); return; }
+    st.className = ''; st.textContent = tx('Prüfe …', 'Checking …');
+    let ok = false;
+    try { ok = (await fetch(probeUrl, {cache: 'no-store', signal: AbortSignal.timeout(4000)})).ok; } catch { ok = false; }
+    $('go').href = secureUrl; $('go').hidden = !ok;
+    if (ok && onHttps) {
+        st.className = 'ok';
+        st.textContent = tx('Eingerichtet: Dieses Gerät vertraut dem Zertifikat von ZIDEKICK.', 'Set up: this device trusts ZIDEKICK’s certificate.');
+        $('go').href = '/';
+    } else if (ok) {
+        st.className = 'ok';
+        if (standalone) {
+            // Als App vom Home-Bildschirm über http gestartet: Die sichere Adresse läge außerhalb der App
+            st.textContent = tx('Eingerichtet. Lösche das App-Symbol und lege es auf der sicheren Seite neu an („Weiter zur Karte“ öffnet sie im Browser).',
+                'Set up. Delete the app icon and create it again on the secure page (“Go to the map” opens it in the browser).');
+            $('go').target = '_blank';
+        } else {
+            st.textContent = tx('Eingerichtet – weiter zur Karte …', 'Set up – going to the map …');
+            location.replace(secureUrl);
+        }
+    } else {
+        st.className = 'no';
+        st.textContent = onHttps
+            ? tx('Noch nicht eingerichtet: Die Warnung wurde nur weggeklickt, dieses Gerät vertraut dem Zertifikat von ZIDEKICK noch nicht.', 'Not set up yet: the warning was only clicked away, this device does not trust ZIDEKICK’s certificate yet.')
+            : tx('Noch nicht eingerichtet: Dieses Gerät vertraut dem Zertifikat von ZIDEKICK noch nicht.', 'Not set up yet: this device does not trust ZIDEKICK’s certificate yet.');
+    }
+}
+$('again').addEventListener('click', check);
+// Zurück aus den Einstellungen: gleich nochmal prüfen
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+check();
+</script>
+</body>
+</html>
