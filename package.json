@@ -1,6 +1,6 @@
 {
   "name": "zidekick",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Nur lesende Navigationskarte für Zwift: gefahrene und verbleibende Strecke der gewählten Route, rundenweise.",
   "type": "module",
   "private": true,

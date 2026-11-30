@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.4.1
+## 0.4.1 – 2026-11-30
 
 - ZIDEKICK steht unter der MIT-Lizenz (Datei `LICENSE`, auch im Paket; Hinweis in der README).
 
