@@ -1,5 +1,30 @@
+# Persönliche Daten (Zwift-Login, HTTPS-Schlüssel, eigene Routen, Mitschriften): niemals committen
 data/
+token.json
+https.json
+*.pem
+*.key
+*.pfx
+.env
+.env.*
+
+# Logs
+*.log
+Log.txt
+
+# Aus Zwift entnommene Dateien gehören Zwift und werden nicht weitergegeben
+road.xml
+*.wad
+
+# Build
 node_modules/
 dist/
+*.zip
+
+# Lokale Claude-Einstellungen
 .claude/settings.local.json
-*.log
+
+# System
+.DS_Store
+Thumbs.db
+desktop.ini

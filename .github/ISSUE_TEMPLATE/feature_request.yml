@@ -1,0 +1,14 @@
+name: Idee vorschlagen / Feature idea
+description: Ein Vorschlag, was ZIDEKICK besser machen würde. / A suggestion to make ZIDEKICK better.
+labels: ["idee"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Deine Idee / Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Wofür brauchst du das? / What would you use it for?

@@ -9,6 +9,35 @@ mit jeder neuen Runde von vorn.
 Die App sendet keine Fahrdaten an Zwift. Sie liest nur, mit einer Ausnahme: Auf Wunsch drückt sie
 am Zwift-PC die Pfeiltasten zum Abbiegen und Wenden (siehe unten; abschaltbar).
 
+## Alles bleibt bei dir
+
+- ZIDEKICK läuft komplett lokal auf deinem Rechner und in deinem Heimnetz.
+- Kein eigener Server, keine Cloud, kein Tracking.
+- Die einzige Verbindung nach außen ist die zu deinem eigenen Zwift-Konto.
+- Zwifts Dateien bleiben unberührt: ZIDEKICK liest sie nur.
+
+**Plattformen:** Windows wird offiziell unterstützt. macOS ist ungetestet, Tester sind herzlich
+willkommen: Erzähl uns in einem [Issue](https://github.com/zidekick/zidekick/issues/new/choose), wie
+es gelaufen ist. Abbiegen per Tipp und die Automatik gibt es nur unter Windows.
+
+## Wofür die Automatik da ist
+
+In Rennen und auf Routen, die du in Zwift auswählst, biegt Zwift selbst ab. Dort hat die
+Automatik von ZIDEKICK nichts zu tun. Sie greift nur in drei Fällen:
+
+- bei **eigenen Routen** aus dem Routenplaner von ZIDEKICK,
+- **nach dem Verlassen** einer Zwift-Route,
+- bei einer **Anschlussroute** nach der gewählten Strecke.
+
+So läuft eine eigene Route ab: Du startest in Zwift eine beliebige Route und verlässt sie dann für
+deine eigene. Die eigene Route gibt es nur auf der Karte von ZIDEKICK, und die Automatik folgt ihr.
+
+- Die Automatik musst du selbst einschalten. Bei Fahrtbeginn ist sie nie aktiv.
+- Sie reicht nur die Pfeiltasten (← und →) weiter, die du sonst selbst drücken würdest.
+- In Zwifts Daten und Logs wird nichts verändert.
+
+Wie sie im Einzelnen arbeitet, steht unter [Automatisch abbiegen](#automatisch-abbiegen-auto).
+
 ## Starten
 
 1. `ZIDEKICK starten.cmd` doppelklicken. ZIDEKICK läuft dann ohne eigenes Fenster im Hintergrund; das
