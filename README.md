@@ -40,17 +40,17 @@ Wie sie im Einzelnen arbeitet, steht unter [Automatisch abbiegen](#automatisch-a
 
 ## Starten
 
-1. `ZIDEKICK starten.cmd` doppelklicken. ZIDEKICK läuft dann ohne eigenes Fenster im Hintergrund; das
-   kurz sichtbare Startfenster schließt sich von selbst. Ein zweiter Doppelklick öffnet nur die
-   Steuerung. Beenden: in der Steuerung ganz unten „BEENDEN“. Klappt der Start nicht, bleibt
+1. `ZIDEKICK starten.cmd` einmal doppelklicken. Mehr ist nicht nötig: Das kurz sichtbare Fenster
+   schließt sich von selbst, ZIDEKICK läuft unsichtbar im Hintergrund weiter und der Browser öffnet
+   automatisch die **Steuerung** (`http://localhost:8787/steuerung`). Klappt der Start nicht, bleibt
    das Fenster mit den letzten Protokollzeilen offen. (`npm start` startet wie bisher im Vordergrund
    mit Ausgabe im Fenster.)
-2. Im Browser öffnet sich die **Steuerung** (`http://localhost:8787/steuerung`). Dort einmal mit
-   dem Zwift-Konto anmelden und Rad oder Laufen sowie die Sprache wählen.
+2. In der Steuerung einmal mit dem Zwift-Konto anmelden und Rad oder Laufen sowie die Sprache
+   wählen. Beenden: in der Steuerung ganz unten „BEENDEN“. Steuerung versehentlich geschlossen?
+   Ein erneuter Doppelklick öffnet sie wieder, ohne ZIDEKICK doppelt zu starten.
 3. Aufs Handy oder Tablet im selben WLAN: In der Steuerung unter „Aufs Handy oder Tablet“ den
    QR-Code mit der Kamera scannen und der Anleitung daneben folgen (Zertifikat einmal einrichten,
-   damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Die Adresse steht auch im Startfenster
-   unter „Im Heimnetz“. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
+   damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
    Node.js im privaten Netz.
 
 Ohne Zwift ansehen: `npm run demo` zeigt eine simulierte Fahrt auf `http://localhost:8787`.
