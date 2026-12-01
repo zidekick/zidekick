@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.4.2
+## 0.4.2 – 2026-12-01
 
 - Behoben: Die Automatik bog an Kreuzungen mit drei Möglichkeiten falsch ab, wenn Zwifts Vorauswahl
   nicht in der Mitte stand. Zwift wählt dort die Richtung seiner eigenen Route vor; jede Pfeiltaste
