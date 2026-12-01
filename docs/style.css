@@ -214,3 +214,7 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } .shot-wide { order: -1; } }
 .shot img { width: 100%; height: auto; background: var(--panel); }
 .shot .frame { aspect-ratio: 3 / 4; }
+
+/* Demo-Video im Handy-Mockup */
+.device .screen:has(video.demo) { background: #101318; }
+.device .screen video.demo { display: block; width: 100%; height: 100%; object-fit: contain; background: #101318; }
