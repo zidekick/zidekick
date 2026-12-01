@@ -117,14 +117,15 @@ const DEMO = args.includes('--demo');
 // sondern schreibt mit, welche Taste wann (Zeit der Mitschrift) an welcher Kreuzung gedrückt würde.
 // Zwifts Auswahl im Abbiegefenster bildet er nach, wie an echten Fahrten beobachtet: Jede Taste
 // verschiebt sie um eine Stelle, am Rand bleibt sie stehen, und Zwift meldet sie im Log. Bei drei
-// Möglichkeiten beginnt sie in der Mitte (so braucht „geradeaus“ wirklich mehrere Schritte).
-const steer = REPLAY_FILE ? {available: true, arrow: null, sent: [], sel: null, drop: 0,
+// Möglichkeiten beginnt sie in der Mitte (so braucht „geradeaus“ wirklich mehrere Schritte), außer
+// ein Test legt sie mit {preselect} fest (Zwifts eigene Route kann sie auf einen Rand legen).
+const steer = REPLAY_FILE ? {available: true, arrow: null, sent: [], sel: null, drop: 0, pre: null,
         async send(dir) {
             const z = log.turnList().length ? log.turnList() : ride.auto.zt?.length ? ride.auto.zt : turnWindow();
             let zwift = null;
             if (this.drop > 0) this.drop--; // Zwift schluckt die Taste: keine Wirkung, keine Zeile im Log
             else if (z.length) {
-                if (this.sel == null) this.sel = z.length === 3 ? 1 : 0;
+                if (this.sel == null) this.sel = this.pre != null ? Math.min(this.pre, z.length - 1) : z.length === 3 ? 1 : 0;
                 this.sel = Math.max(0, Math.min(z.length - 1, this.sel + (dir === 'left' ? -1 : 1)));
                 const ZW = {left_turn: 'LEFT', straight: 'STRAIGHT', right_turn: 'RIGHT'}[z[this.sel]];
                 log._line(`[Nachspielen] Player manually selected a branch direction ${ZW}`);
@@ -395,10 +396,15 @@ function autoSteer(state, route, track, manual, zt, way = null) {
             if (!avail) auto.wayPressed = pass;
             const ex = auto.expect;
             autoNote(A + tx(`${arrow} für ${what} …`, `${arrow} for ${what} …`), ctx);
-            // Mitte von drei: nach jeder Meldung Zwifts die nächste Taste Richtung Ziel (höchstens drei Drücke)
+            // Nach jeder Meldung Zwifts die nächste Taste Richtung Ziel (höchstens drei Drücke). Nicht nur
+            // für die Mitte: Zwifts Vorauswahl folgt seiner eigenen Route und kann am Rand stehen. In London
+            // stand sie auf links (Big Ben), ein → ergab nur „geradeaus“ statt „rechts“ (Classique), und
+            // man landete in Knightsbridge (Fahrt vom 01.12.2026). Ohne Zwifts Angebot (aus der Tabelle)
+            // ist bei zwei Möglichkeiten nur die Seite sicher, nicht der Name; dann bleibt es beim Rand.
+            const follow = d.middle || !fromTable || z.length === 3;
             autoPress = (async () => {
                 let r = await pressTurn(d.key, 'auto');
-                for (let n = 1; d.middle && n < 3 && r.ok && r.confirmed && (fromTable || log.turnList().length); n++) {
+                for (let n = 1; follow && n < 3 && r.ok && r.confirmed && (fromTable || log.turnList().length); n++) {
                     const k = nextKey(r.dir, d.want);
                     if (!k) break;
                     r = await pressTurn(k, 'auto');
@@ -737,8 +743,10 @@ const handler = async (req, res) => {
         if (p === '/api/nachspielen' && req.method === 'POST' && replay) {
             // {n}: so viele Zeilen nachspielen; {logLine}: nur eine Zeile aus Zwifts Log einspeisen
             // {dropKeys}: so viele der nächsten Tasten schluckt Zwift ohne Wirkung (am 23.11.2026 beobachtet)
-            const {n = 1, logLine, dropKeys} = await readBody(req);
+            // {preselect}: Stelle (0 = links), an der Zwifts Auswahl in den nächsten Fenstern beginnt; null = wie sonst
+            const {n = 1, logLine, dropKeys, preselect} = await readBody(req);
             if (dropKeys != null) { steer.drop = +dropKeys || 0; return sendJSON(res, 200, {ok: true, drop: steer.drop}); }
+            if (preselect !== undefined) { steer.pre = preselect == null ? null : +preselect; return sendJSON(res, 200, {ok: true, preselect: steer.pre}); }
             if (logLine != null) log._line(String(logLine));
             const r = logLine != null ? {pos: replay.pos, total: replay.rows.length} : await replaySteps(Math.max(1, +n || 1));
             if (autoPress) await autoPress;

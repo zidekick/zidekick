@@ -6,6 +6,15 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.4.2
+
+- Behoben: Die Automatik bog an Kreuzungen mit drei Möglichkeiten falsch ab, wenn Zwifts Vorauswahl
+  nicht in der Mitte stand. Zwift wählt dort die Richtung seiner eigenen Route vor; jede Pfeiltaste
+  verschiebt die Auswahl nur um eine Stelle. In London stand sie auf links (Big Ben), ZIDEKICK wollte
+  rechts (Classique), ein → ergab nur „geradeaus“, und es ging nach Knightsbridge. Jetzt drückt die
+  Automatik nach jeder Rückmeldung von Zwift weiter, bis die gewünschte Richtung vorgemerkt ist
+  (höchstens drei Drücke), auch für links und rechts, nicht nur für geradeaus.
+
 ## 0.4.1 – 2026-11-30
 
 - ZIDEKICK steht unter der MIT-Lizenz (Datei `LICENSE`, auch im Paket; Hinweis in der README).
