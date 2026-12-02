@@ -38,6 +38,23 @@ deine eigene. Die eigene Route gibt es nur auf der Karte von ZIDEKICK, und die A
 
 Wie sie im Einzelnen arbeitet, steht unter [Automatisch abbiegen](#automatisch-abbiegen-auto).
 
+## Herunterladen
+
+Die neueste Version liegt unter [Releases](https://github.com/zidekick/zidekick/releases/latest)
+als `ZIDEKICK-<Version>.zip`. ZIDEKICK ist (noch) nicht digital signiert, deshalb warnt Windows:
+
+- **Beim Herunterladen** meldet der Browser womöglich, die Datei werde „nicht häufig
+  heruntergeladen“. In Edge: Datei in der Download-Liste → „…“ → „Behalten“ (ggf. „Mehr anzeigen“
+  → „Trotzdem behalten“).
+- **Vor dem Entpacken:** Rechtsklick auf die ZIP-Datei → „Eigenschaften“ → unten bei „Sicherheit“
+  den Haken **„Zulassen“** setzen → „OK“. Erst dann entpacken (z. B. nach `Dokumente\ZIDEKICK`).
+  So kommt beim Starten keine Meldung „Der Computer wurde durch Windows geschützt“ und keine
+  Sicherheitswarnung bei jedem Start.
+
+Schon ohne „Zulassen“ entpackt? Im ZIDEKICK-Ordner in die Adresszeile `powershell` tippen, Enter,
+und dort `Get-ChildItem -Recurse | Unblock-File` eingeben. Das hebt die Markierung für alle Dateien
+im Ordner auf.
+
 ## Starten
 
 1. `ZIDEKICK starten.cmd` einmal doppelklicken. Mehr ist nicht nötig: Das kurz sichtbare Fenster

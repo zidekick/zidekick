@@ -38,6 +38,22 @@ own route only exists on the ZIDEKICK map, and auto-steer follows it.
 
 How it works in detail is described under [Auto-steer](#auto-steer-auto).
 
+## Download
+
+The latest version is under [Releases](https://github.com/zidekick/zidekick/releases/latest) as
+`ZIDEKICK-<version>.zip`. ZIDEKICK is not digitally signed (yet), so Windows warns:
+
+- **When downloading**, the browser may say the file “isn't commonly downloaded”. In Edge: the
+  file in the download list → “…” → “Keep” (if needed “Show more” → “Keep anyway”).
+- **Before extracting:** right-click the ZIP file → “Properties” → tick **“Unblock”** under
+  “Security” at the bottom → “OK”. Only then extract it (e.g. to `Documents\ZIDEKICK`). This way
+  there is no “Windows protected your PC” message when starting and no security warning on every
+  start.
+
+Already extracted without unblocking? In the ZIDEKICK folder, type `powershell` into the address
+bar, press Enter and run `Get-ChildItem -Recurse | Unblock-File`. This clears the mark on all files
+in the folder.
+
 ## Getting started
 
 1. Double-click `ZIDEKICK starten.cmd` once. That is all: the window that shows briefly closes by

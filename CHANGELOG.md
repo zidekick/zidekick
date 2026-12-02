@@ -6,6 +6,11 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.4.3
+
+- README: neuer Abschnitt „Herunterladen“ mit dem Weg an Windows' Warnungen vorbei (ZIP vor dem
+  Entpacken über Eigenschaften „Zulassen“; nachträglich per `Unblock-File`).
+
 ## 0.4.2 – 2026-12-01
 
 - Behoben: Die Automatik bog an Kreuzungen mit drei Möglichkeiten falsch ab, wenn Zwifts Vorauswahl
