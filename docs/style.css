@@ -4,6 +4,7 @@
 :root {
   --orange: #f06418;
   --orange-ink: #c24d0c;
+  --orange-btn: #c24d0c; /* dunkler fuer weisse Schrift, 4,8:1 */
   --blue: #1a73e8;
   --ink: #202124;
   --text: #2b2e33;
@@ -92,8 +93,8 @@ img { max-width: 100%; height: auto; }
   border: 2px solid transparent; transition: transform .15s ease, background-color .15s ease;
 }
 .btn:hover { transform: translateY(-1px); }
-.btn-primary { background: var(--orange); color: #fff; }
-.btn-primary:hover { background: #d9560f; }
+.btn-primary { background: var(--orange-btn); color: #fff; }
+.btn-primary:hover { background: #a8430a; }
 .btn-ghost { border-color: var(--line); color: var(--ink); background: var(--panel); }
 .btn svg { width: 18px; height: 18px; flex: none; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0; list-style: none; color: var(--muted); font-size: .92rem; }
@@ -162,7 +163,7 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 .cases { counter-reset: c; list-style: none; padding: 0; margin: 0 0 1.2em; display: grid; gap: 10px; }
 .cases li { counter-increment: c; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: baseline; }
 .cases li::before { content: counter(c); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--orange); color: #fff; font-weight: 800; font-size: .9rem; }
+  background: var(--orange-btn); color: #fff; font-weight: 800; font-size: .9rem; }
 .note { align-self: start; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 12px; padding: 18px 20px; }
 .note ul { margin: 0; padding-left: 1.1em; }
 .note li + li { margin-top: 6px; }
@@ -237,3 +238,10 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 .beta h3 { margin-bottom: .3em; }
 .beta p { color: var(--muted); font-size: .97rem; margin: 0 0 .6em; }
 .beta p.beta-links { margin: 0; font-weight: 650; }
+
+/* Wer steckt dahinter */
+.about { display: grid; grid-template-columns: 96px 1fr; gap: clamp(18px, 4vw, 32px); align-items: start; }
+.about .avatar { width: 96px; height: 96px; }
+.about p { color: var(--muted); }
+.about p.sign { color: var(--text); font-weight: 600; margin-bottom: 0; }
+@media (max-width: 560px) { .about { grid-template-columns: 1fr; } .about .avatar { width: 72px; height: 72px; } }
