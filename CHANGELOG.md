@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.5.0
+## 0.5.0 – 2026-12-02
 
 - Neue Sprachen: **Französisch, Spanisch und Italienisch** neben Deutsch und Englisch. Umschalten
   in der Steuerung unter „Sprache“ (fünf Knöpfe, auf dem Handy in zwei Reihen). Übersetzt sind
