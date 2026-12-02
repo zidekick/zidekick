@@ -72,9 +72,10 @@ im Ordner auf.
 
 ### Windows-Warnung beim ersten Start
 
-ZIDEKICK ist nicht von Microsoft signiert. Beim ersten Doppelklick auf `ZIDEKICK starten.cmd`
-zeigt Windows deshalb „Der Computer wurde durch Windows geschützt“ (Microsoft Defender
-SmartScreen). Das ist bei kleinen Open-Source-Projekten normal:
+ZIDEKICK ist nicht von Microsoft signiert. Wurde die ZIP-Datei vor dem Entpacken nicht
+[zugelassen](#herunterladen), zeigt Windows beim ersten Doppelklick auf `ZIDEKICK starten.cmd`
+„Der Computer wurde durch Windows geschützt“ (Microsoft Defender SmartScreen). Das ist bei
+kleinen Open-Source-Projekten normal:
 
 1. Auf **„Weitere Informationen“** klicken.
 2. Auf **„Trotzdem ausführen“** klicken.

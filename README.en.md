@@ -71,9 +71,9 @@ in the folder.
 
 ### Windows warning on first start
 
-ZIDEKICK is not signed by Microsoft. The first time you double-click `ZIDEKICK starten.cmd`,
-Windows therefore shows “Windows protected your PC” (Microsoft Defender SmartScreen). This is
-normal for small open-source projects:
+ZIDEKICK is not signed by Microsoft. If the ZIP file was not [unblocked](#download) before
+extracting, Windows shows “Windows protected your PC” (Microsoft Defender SmartScreen) the first
+time you double-click `ZIDEKICK starten.cmd`. This is normal for small open-source projects:
 
 1. Click **“More info”**.
 2. Click **“Run anyway”**.
