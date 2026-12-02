@@ -218,3 +218,22 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 /* Demo-Video im Handy-Mockup */
 .device .screen:has(video.demo) { background: #101318; }
 .device .screen video.demo { display: block; width: 100%; height: 100%; object-fit: contain; background: #101318; }
+
+/* Video-Pause (Barrierefreiheit) */
+.vid-toggle {
+  position: absolute; right: 18px; bottom: 22px; z-index: 2; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: rgba(16,19,24,.72); color: #fff;
+}
+.vid-toggle svg { width: 20px; height: 20px; fill: currentColor; }
+.vid-toggle .i-play { display: none; }
+.vid-toggle.paused .i-play { display: inline; }
+.vid-toggle.paused .i-pause { display: none; }
+.vid-toggle[hidden] { display: none; }
+
+/* Download-Hinweis und Beta-Aufruf */
+.dl-meta { margin: -4px 0 14px; font-size: .88rem; color: var(--muted); }
+.beta { margin-top: 26px; padding: 18px 20px; border-radius: 14px; background: var(--bg-soft); border: 1px solid var(--line); border-left: 4px solid var(--orange); }
+.beta h3 { margin-bottom: .3em; }
+.beta p { color: var(--muted); font-size: .97rem; margin: 0 0 .6em; }
+.beta p.beta-links { margin: 0; font-weight: 650; }
