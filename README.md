@@ -53,6 +53,18 @@ Wie sie im Einzelnen arbeitet, steht unter [Automatisch abbiegen](#automatisch-a
    damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
    Node.js im privaten Netz.
 
+### Windows-Warnung beim ersten Start
+
+ZIDEKICK ist nicht von Microsoft signiert. Beim ersten Doppelklick auf `ZIDEKICK starten.cmd`
+zeigt Windows deshalb „Der Computer wurde durch Windows geschützt“ (Microsoft Defender
+SmartScreen). Das ist bei kleinen Open-Source-Projekten normal:
+
+1. Auf **„Weitere Informationen“** klicken.
+2. Auf **„Trotzdem ausführen“** klicken.
+
+Danach fragt Windows nicht mehr. Wer vorher nachsehen möchte, was gestartet wird: Der komplette
+Quellcode liegt in diesem Repository.
+
 Ohne Zwift ansehen: `npm run demo` zeigt eine simulierte Fahrt auf `http://localhost:8787`.
 Eine andere Route wählt `node src/server.mjs --demo <Routen-ID>`.
 

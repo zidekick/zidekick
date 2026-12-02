@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ZIDEKICK – Bike Computer for Zwift</title>
+  <title>ZIDEKICK – Der Radcomputer für Zwift</title>
   <meta name="description" content="Der Radcomputer für Zwift: ZIDEKICK zeigt alle Werte und die Navigation auf Handy oder Tablet, Zwift läuft ohne HUD. Kostenlos, Open Source, läuft lokal auf deinem Rechner.">
   <meta name="theme-color" content="#f06418">
   <link rel="canonical" href="https://zidekick.app/">
@@ -13,11 +13,17 @@
   <link rel="icon" href="img/icon-192.png">
   <link rel="apple-touch-icon" href="img/icon-192.png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ZIDEKICK – Bike Computer for Zwift">
+  <meta property="og:site_name" content="ZIDEKICK">
+  <meta property="og:title" content="ZIDEKICK – Der Radcomputer für Zwift">
   <meta property="og:description" content="Der Radcomputer für Zwift. Drinnen fahren, draußen fühlen: Werte und Navigation auf Handy oder Tablet. Kostenlos und lokal.">
   <meta property="og:url" content="https://zidekick.app/">
-  <meta property="og:image" content="https://zidekick.app/img/icon-512.png">
+  <meta property="og:image" content="https://zidekick.app/img/og-de.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ZIDEKICK: Der Radcomputer für Zwift. Drinnen fahren, draußen fühlen. Handy mit Karte, Route und Werten.">
   <meta property="og:locale" content="de_DE">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ZIDEKICK", "url": "https://zidekick.app/", "description": "Der Radcomputer für Zwift: Werte und Navigation auf Handy oder Tablet, Zwift läuft ohne HUD. Kostenlos, Open Source, läuft lokal.", "applicationCategory": "SportsApplication", "operatingSystem": "Windows", "inLanguage": "de", "isAccessibleForFree": true, "license": "https://opensource.org/licenses/MIT", "downloadUrl": "https://github.com/zidekick/zidekick/releases/latest", "image": "https://zidekick.app/img/og-de.jpg", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -49,19 +55,21 @@
             </a>
             <a class="btn btn-ghost" href="https://github.com/zidekick/zidekick">Auf GitHub ansehen</a>
           </div>
+          <p class="dl-meta">Für Windows · ZIP, ca. 40 MB · kostenlose Beta · Handy im selben WLAN</p>
           <ul class="facts">
             <li>Kostenlos</li>
             <li>Open Source (MIT)</li>
-            <li>Server unter Windows</li>
+            <li>Läuft auf deinem Windows-PC</li>
             <li>Deutsch und Englisch</li>
           </ul>
         </div>
-        <div class="device" aria-hidden="false">
-          <div class="screen"><video class="demo" autoplay muted loop playsinline preload="metadata" poster="video/demo-de-poster.jpg" width="540" height="960" aria-label="Demo-Video: ZIDEKICK auf dem Handy am Lenker, Ansage der nächsten Abzweigung und die Automatik, die in Knightsbridge geradeaus nimmt">
+        <div class="device">
+          <div class="screen"><video class="demo" muted loop playsinline preload="metadata" poster="video/demo-de-poster.jpg" width="540" height="960" aria-label="Demo-Video: ZIDEKICK auf dem Handy am Lenker, Ansage der nächsten Abzweigung und die Automatik, die in Knightsbridge geradeaus nimmt">
             <source src="video/demo-de.webm" type="video/webm">
             <source src="video/demo-de.mp4" type="video/mp4">
             <img src="video/demo-de-poster.jpg" alt="ZIDEKICK auf dem Handy: Abzweigung in 50 m, die Automatik hat geradeaus vorgemerkt" width="540" height="960">
           </video></div>
+          <button class="vid-toggle" type="button" hidden data-pause="Video anhalten" data-play="Video abspielen" aria-label="Video anhalten"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
         </div>
       </div>
     </section>
@@ -83,7 +91,7 @@
           </li>
           <li>
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
-            <div><strong>Nur dein Zwift-Konto</strong><span class="d">Die einzige Verbindung nach außen ist die zu deinem eigenen Zwift-Konto.</span></div>
+            <div><strong>Nur dein Zwift-Konto</strong><span class="d">Die einzige Verbindung nach außen ist die zu deinem eigenen Zwift-Konto, über Zwifts inoffizielle Schnittstelle. <a href="#schnittstelle">Was das heißt</a></span></div>
           </li>
           <li>
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg></span>
@@ -204,7 +212,7 @@
         <ol class="steps">
           <li>
             <h3>Laden und entpacken</h3>
-            <p>ZIP von GitHub laden und auf dem Zwift-PC entpacken. Node.js ist schon dabei, du musst nichts installieren.</p>
+            <p>ZIP von GitHub laden und auf dem Zwift-PC entpacken. Node.js ist schon dabei, du musst nichts installieren. Warnt Windows beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“ (<a href="https://github.com/zidekick/zidekick#windows-warnung-beim-ersten-start">warum?</a>).</p>
           </li>
           <li>
             <h3>Starten und anmelden</h3>
@@ -230,14 +238,19 @@
             </a>
             <a class="btn btn-ghost" href="https://github.com/zidekick/zidekick#readme">Anleitung lesen</a>
           </div>
+          <div class="beta">
+            <h3>Beta-Tester gesucht</h3>
+            <p>ZIDEKICK ist noch eine Beta. Fahr ein paar Runden damit und erzähl, was hakt oder fehlt. Besonders gesucht: jemand, der es auf dem Mac ausprobiert.</p>
+            <p class="beta-links"><a href="mailto:hello@zidekick.app?subject=ZIDEKICK%20Beta-Feedback">Feedback per E-Mail</a> <span aria-hidden="true">·</span> <a href="https://github.com/zidekick/zidekick/issues/new/choose">Issue auf GitHub</a></p>
+          </div>
         </div>
         <div class="platforms">
           <div class="platform">
-            <div><strong>Windows</strong><span class="d">Server auf dem Zwift-PC</span></div>
+            <div><strong>Windows</strong><span class="d">Läuft auf deinem Zwift-PC</span></div>
             <span class="badge ok">Unterstützt</span>
           </div>
           <div class="platform">
-            <div><strong>macOS</strong><span class="d">Noch nicht getestet. <a href="https://github.com/zidekick/zidekick/issues/new/choose">Tester gesucht!</a></span></div>
+            <div><strong>macOS</strong><span class="d">Noch nicht getestet. <a href="mailto:hello@zidekick.app?subject=ZIDEKICK%20auf%20dem%20Mac">Tester gesucht!</a></span></div>
             <span class="badge test">Ungetestet</span>
           </div>
           <div class="platform">
@@ -263,7 +276,7 @@
           <summary>Was passiert mit meinem Zwift-Passwort?</summary>
           <p>Es wird nur für die Anmeldung an Zwift weitergereicht und nirgends gespeichert. Damit du dich nicht bei jedem Start neu anmelden musst, liegt ein Erneuerungs-Token auf deinem eigenen Rechner. Löschst du ihn, bist du abgemeldet.</p>
         </details>
-        <details>
+        <details id="schnittstelle">
           <summary>Woher kommen die Live-Daten?</summary>
           <p>Position, Tempo, Leistung und Puls holt ZIDEKICK alle zwei Sekunden über Zwifts inoffizielle Schnittstelle, nur für dein eigenes Konto. Zwift kann diese Schnittstelle jederzeit ändern oder sperren. Die Nutzung geschieht auf eigenes Risiko.</p>
         </details>
@@ -288,5 +301,18 @@
       <p class="disclaimer">ZIDEKICK ist ein privates, nicht kommerzielles Projekt und steht in keiner Verbindung zu Zwift Inc. „Zwift“ ist eine Marke von Zwift Inc. Freie Software unter der MIT-Lizenz, ohne Gewähr.</p>
     </div>
   </footer>
+  <script>
+    (function () {
+      var v = document.querySelector('video.demo'), b = document.querySelector('.vid-toggle');
+      if (!v || !b) return;
+      var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function sync() { var p = v.paused; b.classList.toggle('paused', p); b.setAttribute('aria-label', p ? b.dataset.play : b.dataset.pause); }
+      b.hidden = false;
+      b.addEventListener('click', function () { if (v.paused) { v.play(); } else { v.pause(); } });
+      v.addEventListener('play', sync); v.addEventListener('pause', sync);
+      if (!still) { var r = v.play(); if (r && r.catch) r.catch(sync); }
+      sync();
+    })();
+  </script>
 </body>
 </html>

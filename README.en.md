@@ -53,6 +53,18 @@ How it works in detail is described under [Auto-steer](#auto-steer-auto).
    the screen stays awake, optionally “Add to Home screen”). On first start the Windows firewall asks to allow
    Node.js on the private network.
 
+### Windows warning on first start
+
+ZIDEKICK is not signed by Microsoft. The first time you double-click `ZIDEKICK starten.cmd`,
+Windows therefore shows “Windows protected your PC” (Microsoft Defender SmartScreen). This is
+normal for small open-source projects:
+
+1. Click **“More info”**.
+2. Click **“Run anyway”**.
+
+Windows won't ask again after that. If you want to check what runs first: the complete source
+code is in this repository.
+
 Look at it without Zwift: `npm run demo` shows a simulated ride at `http://localhost:8787`.
 `node src/server.mjs --demo <route ID>` picks another route.
 
