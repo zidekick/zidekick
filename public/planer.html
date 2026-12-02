@@ -145,13 +145,20 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const EN = document.documentElement.lang === 'en', LOC = EN ? 'en-GB' : 'de-DE';
-const tx = (de, en) => EN ? en : de;
+// Sprache (in der Steuerung gewählt, vom Server in <html lang> eingetragen). Deutsch und Englisch
+// stehen im Code: tx(de, en, {platzhalter}). Weitere Sprachen liefert der Server als
+// Wörterbuch ZK_DICT (Schlüssel: der deutsche Text); fehlt ein Eintrag, gilt Englisch.
+const LANG = document.documentElement.lang || 'de', EN = LANG === 'en', DICT = window.ZK_DICT || {};
+const LOC = {de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT'}[LANG] || 'de-DE';
+const tx = (de, en, v) => {
+    const s = LANG === 'de' ? de : EN ? en : (DICT[de] ?? en);
+    return v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s;
+};
 const RUN = document.documentElement.dataset.sport === 'run';
 const PAGE_SPORT = document.documentElement.dataset.sport || 'ride', PAGE_LANG = document.documentElement.lang || 'de';
-for (const el of document.querySelectorAll('[data-t]')) { const [de, en] = el.dataset.t.split('|'); el.textContent = EN ? en : de; }
-for (const el of document.querySelectorAll('[data-tt]')) { const [de, en] = el.dataset.tt.split('|'); el.title = EN ? en : de; }
-for (const el of document.querySelectorAll('[data-tp]')) { const [de, en] = el.dataset.tp.split('|'); el.placeholder = EN ? en : de; }
+for (const el of document.querySelectorAll('[data-t]')) { const [de, en] = el.dataset.t.split('|'); el.textContent = tx(de, en); }
+for (const el of document.querySelectorAll('[data-tt]')) { const [de, en] = el.dataset.tt.split('|'); el.title = tx(de, en); }
+for (const el of document.querySelectorAll('[data-tp]')) { const [de, en] = el.dataset.tp.split('|'); el.placeholder = tx(de, en); }
 document.title = tx('Routenplaner', 'Route planner') + ' – ' + document.title;
 $('sportMark').textContent = RUN ? tx('🏃 Laufen', '🏃 Running') : tx('🚴 Rad', '🚴 Cycling');
 const km = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
@@ -331,12 +338,12 @@ function showPlan() {
     $('help').hidden = wps.length > 0;
     const wl = $('warnLine');
     wl.hidden = !(plan && plan.uturns && plan.uturns.length);
-    if (!wl.hidden) wl.textContent = tx(`↶ ${plan.uturns.length}× Wenden nötig (in Zwift Taste ↓) – ein Wegpunkt mehr umgeht das oft.`, `↶ ${plan.uturns.length}× U-turn needed (key ↓ in Zwift) – an extra waypoint often avoids it.`);
+    if (!wl.hidden) wl.textContent = tx('↶ {n}× Wenden nötig (in Zwift Taste ↓) – ein Wegpunkt mehr umgeht das oft.', '↶ {n}× U-turn needed (key ↓ in Zwift) – an extra waypoint often avoids it.', {n: plan.uturns.length});
     const st = $('starts'); st.textContent = '';
     markStart = null;
     if (plan && plan.starts && plan.starts.length) {
         st.append(tx('Einstieg: ', 'Getting there: '));
-        const q = n => tx(`„${n}“`, `“${n}”`);
+        const q = n => tx('„{t}“', '“{t}”', {t: n});
         plan.starts.forEach((s, i) => {
             if (i) st.append(' · ');
             const a = document.createElement('a');
@@ -354,12 +361,12 @@ function showPlan() {
                 more.addEventListener('click', () => { openStart = openStart === i ? null : i; showPlan(); markStart = s; draw(); });
                 st.append(more);
             }
-            st.append(' ' + tx(`${km(s.approach)} bis zum Start`, `${km(s.approach)} to the start`));
+            st.append(' ' + tx('{d} bis zum Start', '{d} to the start', {d: km(s.approach)}));
         });
         const o = plan.starts[openStart];
         if (o && o.routes.length > 1) {
             const box = document.createElement('div'); box.className = 'alts';
-            box.textContent = tx(`Gleicher Start wie ${q(o.routes[0].name)}: `, `Same start as ${q(o.routes[0].name)}: `)
+            box.textContent = tx('Gleicher Start wie {r}: ', 'Same start as {r}: ', {r: q(o.routes[0].name)})
                 + o.routes.slice(1).map(r => r.name).sort((x, y) => x.localeCompare(y, LOC)).join(' · ');
             st.append(box);
         }
@@ -526,8 +533,8 @@ async function ride(id) {
     if (!$('mine').hidden) listMine();
 }
 async function unride(name, ask = true) {
-    if (ask && !confirm(tx(`„${name}“ deaktivieren? ZIDEKICK folgt dann wieder der in Zwift gewählten Route.`,
-        `Deactivate “${name}”? ZIDEKICK then follows the route picked in Zwift again.`))) return;
+    if (ask && !confirm(tx('„{name}“ deaktivieren? ZIDEKICK folgt dann wieder der in Zwift gewählten Route.',
+        'Deactivate “{name}”? ZIDEKICK then follows the route picked in Zwift again.', {name}))) return;
     const r = await post('/api/select', {hash: null});
     if (r.error) { msg(r.error, 5000); return; }
     activeId = null; syncRide();
@@ -570,7 +577,7 @@ async function listMine() {
         open.addEventListener('click', () => openOwn(r.id));
         // Als Text, nicht als Symbol: Das Mülleimer-Zeichen fehlt in manchen Schriften und war kaum zu erkennen
         const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = tx('Löschen', 'Delete');
-        del.addEventListener('click', async () => { if (!confirm(tx(`„${r.name}“ löschen?`, `Delete “${r.name}”?`))) return; await post('/api/own/' + r.id, null, 'DELETE'); if (editId === r.id) editId = null; listMine(); });
+        del.addEventListener('click', async () => { if (!confirm(tx('„{name}“ löschen?', 'Delete “{name}”?', {name: r.name}))) return; await post('/api/own/' + r.id, null, 'DELETE'); if (editId === r.id) editId = null; listMine(); });
         // Aktive Route: orange gefüllt; nochmal tippen wählt sie im Navi wieder ab
         const go = document.createElement('button'); go.type = 'button';
         if (r.active) {

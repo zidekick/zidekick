@@ -6,8 +6,16 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.4.3
+Vorschlag: 0.5.0
 
+- Neue Sprachen: **Französisch, Spanisch und Italienisch** neben Deutsch und Englisch. Umschalten
+  in der Steuerung unter „Sprache“ (fünf Knöpfe, auf dem Handy in zwei Reihen). Übersetzt sind
+  Karte, Routenplaner, Steuerung, Zertifikatsseite, die Meldungen der Automatik und die
+  App-Beschreibung; Zahlen erscheinen im Format der Sprache. Die Übersetzungen stammen nicht von
+  Muttersprachlern – Verbesserungen sind willkommen (Dateien `src/lang/fr.json`, `es.json`,
+  `it.json`: deutscher Text → Übersetzung). Fehlt dort ein Text, erscheint er auf Englisch.
+- Für Entwickler: `node tools/texte.mjs` zeigt, welche Texte in den Wörterbüchern fehlen; der
+  Test `test/sprachen.mjs` prüft Vollständigkeit und Platzhalter.
 - README: neuer Abschnitt „Herunterladen“ mit dem Weg an Windows' Warnungen vorbei (ZIP vor dem
   Entpacken über Eigenschaften „Zulassen“; nachträglich per `Unblock-File`).
 

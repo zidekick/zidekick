@@ -116,8 +116,10 @@ The page `/steuerung` on the Zwift PC collects the settings:
 - **Zwift account:** sign in and sign out (only directly on the Zwift PC).
 - **Sport:** cycling or running. ZIDEKICK then offers the matching routes and roads (see
   “Running”). A selected route and auto-steer are reset when you switch.
-- **Language:** Deutsch or English. This applies to the map and the control panel, including
-  auto-steer messages.
+- **Language:** Deutsch, English, Français, Español or Italiano. This applies to the map, planner
+  and control panel, including auto-steer messages. The French, Spanish and Italian translations
+  live in `src/lang/` (German text → translation); improvements are welcome. Text missing there
+  appears in English. `node tools/texte.mjs` lists missing entries.
 - **Map appearance:** Light, Dark or Like device. With “Dark” the header, elevation profile and
   the buttons on the map turn slate grey like the stats bar; the map itself stays light. “Like
   device” follows the light or dark mode of the phone or PC. Applies to all devices and switches

@@ -26,7 +26,7 @@ import {progress} from './progress.mjs';
 const terrains = new Map(); // Welt -> Geländeraster
 import {findOffers, passesHere, guideFull} from './offers.mjs';
 import {Steer} from './steer.mjs';
-import {setLang, getLang, tx, word} from './i18n.mjs';
+import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
@@ -384,18 +384,18 @@ function autoSteer(state, route, track, manual, zt, way = null) {
         let d;
         try { d = avail ? decideTurn(wr, route, state, track, z) : decideWay(wr, state, way, z); } catch (e) { d = {key: null, reason: tx('Fehler: ', 'Error: ') + e.message}; }
         // Ohne Zwifts Angebot ist nur sicher, welche Seite (← / →), nicht ob es "geradeaus" heißt
-        const q = t => tx(`„${t}“`, `“${t}”`);
+        const q = t => tx('„{t}“', '“{t}”', {t});
         const what = fromTable ? (d.label ? q(d.label) : '') : d.want ? `${q(word(d.want))}${d.label ? ` (${d.label})` : ''}` : '';
         const ctx = {junction: id, zt: z, fromTable, onWay: !avail, road: state.roadId, rt: state.roadTime, fwd: state.forward, decision: d};
         const A = tx('Automatik: ', 'Auto: ');
         const arrow = d.middle ? tx('← / → schrittweise', '← / → step by step') : d.key === 'left' ? '←' : '→';
         if (!d.key) { if (d.reason) autoNote(A + d.reason, ctx); else autoLog('keine Wahl nötig', ctx); }
-        else if (DEMO) autoNote(tx(`Automatik (Demo, ohne Tastendruck): würde ${arrow} drücken für ${what}.`, `Auto (demo, no key press): would press ${arrow} for ${what}.`));
+        else if (DEMO) autoNote(tx('Automatik (Demo, ohne Tastendruck): würde {arrow} drücken für {what}.', 'Auto (demo, no key press): would press {arrow} for {what}.', {arrow, what}));
         else {
             auto.expect = {want: fromTable && !d.middle ? null : d.want, label: d.label || null, what, at: Date.now(), busy: true};
             if (!avail) auto.wayPressed = pass;
             const ex = auto.expect;
-            autoNote(A + tx(`${arrow} für ${what} …`, `${arrow} for ${what} …`), ctx);
+            autoNote(A + tx('{arrow} für {what} …', '{arrow} for {what} …', {arrow, what}), ctx);
             // Nach jeder Meldung Zwifts die nächste Taste Richtung Ziel (höchstens drei Drücke). Nicht nur
             // für die Mitte: Zwifts Vorauswahl folgt seiner eigenen Route und kann am Rand stehen. In London
             // stand sie auf links (Big Ben), ein → ergab nur „geradeaus“ statt „rechts“ (Classique), und
@@ -413,22 +413,22 @@ function autoSteer(state, route, track, manual, zt, way = null) {
             })().then(r => {
                 ex.busy = false; autoPress = null;
                 if (!r.ok) { if (auto.expect === ex) auto.expect = null; autoNote(A + r.reason); }
-                else if (!r.confirmed) autoNote(A + tx(`Zwift hat ${arrow} nicht angenommen – bitte selbst wählen.`, `Zwift did not accept ${arrow} – please choose yourself.`));
+                else if (!r.confirmed) autoNote(A + tx('Zwift hat {arrow} nicht angenommen – bitte selbst wählen.', 'Zwift did not accept {arrow} – please choose yourself.', {arrow}));
             });
         }
     }
     // Hat Zwift vorgemerkt bzw. genommen, was die Automatik wollte?
     const b = log?.branch, dc = log?.decision, ex = auto.expect;
-    const A = tx('Automatik: ', 'Auto: '), q = t => tx(`„${t}“`, `“${t}”`);
+    const A = tx('Automatik: ', 'Auto: '), q = t => tx('„{t}“', '“{t}”', {t});
     if (ex && dc && dc.at >= ex.at - 500 && ex.label) {
         // Zwifts Entscheidung an der Kreuzung (Name der Abzweigung)
-        autoNote(A + (dc.chosen === ex.label ? tx(`Zwift hat ${ex.what} genommen.`, `Zwift took ${ex.what}.`)
-            : tx(`Zwift hat ${q(dc.chosen)} genommen statt ${ex.what}.`, `Zwift took ${q(dc.chosen)} instead of ${ex.what}.`)));
+        autoNote(A + (dc.chosen === ex.label ? tx('Zwift hat {what} genommen.', 'Zwift took {what}.', {what: ex.what})
+            : tx('Zwift hat {got} genommen statt {what}.', 'Zwift took {got} instead of {what}.', {got: q(dc.chosen), what: ex.what})));
         auto.expect = null;
     } else if (ex && !ex.ack && !ex.busy && b && b.at >= ex.at - 500 && ex.want) {
-        autoNote(A + (b.dir === ex.want ? tx(`Zwift hat ${ex.what} vorgemerkt.`, `Zwift queued ${ex.what}.`)
-            : tx(`Zwift hat ${q(b.dir)} vorgemerkt statt ${q(ex.want)} – bitte selbst wählen.`,
-                `Zwift queued ${q(word(b.dir))} instead of ${q(word(ex.want))} – please choose yourself.`)));
+        autoNote(A + (b.dir === ex.want ? tx('Zwift hat {what} vorgemerkt.', 'Zwift queued {what}.', {what: ex.what})
+            : tx('Zwift hat {got} vorgemerkt statt {want} – bitte selbst wählen.',
+                'Zwift queued {got} instead of {want} – please choose yourself.', {got: q(word(b.dir)), want: q(word(ex.want))})));
         ex.ack = true;
         if (!ex.label) auto.expect = null;
     } else if (ex && Date.now() - ex.at > (ex.label ? 60000 : 8000)) {
@@ -450,7 +450,7 @@ function applySettings({sport, lang, theme, hud}) {
         console.log(`Modus: ${RUN ? 'Laufen' : 'Rad'}`);
         changed = true;
     }
-    if ((lang === 'de' || lang === 'en') && lang !== settings.lang) { settings.lang = lang; setLang(lang); changed = true; }
+    if (LANGS.includes(lang) && lang !== settings.lang) { settings.lang = lang; setLang(lang); changed = true; }
     if (THEMES.includes(theme) && theme !== settings.theme) { settings.theme = theme; changed = true; }
     if (hud && typeof hud === 'object') {
         const h = cleanHud({...settings.hud, ...hud});
@@ -712,13 +712,16 @@ function appName(short) {
 function localize(file) {
     const text = fs.readFileSync(file, 'utf8');
     if (file.endsWith('.webmanifest')) {
-        const m = JSON.parse(text), en = getLang() === 'en';
+        const m = JSON.parse(text);
         m.name = appName(); m.short_name = appName(true); m.lang = getLang();
-        m.description = en ? `${RUN ? 'Run' : 'Bike'} computer for Zwift: map, route, live data, ${RUN ? 'run' : 'ridden'} and remaining distance.`
-            : `${RUN ? 'Laufcomputer' : 'Fahrradcomputer'} für Zwift: Karte, Route, Werte, ${RUN ? 'gelaufene' : 'gefahrene'} und offene Strecke.`;
+        m.description = RUN ? tx('Laufcomputer für Zwift: Karte, Route, Werte, gelaufene und offene Strecke.', 'Run computer for Zwift: map, route, live data, run and remaining distance.')
+            : tx('Fahrradcomputer für Zwift: Karte, Route, Werte, gefahrene und offene Strecke.', 'Bike computer for Zwift: map, route, live data, ridden and remaining distance.');
         return JSON.stringify(m, null, 2);
     }
+    // Wörterbuch der gewählten Sprache (außer Deutsch/Englisch) gleich mitgeben, vor allen Skripten der Seite
+    const d = dict(), i18n = Object.keys(d).length ? `<script>window.ZK_DICT=${JSON.stringify(d).replace(/</g, '\\u003c')};</script>` : '';
     return text.replace('<html lang="de">', `<html lang="${getLang()}" data-sport="${settings.sport}" data-theme="${settings.theme}">`)
+        .replace('<head>', '<head>' + i18n)
         .replaceAll('>ZIDEKICK</', `>${appName(true)}</`);
 }
 

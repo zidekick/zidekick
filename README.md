@@ -119,8 +119,10 @@ Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
 - **Zwift-Konto:** anmelden und abmelden (nur direkt am Zwift-PC).
 - **Sportart:** Rad oder Laufen. ZIDEKICK bietet dann die passenden Routen und Straßen an
   (siehe „Laufen“). Eine gewählte Route und die Automatik werden beim Wechsel zurückgesetzt.
-- **Sprache:** Deutsch oder English. Das gilt für Karte und Steuerung, auch für Meldungen der
-  Automatik.
+- **Sprache:** Deutsch, English, Français, Español oder Italiano. Das gilt für Karte, Planer und
+  Steuerung, auch für Meldungen der Automatik. Die Übersetzungen für Französisch, Spanisch und
+  Italienisch liegen in `src/lang/` (deutscher Text → Übersetzung); Verbesserungen sind willkommen.
+  Fehlt dort ein Text, erscheint er auf Englisch. `node tools/texte.mjs` zeigt fehlende Einträge.
 - **Darstellung der Karte:** Hell, Dunkel oder Wie Gerät. Bei „Dunkel“ werden Kopfzeile,
   Höhenprofil und die Tasten auf der Karte schiefergrau wie die Werte-Leiste; die Karte selbst
   bleibt hell. „Wie Gerät“ folgt dem hellen oder dunklen Modus von Handy oder PC. Gilt für alle

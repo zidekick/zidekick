@@ -34,6 +34,8 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 10px 18px; background: var(--panel); color: var(--text); min-width: 110px; }
   .seg button + button { border-left: 1px solid var(--line); }
+  .seg.langs { display: flex; flex-wrap: wrap; } /* fünf Sprachen: auf dem Handy in zwei Reihen */
+  .seg.langs button { min-width: 0; flex: 1 1 auto; padding: 10px 14px; }
   .seg.three button { min-width: 92px; padding: 10px 14px; } /* drei nebeneinander passen aufs Handy */
   .seg button[aria-pressed="true"] { background: var(--todo); color: #ffffff; font-weight: 650; }
   /* HUD-Werte: Kacheln zum An-/Abwählen, umbrechend */
@@ -132,9 +134,12 @@
 
   <section>
     <h2 data-t="Sprache|Language">Sprache</h2>
-    <div class="seg" role="group" aria-label="Sprache / Language">
-      <button type="button" data-lang="de" aria-pressed="false">Deutsch</button>
-      <button type="button" data-lang="en" aria-pressed="false">English</button>
+    <div class="seg langs" role="group" aria-label="Sprache / Language / Langue / Idioma / Lingua">
+      <button type="button" data-lang="de" lang="de" aria-pressed="false">Deutsch</button>
+      <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
+      <button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button>
+      <button type="button" data-lang="es" lang="es" aria-pressed="false">Español</button>
+      <button type="button" data-lang="it" lang="it" aria-pressed="false">Italiano</button>
     </div>
   </section>
 
@@ -246,13 +251,20 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const EN = document.documentElement.lang === 'en';
-const tx = (de, en) => EN ? en : de;
+// Sprache (in der Steuerung gewählt, vom Server in <html lang> eingetragen). Deutsch und Englisch
+// stehen im Code: tx(de, en, {platzhalter}). Weitere Sprachen liefert der Server als
+// Wörterbuch ZK_DICT (Schlüssel: der deutsche Text); fehlt ein Eintrag, gilt Englisch.
+const LANG = document.documentElement.lang || 'de', EN = LANG === 'en', DICT = window.ZK_DICT || {};
+const LOC = {de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT'}[LANG] || 'de-DE';
+const tx = (de, en, v) => {
+    const s = LANG === 'de' ? de : EN ? en : (DICT[de] ?? en);
+    return v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s;
+};
 const PAGE_SPORT = document.documentElement.dataset.sport || 'ride', PAGE_LANG = document.documentElement.lang || 'de';
 // Feste Texte: data-t="Deutsch|English"
 for (const el of document.querySelectorAll('[data-t]')) {
     const [de, en] = el.dataset.t.split('|');
-    el.textContent = EN ? en : de;
+    el.textContent = tx(de, en);
 }
 $('appName').textContent = document.title;
 
@@ -267,7 +279,7 @@ function show(s) {
     const pill = $('pill');
     if (s.mode === 'demo') { pill.textContent = 'Demo'; pill.className = 'warn'; }
     else if (!s.auth) { pill.textContent = tx('Nicht angemeldet', 'Not signed in'); pill.className = 'warn'; }
-    else if (s.riding) { pill.textContent = tx(PAGE_SPORT === 'run' ? 'Läuft gerade' : 'Fährt gerade', PAGE_SPORT === 'run' ? 'Running now' : 'Riding now'); pill.className = 'ok'; }
+    else if (s.riding) { pill.textContent = (PAGE_SPORT === 'run' ? tx('Läuft gerade', 'Running now') : tx('Fährt gerade', 'Riding now')); pill.className = 'ok'; }
     else { pill.textContent = tx('Angemeldet', 'Signed in'); pill.className = 'ok'; }
     const signed = !!s.auth && s.mode !== 'demo';
     $('signedIn').hidden = !signed;
@@ -301,7 +313,7 @@ function showHud(h) {
     $('hudDraft').disabled = !h.show;
     $('hudFields').setAttribute('aria-disabled', String(!h.show));
     const info = [];
-    if (full) info.push(tx(`${HUD_MAX} Werte gewählt – für einen weiteren erst einen abwählen.`, `${HUD_MAX} values chosen – deselect one to add another.`));
+    if (full) info.push(tx('{n} Werte gewählt – für einen weiteren erst einen abwählen.', '{n} values chosen – deselect one to add another.', {n: HUD_MAX}));
     if (!run && (h.fields.includes('wkg') || h.fields.includes('ftp')))
         info.push(tx('W/kg und % FTP nutzen Gewicht und FTP aus deinem Zwift-Profil. Tipp auf W/kg auf der Karte zeigt den Durchschnitt.',
             'W/kg and % FTP use weight and FTP from your Zwift profile. Tap W/kg on the map for the average.'));
@@ -416,7 +428,7 @@ $('logoutBtn').addEventListener('click', async () => {
 // --- Meine Routen: aus dem Planer, sortierbar wie dort, mit „▶ Fahren“ direkt fürs Navi ---
 let worldNames = {};
 const compareOwn = ownSort({select: $('ownSortBy'), dirBtn: $('ownSortDir'), tx, worldName: w => String(worldNames[w] || w), onChange: () => listOwn()});
-const kmOf = cm => (cm / 1e5).toLocaleString(EN ? 'en' : 'de', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
+const kmOf = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
 async function listOwn() {
     let routes;
     try { ({routes} = await (await fetch('/api/own')).json()); } catch { return; }
@@ -442,14 +454,14 @@ async function listOwn() {
         go.title = r.active ? tx('Gerade aktiv – tippen zum Deaktivieren', 'Currently active – tap to deactivate') : tx('Als Route aktivieren', 'Activate as route');
         go.addEventListener('click', async () => {
             if (r.active) {
-                if (!confirm(tx(`„${r.name}“ deaktivieren? ZIDEKICK folgt dann wieder der in Zwift gewählten Route.`,
-                    `Deactivate “${r.name}”? ZIDEKICK then follows the route picked in Zwift again.`))) return;
+                if (!confirm(tx('„{name}“ deaktivieren? ZIDEKICK folgt dann wieder der in Zwift gewählten Route.',
+                    'Deactivate “{name}”? ZIDEKICK then follows the route picked in Zwift again.', {name: r.name}))) return;
                 const {ok, j} = await post('/api/select', {hash: null});
-                $('ownMsg').textContent = ok ? tx(`„${r.name}“ ist deaktiviert.`, `“${r.name}” is deactivated.`) : (j.error || tx('Deaktivieren fehlgeschlagen', 'Could not deactivate'));
+                $('ownMsg').textContent = ok ? tx('„{name}“ ist deaktiviert.', '“{name}” is deactivated.', {name: r.name}) : (j.error || tx('Deaktivieren fehlgeschlagen', 'Could not deactivate'));
             } else {
                 const {ok, j} = await post('/api/select', {own: r.id});
                 $('ownMsg').textContent = ok
-                    ? tx(`„${r.name}“ ist aktiv – Karte öffnen, zum Start (Flagge) fahren und los.`, `“${r.name}” is active – open the map, ride to the start (flag) and go.`)
+                    ? tx('„{name}“ ist aktiv – Karte öffnen, zum Start (Flagge) fahren und los.', '“{name}” is active – open the map, ride to the start (flag) and go.', {name: r.name})
                     : (j.error || tx('Auswahl fehlgeschlagen', 'Could not pick the route'));
             }
             listOwn();

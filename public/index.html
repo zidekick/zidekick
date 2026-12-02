@@ -316,11 +316,16 @@ function applyTheme(theme) {
 }
 darkMq.addEventListener('change', () => applyTheme());
 applyTheme();
-// Sprache (im Kontrollfenster gewählt, vom Server in <html lang> eingetragen): Deutsch oder Englisch.
-// Feste Texte der Seite werden beim Laden über das Wörterbuch übersetzt, alles andere über tx(de, en).
-const EN = document.documentElement.lang === 'en';
-const LOC = EN ? 'en-GB' : 'de-DE';
-const tx = (de, en) => EN ? en : de;
+// Sprache (in der Steuerung gewählt, vom Server in <html lang> eingetragen). Deutsch und Englisch
+// stehen im Code: tx(de, en, {platzhalter}). Weitere Sprachen liefert der Server als
+// Wörterbuch ZK_DICT (Schlüssel: der deutsche Text); fehlt ein Eintrag, gilt Englisch.
+const LANG = document.documentElement.lang || 'de', EN = LANG === 'en', DICT = window.ZK_DICT || {};
+const LOC = {de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT'}[LANG] || 'de-DE';
+const tx = (de, en, v) => {
+    const s = LANG === 'de' ? de : EN ? en : (DICT[de] ?? en);
+    return v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s;
+};
+// Feste Texte der Seite werden beim Laden über DICT_EN (bzw. ZK_DICT) übersetzt, alles andere über tx.
 const DICT_EN = {
     'gefahren': 'ridden', 'offen': 'to go', 'Mitfahren': 'Follow', 'Fahrtrichtung': 'Heading up', 'Drehen': 'Rotate', 'Vollbild': 'Full screen',
     'Bildschirm kann ausgehen – hier tippen für die sichere Verbindung, die ihn wach hält': 'Screen may turn off – tap here for the secure connection that keeps it awake',
@@ -350,21 +355,22 @@ const DICT_EN = {
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); } });
 }
 function translatePage(root) {
-    if (!EN) return;
+    if (LANG === 'de') return;
+    const tr = k => EN ? DICT_EN[k] : (DICT[k] ?? DICT_EN[k]);
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {
         const core = n.nodeValue.trim();
-        if (core && DICT_EN[core]) n.nodeValue = n.nodeValue.replace(core, DICT_EN[core]);
+        if (core && tr(core)) n.nodeValue = n.nodeValue.replace(core, tr(core));
     }
     for (const el of root.querySelectorAll('[title], [aria-label]')) for (const a of ['title', 'aria-label']) {
         const v = el.getAttribute(a);
-        if (v && DICT_EN[v]) el.setAttribute(a, DICT_EN[v]);
+        if (v && tr(v)) el.setAttribute(a, tr(v));
     }
 }
 translatePage(document.body);
 // Richtungswörter kommen vom Server deutsch (links, rechts …); nur für die Anzeige übersetzen
 const WORD_EN = {links: 'left', rechts: 'right', geradeaus: 'straight on', wenden: 'U-turn', 'links halten': 'keep left', 'rechts halten': 'keep right', halblinks: 'bear left', halbrechts: 'bear right'};
-const W = w => EN ? (WORD_EN[w] || w) : w;
+const W = w => LANG === 'de' ? w : EN ? (WORD_EN[w] || w) : (DICT[w] ?? WORD_EN[w] ?? w);
 const km = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
 
 // Lauf-Navi (im Kontrollfenster gewählt): eigene Beschriftung, Pace statt Tempo, ohne Leistung und Gang
@@ -429,8 +435,8 @@ function paintAvgBtns() {
         span.textContent = (showAvg[k] ? 'Ø ' : '') + span.dataset.label;
         b.setAttribute('aria-pressed', String(!!showAvg[k]));
         const of = RUN ? tx('des Laufs', 'of the run') : tx('der Fahrt', 'of the ride');
-        b.title = showAvg[k] ? tx(`Durchschnitt ${of} – tippen für den aktuellen Wert`, `Average ${of} – tap for the current value`)
-            : tx(`Tippen für den Durchschnitt ${of}`, `Tap for the average ${of}`);
+        b.title = showAvg[k] ? tx('Durchschnitt {of} – tippen für den aktuellen Wert', 'Average {of} – tap for the current value', {of})
+            : tx('Tippen für den Durchschnitt {of}', 'Tap for the average {of}', {of});
     }
 }
 for (const b of document.querySelectorAll('.avgBtn')) b.addEventListener('click', () => {
@@ -542,7 +548,7 @@ function onStatus(s, redrawOnly) {
         if (s.riding && ftp && s.power != null) {
             const pct = Math.round(s.power / ftp * 100), zn = zoneOf(pct);
             ftpHtml = `${pct}<small>%</small><i class="zone" style="background:${zn.color}">Z${zn.z}</i>`;
-            ftpTitle = tx(`${pct} % deiner FTP (${ftp} W), Zone ${zn.z}`, `${pct} % of your FTP (${ftp} W), zone ${zn.z}`);
+            ftpTitle = tx('{pct} % deiner FTP ({ftp} W), Zone {z}', '{pct} % of your FTP ({ftp} W), zone {z}', {pct, ftp, z: zn.z});
         } else if (s.riding && !ftp) ftpTitle = tx('Keine FTP im Zwift-Profil', 'No FTP in the Zwift profile');
         if (fb.innerHTML !== ftpHtml) fb.innerHTML = ftpHtml;
         fb.parentNode.title = ftpTitle;
@@ -554,7 +560,7 @@ function onStatus(s, redrawOnly) {
             if (v >= 15) draftFull = Math.max(draftFull, Math.min(k, 0.003)); // Ausreißer begrenzen
             const lvl = Math.min(1, k / draftFull);
             db.firstElementChild.style.width = lvl * 100 + '%';
-            db.title = tx(`Windschatten ${Math.round(lvl * 100)} % (${dr} W gespart)`, `Draft ${Math.round(lvl * 100)} % (${dr} W saved)`);
+            db.title = tx('Windschatten {p} % ({w} W gespart)', 'Draft {p} % ({w} W saved)', {p: Math.round(lvl * 100), w: dr});
         }
     }
     let note = '';
@@ -570,7 +576,7 @@ function onStatus(s, redrawOnly) {
     else if (s.riding && s.track && s.track.offRoute) note = s.prog ? tx('Position liegt gerade nicht auf der gespeicherten Strecke.', 'Position is not on the stored course right now.') : tx('Abseits der gewählten Route.', 'Off the chosen route.');
     // Was Zwift laut seinem Log für die nächste Kreuzung vorgemerkt bzw. entschieden hat
     const br = s.riding ? s.branch : null;
-    if (br && !br.decided) note = tx(`Zwift hat „${br.dir}“ für die nächste Abzweigung vorgemerkt.`, `Zwift queued “${W(br.dir)}” for the next turn.`);
+    if (br && !br.decided) note = tx('Zwift hat „{dir}“ für die nächste Abzweigung vorgemerkt.', 'Zwift queued “{dir}” for the next turn.', {dir: W(br.dir)});
     else if (br && br.decided === 'switchCourse') note = tx('Zwift ist abgebogen', 'Zwift turned') + (br.chosen ? ': ' + br.chosen : '') + '.';
     else if (br) note = tx('Zwift ist auf der Route geblieben.', 'Zwift stayed on the route.');
     if (s.riding && s.auto && s.auto.note) note = s.auto.note; // was die Automatik gerade tut
@@ -656,18 +662,18 @@ function renderTurn(s) {
     $('turnIcon').textContent = g.turn ? TURN_ICON[g.turn] || '↑' : '⤴';
     if (g.turn === 'wenden' && g.kind === 'turn') {
         // Geplante Wende einer eigenen Route
-        $('turnText').textContent = tx(`Wenden in ${dist(g.in)}`, `U-turn in ${dist(g.in)}`);
+        $('turnText').textContent = tx('Wenden in {d}', 'U-turn in {d}', {d: dist(g.in)});
         $('turnSub').textContent = tx('Wende der eigenen Route – in Zwift ↓', 'U-turn of your own route – in Zwift ↓');
     } else if (g.turn === 'wenden') {
         $('turnText').textContent = tx('Wenden', 'U-turn');
-        $('turnSub').textContent = g.back != null ? tx(`Route liegt hinter dir – nach dem Wenden in ${dist(g.back)}`, `Route is behind you – ${dist(g.back)} after turning`)
+        $('turnSub').textContent = g.back != null ? tx('Route liegt hinter dir – nach dem Wenden in {d}', 'Route is behind you – {d} after turning', {d: dist(g.back)})
             : tx('Du fährst die Route in Gegenrichtung', 'You are going the wrong way on the route');
     } else if (g.kind === 'back') {
         // Eigene Route, noch nicht eingestiegen: Der Weg führt zu ihrem Start
         const toStart = s.route && s.route.own && (!s.track || s.track.u == null);
         $('turnText').textContent = g.turn ? `${word(g.turn)}${g.in != null && g.in > 0 ? ' in ' + dist(g.in) : ''}`
             : toStart ? tx('Zum Start der Route', 'To the start of the route') : tx('Zurück zur Route', 'Back to the route');
-        $('turnSub').textContent = g.back != null ? (toStart ? tx(`Start in ${dist(g.back)}`, `Start in ${dist(g.back)}`) : tx(`Route in ${dist(g.back)}`, `Route in ${dist(g.back)}`))
+        $('turnSub').textContent = g.back != null ? (toStart ? tx('Start in {d}', 'Start in {d}', {d: dist(g.back)}) : tx('Route in {d}', 'Route in {d}', {d: dist(g.back)}))
             : toStart ? tx('Start der eigenen Route', 'Start of your own route') : tx('Abseits der Route', 'Off the route');
     } else {
         $('turnText').textContent = `${word(g.turn)} in ${dist(g.in)}`;
@@ -1284,7 +1290,7 @@ function updateSegmentBanner(s) {
     const len = ((hit.g.to - hit.g.from) / 1e5).toLocaleString(LOC, {maximumFractionDigits: 1}) + ' km';
     const KOM = tx('Bergwertung', 'KOM');
     $('segTitle').textContent = hit.inside ? (kom ? KOM + tx(' läuft · noch', ' · to go') : tx('Sprint läuft · noch', 'Sprint · to go'))
-        : (kom ? `${KOM} · ${len} · ${hit.g.grade.toLocaleString(LOC)} % · in` : `Sprint · ${len} · in`);
+        : (kom ? `${KOM} · ${len} · ${hit.g.grade.toLocaleString(LOC)} % · ${tx('in', 'in')}` : `Sprint · ${len} · ${tx('in', 'in')}`);
     $('segDist').textContent = shown + ' m';
     $('segShirt').setAttribute('fill', kom ? '#ffffff' : C.sprint);   // Bergtrikot weiß mit roten Punkten, Sprint grün
     $('segDots').style.display = kom ? '' : 'none';

@@ -113,11 +113,18 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const EN = document.documentElement.lang === 'en';
-const tx = (de, en) => EN ? en : de;
+// Sprache (in der Steuerung gewählt, vom Server in <html lang> eingetragen). Deutsch und Englisch
+// stehen im Code: tx(de, en, {platzhalter}). Weitere Sprachen liefert der Server als
+// Wörterbuch ZK_DICT (Schlüssel: der deutsche Text); fehlt ein Eintrag, gilt Englisch.
+const LANG = document.documentElement.lang || 'de', EN = LANG === 'en', DICT = window.ZK_DICT || {};
+const LOC = {de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT'}[LANG] || 'de-DE';
+const tx = (de, en, v) => {
+    const s = LANG === 'de' ? de : EN ? en : (DICT[de] ?? en);
+    return v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s;
+};
 for (const el of document.querySelectorAll('[data-t]')) {
     const [de, en] = el.dataset.t.split('|');
-    el.textContent = EN ? en : de;
+    el.textContent = tx(de, en);
 }
 
 // Anleitung fürs eigene System zuerst, die anderen eingeklappt (iPad meldet sich als Mac mit Touch)
