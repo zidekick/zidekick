@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.5.1
+## 0.5.1 – 2026-12-05
 
 - Planer und Navi: Straßen, die Zwift als Bezier-Kurve hinterlegt (etwa Watopias Küstenstraße, viele
   Straßen in New York, Makuri, Frankreich, Paris, Red Rock und Schottland), rechnet ZIDEKICK jetzt
