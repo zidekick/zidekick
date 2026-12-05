@@ -8,7 +8,8 @@ import os from 'node:os';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {loadRoutes, defaultZwiftDataDir, mapSegments} from './routes.mjs';
+import {loadRoutes, mapSegments} from './routes.mjs';
+import {findDataDir, findInstallDir, checkFolder, hasLog} from './zwiftpaths.mjs';
 import {SegmentLearner, sampleFromState} from './learn.mjs';
 import {pointAt} from './tracker.mjs';
 import {Ride} from './ride.mjs';
@@ -16,7 +17,7 @@ import {DataAge} from './dataage.mjs';
 import {ZwiftAPI} from './zwiftapi.mjs';
 import {ZwiftLog} from './zwiftlog.mjs';
 import {buildNetwork} from './network.mjs';
-import {worldRoads, setRunning, zwiftInstallDir} from './worldroads.mjs';
+import {worldRoads, setRunning, zwiftInstallDir, zwiftInstallArg, setZwiftInstall} from './worldroads.mjs';
 import {decideTurn, decideWay, wayOption, nextKey, simulatedTurns, junctionAt} from './autosteer.mjs';
 import {buildTerrain} from './terrain.mjs';
 import {buildLayer, resetLand} from './worlds.mjs';
@@ -76,9 +77,10 @@ const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
 // theme: Darstellung des Navis für alle Geräte – light, dark (dunkle Leisten) oder auto (wie das Gerät)
 // hud: Werteleiste oben auf der Karte – ein-/ausgeblendet, welche Kacheln (feste Reihenfolge) und der
 // Windschatten-Balken darunter. Gilt für alle Geräte.
-const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null};
+// zwiftData, zwiftInstall: in der Steuerung angegebene Zwift-Ordner (null: selbst suchen, siehe zwiftpaths.mjs)
+const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null, zwiftData: null, zwiftInstall: null};
 const THEMES = ['light', 'dark', 'auto'];
-const HUD_FIELDS = ['speed', 'power', 'wkg', 'ftp', 'cadence', 'heartrate', 'gear', 'grade'];
+const HUD_FIELDS = ['speed', 'power', 'wkg', 'ftp', 'cadence', 'heartrate', 'gear', 'grade', 'climb'];
 const HUD_MAX = 5; // mehr Kacheln passen auf dem Handy nicht lesbar nebeneinander
 const HUD_DEFAULT = {show: true, fields: ['speed', 'power', 'heartrate', 'gear', 'grade'], draft: false};
 function cleanHud(h) {
@@ -139,18 +141,33 @@ const steer = REPLAY_FILE ? {available: true, arrow: null, sent: [], sel: null, 
 const DEMO_HASH = +argVal('--demo', 2196019512) || 2196019512;
 const DEMO_SPEEDUP = +argVal('--speedup', 20);
 
-const zwiftDir = defaultZwiftDataDir();
+// Zwifts Ordner (siehe zwiftpaths.mjs): Startoption, sonst der in der Steuerung gespeicherte, sonst
+// die üblichen Orte. Fehlt einer, startet ZIDEKICK trotzdem; die Steuerung fragt dann nach dem Ordner.
+const zwift = {data: null, dataSource: null, install: null, installSource: null};
+function locateZwift() {
+    const d = findDataDir({arg: argVal('--zwift-daten', null), saved: settings.zwiftData});
+    const i = findInstallDir({arg: zwiftInstallArg(), saved: settings.zwiftInstall});
+    Object.assign(zwift, {data: d.dir, dataSource: d.source, install: i.dir, installSource: i.source});
+    setZwiftInstall(zwift.install);
+}
+locateZwift();
 // Gelernte Lagen von Wertungen (aus Zwifts Zeitmessung) gehen den Angaben der Routendaten vor.
 // Im Testpaket liegen in vorgaben/ Gelerntes und eine Beispielroute (siehe tools/make-package.mjs);
 // im Entwicklungsordner gibt es den Ordner nicht.
 const SEED = path.join(ROOT, 'vorgaben');
 const learner = new SegmentLearner(path.join(DATA, 'wertungen.json'), path.join(SEED, 'wertungen.json'));
-const db = loadRoutes(zwiftDir, learner.byWorld());
+// Routendaten; ohne Zwift-Ordner leer (dann zeigt die Karte keine Route, bis der Ordner angegeben ist)
+function readRoutes() {
+    if (zwift.data) try { return loadRoutes(zwift.data, learner.byWorld()); }
+    catch (e) { console.warn(`Routendaten: ${e.message}`); }
+    return {source: null, byHash: new Map(), byWorld: new Map()};
+}
+const db = readRoutes();
 const history = [];  // Positionsverlauf der letzten Zeit, zum Lernen von Wertungen
 let segVer = 0;      // zählt hoch, wenn sich Wertungen geändert haben: Die Anzeige lädt sie dann neu
 const api = new ZwiftAPI(path.join(DATA, 'token.json'));
 // Beim Nachspielen liest das Navi nicht Zwifts echtes Log; Log-Zeilen kommen aus der Mitschrift.
-const log = new ZwiftLog(REPLAY_FILE ? path.join(DATA, 'kein-zwift') : zwiftDir);
+const log = new ZwiftLog(REPLAY_FILE || !zwift.data ? path.join(DATA, 'kein-zwift') : zwift.data);
 if (REPLAY_FILE) log.live = true;
 const replay = REPLAY_FILE ? {rows: fs.readFileSync(REPLAY_FILE, 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l)), pos: 0} : null;
 // Eigene Routen aus dem Planer (Demo: eigene Datei, damit Versuche die echten Routen nicht berühren)
@@ -164,19 +181,66 @@ setLearnedStarts(h => starts.get(h));
 // Spielkatalog, nur lesend abgerufen und in data/zwift-routenauswahl.json zwischengespeichert.
 // Höchstens einmal am Tag neu, solange man angemeldet ist.
 const MENU_FILE = path.join(DATA, 'zwift-routenauswahl.json');
-const routeMenu = {at: 0, trying: false};
+const routeMenu = {at: 0, trying: false, map: null};
 try {
     const c = JSON.parse(fs.readFileSync(MENU_FILE, 'utf8'));
-    applyRouteMenu(db, new Map(c.routes.map(([id, ev]) => [id, {eventsOnly: !!ev}])));
+    applyRouteMenu(db, routeMenu.map = new Map(c.routes.map(([id, ev]) => [id, {eventsOnly: !!ev}])));
     routeMenu.at = c.at || 0;
 } catch { /* noch kein Katalog: Schätzung aus den Routendaten */ }
+
+// Zwift-Ordner in der Steuerung angegeben: prüfen, speichern und gleich nutzen (ohne Neustart).
+// Neu gelesen wird nur, was sich geändert hat: Routendaten und Log bzw. Straßennetz und Landkarte.
+function useZwiftFolder(input) {
+    const c = checkFolder(input);
+    if (!c.data && !c.install) return {ok: false, error: c.error === 'relativ'
+        ? tx('Bitte den vollständigen Pfad angeben, z. B. {ex}.', 'Please enter the full path, e.g. {ex}.', {ex: process.platform === 'win32' ? 'D:\\Zwift' : '/Applications/Zwift.app'})
+        : c.error === 'fehlt' ? tx('Diesen Ordner gibt es nicht: {dir}', 'This folder does not exist: {dir}', {dir: c.dir})
+        : tx('In {dir} liegt weder Zwifts Log.txt noch Zwifts Programm ({sub}).', 'Neither Zwift’s Log.txt nor Zwift’s program ({sub}) is in {dir}.', {dir: c.dir, sub: path.join('assets', 'Worlds')})};
+    const before = {data: zwift.data, install: zwift.install};
+    if (c.data) settings.zwiftData = c.data;
+    if (c.install) settings.zwiftInstall = c.install;
+    saveSettings();
+    // Startoptionen gelten nur bis zum nächsten Start; jetzt zählt die Angabe aus der Steuerung
+    if (c.data) Object.assign(zwift, {data: c.data, dataSource: 'gespeichert'});
+    if (c.install) { Object.assign(zwift, {install: c.install, installSource: 'gespeichert'}); setZwiftInstall(c.install); }
+    if (zwift.data !== before.data) {
+        Object.assign(db, readRoutes());
+        if (routeMenu.map) applyRouteMenu(db, routeMenu.map);
+        if (!REPLAY_FILE) log.setDir(zwift.data);
+        console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
+    }
+    if (zwift.install !== before.install) {
+        networks.clear(); terrains.clear();
+        console.log(`Zwift-Programm: ${zwift.install}`);
+        makeLand();
+    }
+    return {ok: true, found: {data: !!c.data, install: !!c.install}};
+}
+function zwiftInfo() {
+    return {data: zwift.data, dataSource: zwift.dataSource, routes: db.byHash.size, log: !!zwift.data && hasLog(zwift.data),
+        install: zwift.install, installSource: zwift.installSource, platform: process.platform};
+}
+// Windows: Ordner im gewohnten Auswahlfenster wählen (öffnet sich am Zwift-PC, nur von dort aus)
+function pickFolder() {
+    if (process.platform !== 'win32') return Promise.resolve(null);
+    const ps = `Add-Type -AssemblyName System.Windows.Forms; $o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};
+$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Zwift'; $d.ShowNewFolderButton = $false;
+if ($d.ShowDialog($o) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $d.SelectedPath }`;
+    return new Promise(resolve => {
+        let out = '';
+        const p = spawn('powershell', ['-NoProfile', '-STA', '-Command', ps], {windowsHide: true});
+        p.stdout.on('data', d => out += d);
+        p.on('error', () => resolve(null));
+        p.on('exit', () => resolve(out.trim() || null));
+    });
+}
 async function refreshRouteMenu() {
     if (DEMO || routeMenu.trying || !api.loggedIn || Date.now() - routeMenu.at < 24 * 3600e3) return;
     routeMenu.trying = true;
     try {
         const menu = routeMenuFromGameInfo(await api.getGameInfo());
         if (menu.size > 50) {
-            applyRouteMenu(db, menu);
+            applyRouteMenu(db, routeMenu.map = menu);
             routeMenu.at = Date.now();
             fs.mkdirSync(path.dirname(MENU_FILE), {recursive: true});
             fs.writeFileSync(MENU_FILE, JSON.stringify({at: routeMenu.at, routes: [...menu].map(([id, m]) => [id, m.eventsOnly ? 1 : 0])}));
@@ -577,7 +641,7 @@ function demoTick() {
     const t = tr.t[p.i] + f * (tb - tr.t[p.i]);
     const state = {roadId: tr.road[p.i], roadTime: ((t % 1) + 1) % 1, forward: route.own ? tr.fwd[p.i] : undefined, x: p.x, z: p.z, speed: kmh * DEMO_SPEEDUP,
         power: Math.round(180 + 40 * Math.sin(Date.now() / 5000)), heartrate: Math.round(138 + 8 * Math.sin(Date.now() / 11000)),
-        distance: Math.round(demoU / 100), time: Math.round(demoT), climbing: 0,
+        distance: Math.round(demoU / 100), time: Math.round(demoT), climbing: Math.round(demoU / 100 * 0.006), // Demo: 6 Höhenmeter je km
         cadence: RUN ? null : Math.round(86 + 6 * Math.sin(Date.now() / 6000)), draft: Math.max(0, Math.round(60 * Math.sin(Date.now() / 8000)))};
     const track = tracker.update(state);
     if (++ride.offerTick % 3 === 1) ride.offers = findOffers(db.byWorld.get(route.world), state, route, track.u >= track.L0 ? track.lapPos : null);
@@ -589,7 +653,7 @@ function demoTick() {
     try { demoAuto = autoSteer(state, route, track, route, simulatedTurns(worldRoads(route.world), state)); } catch { /* nur Vorführung */ }
     publish({auth: true, user: 'Demo', riding: true, route: routeMeta(route), world: route.world, track, offers, guide: demoGuide, ahead: demoAhead, auto: demoAuto, gear: {gear: 9 + Math.round(3 * Math.sin(Date.now() / 7000)), of: 24},
         speed: kmh, simSpeed: kmh * DEMO_SPEEDUP, power: state.power, heartrate: state.heartrate, cadence: state.cadence, draft: state.draft,
-        athlete: {weight: 75, ftp: 250}, distance: state.distance, pos: {x: p.x, z: p.z},
+        athlete: {weight: 75, ftp: 250}, distance: state.distance, climbing: state.climbing, pos: {x: p.x, z: p.z},
         avg: averages(state)});
 }
 
@@ -768,7 +832,7 @@ const handler = async (req, res) => {
             return res.end(certDer(certPem));
         }
         if (p === '/api/status') return sendJSON(res, 200, {...status, local: isLocal(req), pollMs: pollDelay, httpsPort: httpsOn ? HTTPS_PORT : null, probePort: httpsOn && probeOn ? PROBE_PORT : null,
-            port: PORT, lan: lanIps, readOnly: !steer, demo: DEMO, background: BACKGROUND});
+            port: PORT, lan: lanIps, readOnly: !steer, demo: DEMO, background: BACKGROUND, zwift: {data: !!zwift.data && db.byHash.size > 0, install: !!zwift.install}});
         let m;
         if ((m = p.match(/^\/api\/route\/(\d+)$/))) {
             const r = db.byHash.get(+m[1]);
@@ -867,6 +931,17 @@ const handler = async (req, res) => {
             sendJSON(res, 200, {ok: true});
             setTimeout(() => process.exit(0), 300);
             return;
+        }
+        // Zwift-Ordner: anzeigen, angeben (geprüft und gespeichert), unter Windows im Auswahlfenster wählen
+        if (p === '/api/zwift-ordner') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            if (req.method !== 'POST') return sendJSON(res, 200, zwiftInfo());
+            const r = useZwiftFolder((await readBody(req)).dir);
+            return sendJSON(res, r.ok ? 200 : 400, {...r, ...zwiftInfo()});
+        }
+        if (p === '/api/zwift-ordner/waehlen' && req.method === 'POST') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            return sendJSON(res, 200, {dir: await pickFolder()});
         }
         if (p === '/api/logout' && req.method === 'POST') {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
@@ -1007,7 +1082,8 @@ server.on('error', e => {
 });
 server.listen(PORT, '0.0.0.0', () => {
     console.log(`${appName(true)} läuft${DEMO ? ' im DEMO-Modus' : ''}${RUN ? ' (Laufen)' : ''}.`);
-    console.log(`  Routendaten: ${db.byHash.size} Routen aus ${db.source}`);
+    console.log(db.source ? `  Routendaten: ${db.byHash.size} Routen aus ${db.source}` : '  Zwift-Daten nicht gefunden: Ordner in der Steuerung angeben.');
+    console.log(zwift.install ? `  Zwift-Programm: ${zwift.install}` : '  Zwift-Programm nicht gefunden: ohne Kreuzungen und Landkarte (Ordner in der Steuerung angeben).');
     console.log(`  Am Zwift-PC:  http://localhost:${PORT}`);
     console.log(`  Steuerung:    http://localhost:${PORT}/steuerung  (Anmeldung, Rad/Laufen, Sprache)`);
     for (const address of lanIps) {

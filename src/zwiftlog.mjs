@@ -109,6 +109,16 @@ export class ZwiftLog extends EventEmitter {
     // Sofort nachlesen (z. B. um nach einem Tastendruck Zwifts Bestätigung abzuwarten)
     poll() { if (this.live) this._read(); }
 
+    // Anderer Zwift-Ordner (in der Steuerung angegeben): das Log dort von vorn nachlesen, wie beim Start
+    setDir(zwiftDataDir) {
+        this.file = path.join(zwiftDataDir, 'Logs', 'Log.txt');
+        this.pos = 0; this.rest = ''; this.route = null; this.turns = {};
+        const live = this.live;
+        this.live = false;
+        this._read();
+        this.live = live;
+    }
+
     start(intervalMs = 1000) {
         this._read();
         this.live = true;

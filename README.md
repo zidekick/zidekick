@@ -83,6 +83,21 @@ kleinen Open-Source-Projekten normal:
 Danach fragt Windows nicht mehr. Wer vorher nachsehen möchte, was gestartet wird: Der komplette
 Quellcode liegt in diesem Repository.
 
+### Zwift woanders installiert?
+
+ZIDEKICK sucht Zwift selbst: die Daten (Routen und `Log.txt`) in `%LOCALAPPDATA%\Zwift` oder
+`Dokumente\Zwift`, das Programm dort, wo Windows es als installiert führt, sonst unter
+`C:\Program Files (x86)\Zwift`. Unter macOS sind die Orte vermutet (`~/Documents/Zwift`,
+`~/Library/Application Support/Zwift`, `/Applications/Zwift.app`).
+
+Findet ZIDEKICK etwas nicht, steht in der Steuerung oben **„Zwift nicht gefunden“**. Dort den Ordner
+eintragen oder unter Windows mit **„Ordner auswählen…“** wählen, dann **„Prüfen und speichern“**.
+ZIDEKICK erkennt selbst, ob es der Daten- oder der Programmordner ist, merkt ihn sich und nutzt ihn
+sofort, ohne Neustart. Es geht auch der Ordner darüber (z. B. `D:\Spiele` mit `Zwift` darin),
+die Datei `Log.txt` oder die `ZwiftLauncher.exe`. Fehlt nur der Programmordner, läuft die
+Navigation trotzdem, nur ohne Kreuzungen für die Automatik und ohne feine Landkarte. Was ZIDEKICK
+gefunden hat, steht in der Steuerung unten unter „Zwift-Ordner“; dort lässt es sich auch ändern.
+
 Ohne Zwift ansehen: `npm run demo` zeigt eine simulierte Fahrt auf `http://localhost:8787`.
 Eine andere Route wählt `node src/server.mjs --demo <Routen-ID>`.
 
@@ -130,7 +145,7 @@ Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
   Geräte und wechselt sofort, ohne Neuladen.
 - **HUD (Werte oben auf der Karte):** einblenden oder ausblenden und bis zu 5 Werte wählen: Tempo,
   Leistung, W/kg, % FTP mit Leistungszone (farbig wie in Zwift: Z1 grau, Z2 blau, Z3 grün, Z4 gelb,
-  Z5 orange, Z6 rot), Trittfrequenz, Puls, Gang, Steigung. Die Reihenfolge legst du in der Vorschau
+  Z5 orange, Z6 rot), Trittfrequenz, Puls, Gang, Steigung, Höhenmeter (gefahren in dieser Fahrt, derselbe Wert wie in Zwifts FIT-Datei). Die Reihenfolge legst du in der Vorschau
   darunter fest: Kachel mit Finger oder Maus nach links oder rechts ziehen. W/kg und % FTP rechnen mit Gewicht und
   FTP aus deinem Zwift-Profil (alle 10 Minuten neu gelesen). Tempo, Leistung, W/kg und Puls zeigen
   nach einem Tipp den Durchschnitt (Ø). Dazu wahlweise ein schmaler **Windschatten-Balken** unter der
@@ -475,7 +490,7 @@ bestätigen.
 
 | Was | Quelle |
 |---|---|
-| Streckenverlauf und Höhenprofil aller Routen | Zwifts eigene Routendaten in `%LOCALAPPDATA%\Zwift\dlc` |
+| Streckenverlauf und Höhenprofil aller Routen | Zwifts eigene Routendaten in `%LOCALAPPDATA%\Zwift\dlc` (Ordner siehe [Zwift woanders installiert?](#zwift-woanders-installiert)) |
 | Gewählte Route | Zwifts `Log.txt` in `%LOCALAPPDATA%\Zwift\Logs` |
 (Entpacken nach der Beschreibung im Projekt zwift-utils) |
 | Land, Wasser, Wald usw. auf der Karte | Zwifts Übersichtskarten in `data\Noesis\…\Worlds\worldN`, auf dem eigenen Rechner umgerechnet |
@@ -509,7 +524,8 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
 | `--poll 2000` | Abstand der Positionsabfragen in Millisekunden (mindestens 1000; unter 2000 sperrt Zwift zeitweise) |
 | `--demo [Routen-ID]` | simulierte Fahrt, ohne Zwift und ohne Anmeldung |
 | `--speedup 20` | Zeitraffer im Demo-Modus |
-| `--zwift-install <Ordner>` | Zwift-Installationsordner, falls nicht unter `C:\Program Files (x86)\Zwift` |
+| `--zwift-install <Ordner>` | Zwift-Programmordner für diesen Start (geht dem in der Steuerung gespeicherten vor) |
+| `--zwift-daten <Ordner>` | Zwift-Datenordner mit `Logs` und `dlc` für diesen Start |
 
 ## Bekannte Grenzen
 
@@ -518,6 +534,9 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
   um 90° gedreht erscheinen. Der Knopf ⟳ korrigiert das und merkt es sich je Welt.
 - Bei einigen Rundkursen fehlt in Zwifts Daten das kurze Verbindungsstück vom Rundenende zurück
   zum Rundenstart. Dort bleibt die Anzeige kurz stehen und springt mit der neuen Runde weiter.
+- Zwifts Routenkategorie **„Videos“** (echte Strecken als Video, mit Zwift+) wird noch nicht
+  unterstützt. Zwift legt für sie keine Routen- oder Kartendaten auf dem PC ab, deshalb kann
+  ZIDEKICK dort keine Strecke zeigen.
 
 ## Prüfen
 

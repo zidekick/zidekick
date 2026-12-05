@@ -81,6 +81,21 @@ time you double-click `ZIDEKICK starten.cmd`. This is normal for small open-sour
 Windows won't ask again after that. If you want to check what runs first: the complete source
 code is in this repository.
 
+### Zwift installed somewhere else?
+
+ZIDEKICK looks for Zwift itself: the data (routes and `Log.txt`) in `%LOCALAPPDATA%\Zwift` or
+`Documents\Zwift`, the program where Windows lists it as installed, otherwise under
+`C:\Program Files (x86)\Zwift`. On macOS the locations are guesses (`~/Documents/Zwift`,
+`~/Library/Application Support/Zwift`, `/Applications/Zwift.app`).
+
+If ZIDEKICK cannot find something, the control panel shows **“Zwift not found”** at the top. Enter the
+folder there or, on Windows, pick it with **“Choose folder…”**, then **“Check and save”**. ZIDEKICK
+works out whether it is the data or the program folder, remembers it and uses it right away, without a
+restart. The folder above it (e.g. `D:\Games` with `Zwift` inside), the file `Log.txt` or
+`ZwiftLauncher.exe` work too. If only the program folder is missing, navigation still works, just
+without junctions for auto-steer and without the detailed land map. What ZIDEKICK found is listed at
+the bottom of the control panel under “Zwift folders”, where it can be changed as well.
+
 Look at it without Zwift: `npm run demo` shows a simulated ride at `http://localhost:8787`.
 `node src/server.mjs --demo <route ID>` picks another route.
 
@@ -126,7 +141,7 @@ The page `/steuerung` on the Zwift PC collects the settings:
   at once, without a reload.
 - **HUD (values at the top of the map):** show or hide it and pick up to 5 values: speed, power,
   W/kg, % FTP with power zone (coloured as in Zwift: Z1 grey, Z2 blue, Z3 green, Z4 yellow, Z5
-  orange, Z6 red), cadence, heart rate, gear, gradient. Set the order in the preview below: drag a
+  orange, Z6 red), cadence, heart rate, gear, gradient, climbing (metres climbed on this ride, the same value as in Zwift's FIT file). Set the order in the preview below: drag a
   tile left or right with your finger or mouse. W/kg and % FTP use weight and FTP from your
   Zwift profile (re-read every 10 minutes). Speed, power, W/kg and heart rate show the average (Ø)
   after a tap. Optionally a thin **draft bar** below the bar. Zwift sends the power saved in watts;
@@ -459,7 +474,7 @@ address and confirm the browser warning.
 
 | What | Source |
 |---|---|
-| Course and elevation profile of all routes | Zwift’s own route data in `%LOCALAPPDATA%\Zwift\dlc` |
+| Course and elevation profile of all routes | Zwift’s own route data in `%LOCALAPPDATA%\Zwift\dlc` (folder: see [Zwift installed somewhere else?](#zwift-installed-somewhere-else)) |
 | Selected route | Zwift’s `Log.txt` in `%LOCALAPPDATA%\Zwift\Logs` |
 (unpacked as described in the zwift-utils project) |
 | Land, water, forest etc. on the map | Zwift’s overview maps in `data\Noesis\…\Worlds\worldN`, converted on your own PC |
@@ -493,7 +508,8 @@ unofficial API is at your own risk.
 | `--poll 2000` | interval of position requests in milliseconds (at least 1000; below 2000 Zwift blocks temporarily) |
 | `--demo [route ID]` | simulated ride, without Zwift and without signing in |
 | `--speedup 20` | time lapse in demo mode |
-| `--zwift-install <folder>` | Zwift installation folder, if not under `C:\Program Files (x86)\Zwift` |
+| `--zwift-install <folder>` | Zwift program folder for this start (takes precedence over the one saved in the control panel) |
+| `--zwift-daten <folder>` | Zwift data folder with `Logs` and `dlc` for this start |
 
 ## Known limitations
 
@@ -502,6 +518,8 @@ unofficial API is at your own risk.
   90°. The ⟳ button corrects that and remembers it per world.
 - On some loop courses Zwift’s data lacks the short link from the lap end back to the lap start.
   There the display pauses briefly and jumps ahead with the new lap.
+- Zwift’s **“Videos”** route category (real-world courses as video, with Zwift+) is not supported
+  yet. Zwift stores no route or map data for them on the PC, so ZIDEKICK cannot show a course there.
 
 ## Checking
 

@@ -6,6 +6,25 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.5.1
+
+- Planer und Navi: Straßen, die Zwift als Bezier-Kurve hinterlegt (etwa Watopias Küstenstraße, viele
+  Straßen in New York, Makuri, Frankreich, Paris, Red Rock und Schottland), rechnet ZIDEKICK jetzt
+  auch so. Bisher lag die geplante Route dort bis zu 30 m neben der Straße, jetzt liegt sie darauf.
+  Längen eigener Routen können sich dadurch leicht ändern (in der Liste nach erneutem Speichern).
+- HUD: neuer Wert „Höhenmeter“, die in dieser Fahrt gefahrenen Höhenmeter (Zwifts eigener Zähler,
+  derselbe Wert wie in der FIT-Datei). In der Steuerung unter HUD zuschaltbar, auch beim Laufen.
+- Zwift woanders installiert: ZIDEKICK findet Zwifts Programmordner jetzt auch auf einer anderen
+  Partition (über Windows' Liste der installierten Programme) und sucht die Daten auch im Ordner
+  „Dokumente“ (auch in OneDrive). Für macOS sind die üblichen Orte eingetragen (noch ungetestet).
+- Findet ZIDEKICK Zwift nicht, startet es trotzdem und die Steuerung zeigt oben „Zwift nicht
+  gefunden“: Ordner eintragen oder unter Windows auswählen, „Prüfen und speichern“. ZIDEKICK erkennt
+  Daten- und Programmordner selbst, merkt sich den Ordner und nutzt ihn sofort, ohne Neustart. Was
+  gefunden wurde, steht unten in der Steuerung unter „Zwift-Ordner“ und lässt sich dort ändern.
+- Neue Startoption `--zwift-daten <Ordner>`; `--zwift-install` gilt wie bisher für den einen Start.
+- README: Unter „Bekannte Grenzen“ steht jetzt, dass Zwifts Video-Routen noch nicht unterstützt
+  werden (Zwift legt für sie keine Routen- oder Kartendaten auf dem PC ab).
+
 ## 0.5.0 – 2026-12-02
 
 - Neue Sprachen: **Französisch, Spanisch und Italienisch** neben Deutsch und Englisch. Umschalten

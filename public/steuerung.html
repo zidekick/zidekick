@@ -87,6 +87,21 @@
   #ownList button { padding: 8px 14px; }
   #ownList .goOn { margin-top: 0; }
   .danger { color: var(--kom); border-color: color-mix(in srgb, var(--kom) 45%, var(--line)); }
+  /* Zwift-Ordner */
+  #zwiftBox.missing { border-color: var(--todo); }
+  section > p.warnText { color: var(--text); }
+  #zwiftFound { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .88rem; }
+  #zwiftFound:empty { display: none; }
+  #zwiftFound dt { color: var(--muted); }
+  #zwiftFound dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  #zwiftFound .no { color: var(--kom); }
+  #zwiftEdit { margin-top: 12px; font-size: .9rem; }
+  #zwiftEdit summary { cursor: pointer; color: var(--done); }
+  #zwiftEdit[open] summary { margin-bottom: 4px; }
+  .pathRow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pathRow input { flex: 1 1 260px; min-width: 0; }
+  #zwiftMsg { font-size: .85rem; min-height: 1.2em; margin-top: 8px; overflow-wrap: anywhere; }
+  #zwiftMsg.bad { color: var(--kom); } #zwiftMsg.good { color: var(--ok); }
 </style>
 </head>
 <body>
@@ -99,6 +114,32 @@
     </div>
     <span id="pill">…</span>
   </header>
+
+  <!-- Zwift-Ordner: oben, wenn ZIDEKICK Zwift nicht findet; sonst unten zum Nachsehen und Ändern (nur am Zwift-PC) -->
+  <section id="zwiftBox" hidden>
+    <h2 id="zwiftTitle" data-t="Zwift-Ordner|Zwift folders">Zwift-Ordner</h2>
+    <p id="zwiftMissData" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Daten nicht (Routen und Log.txt). Ohne sie zeigt die Karte keine Route.|ZIDEKICK cannot find Zwift’s data (routes and Log.txt). Without it the map shows no route.">
+      ZIDEKICK findet Zwifts Daten nicht.</p>
+    <p id="zwiftMissInstall" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Programmordner nicht. Die Karte geht trotzdem, aber ohne Kreuzungen für die Automatik und ohne feine Landkarte.|ZIDEKICK cannot find Zwift’s program folder. The map still works, but without junctions for auto-turn and without the detailed land map.">
+      ZIDEKICK findet Zwifts Programmordner nicht.</p>
+    <dl id="zwiftFound"></dl>
+    <details id="zwiftEdit">
+      <summary data-t="Anderen Ordner angeben|Enter a different folder">Anderen Ordner angeben</summary>
+      <p class="hint" id="zwiftWhere"></p>
+      <label for="zwiftDir" data-t="Ordner|Folder">Ordner</label>
+      <div class="pathRow">
+        <input id="zwiftDir" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
+        <button type="button" class="ghost" id="zwiftPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
+      </div>
+      <button type="button" class="primary" id="zwiftSave" data-t="Prüfen und speichern|Check and save">Prüfen und speichern</button>
+      <div id="zwiftMsg" role="status" aria-live="polite"></div>
+    </details>
+  </section>
+  <section id="zwiftRemote" hidden>
+    <h2 data-t="Zwift nicht gefunden|Zwift not found">Zwift nicht gefunden</h2>
+    <p data-t="ZIDEKICK findet Zwift auf dem PC nicht. Bitte dort die Steuerung öffnen (http://localhost/steuerung) und den Zwift-Ordner angeben.|ZIDEKICK cannot find Zwift on the PC. Please open the control panel there (http://localhost/steuerung) and enter the Zwift folder.">
+      ZIDEKICK findet Zwift auf dem PC nicht.</p>
+  </section>
 
   <section id="account">
     <h2 data-t="Zwift-Konto|Zwift account">Zwift-Konto</h2>
@@ -171,6 +212,7 @@
       <button type="button" data-hud="heartrate" aria-pressed="false" data-t="Puls|Heart rate">Puls</button>
       <button type="button" data-hud="gear" aria-pressed="false" data-ride data-t="Gang|Gear">Gang</button>
       <button type="button" data-hud="grade" aria-pressed="false" data-t="Steigung|Gradient">Steigung</button>
+      <button type="button" data-hud="climb" aria-pressed="false" data-t="Höhenmeter|Climbing">Höhenmeter</button>
     </div>
     <div id="hudOrder" role="list" aria-label="Reihenfolge"></div>
     <p id="hudOrderHint" data-t="Reihenfolge: Kachel mit Finger oder Maus nach links oder rechts ziehen (oder antippen und ← / → drücken).|Order: drag a tile left or right with your finger or mouse (or focus it and press ← / →).">Reihenfolge: Kachel ziehen.</p>
@@ -328,7 +370,7 @@ function showHud(h) {
 // Vorschau der Leiste in der gewählten Reihenfolge. Ziehen (Zeiger-Ereignisse: Finger, Maus, Stift)
 // verschiebt eine Kachel; beim Loslassen wird die neue Reihenfolge gespeichert.
 const HUD_LABEL = {speed: tx('Tempo', 'Speed'), power: 'Watt', wkg: 'W/kg', ftp: '% FTP', cadence: tx('Kadenz', 'Cadence'),
-    heartrate: tx('Puls', 'HR'), gear: tx('Gang', 'Gear'), grade: tx('Steigung', 'Grade')};
+    heartrate: tx('Puls', 'HR'), gear: tx('Gang', 'Gear'), grade: tx('Steigung', 'Grade'), climb: tx('Höhenmeter', 'Climb')};
 let orderKey = '', dragging = null;
 function visibleFields(h, run) { return h.fields.filter(f => !(run && document.querySelector(`[data-hud="${f}"]`)?.dataset.ride != null)); }
 function showOrder(h, run) {
@@ -474,9 +516,71 @@ fetch('/api/plan/worlds').then(r => r.json()).then(r => { for (const w of r.worl
 // Zurück aus Planer oder Karte: Liste und Auswahl auffrischen
 document.addEventListener('visibilitychange', () => { if (!document.hidden) listOwn(); });
 
+// Zwift-Ordner: Fehlt etwas, steht die Karte ganz oben und das Eingabefeld ist offen; sonst steht sie
+// unten über dem Protokoll und zeigt nur, was ZIDEKICK gefunden hat. Angeben nur am Zwift-PC.
+function showZwift(z, first) {
+    const box = $('zwiftBox'), noData = !z.data || !z.routes, noInst = !z.install, miss = noData || noInst;
+    box.hidden = false;
+    box.classList.toggle('missing', miss);
+    $('zwiftTitle').textContent = miss ? tx('Zwift nicht gefunden', 'Zwift not found') : tx('Zwift-Ordner', 'Zwift folders');
+    $('zwiftMissData').hidden = !noData;
+    $('zwiftMissInstall').hidden = !noInst;
+    // Nur beim Laden umstellen: Nach dem Speichern bleibt die Karte stehen, damit die Rückmeldung sichtbar ist
+    if (first) box.parentNode.insertBefore(box, miss ? $('account') : $('logBox'));
+    const dl = $('zwiftFound');
+    dl.textContent = '';
+    const row = (label, value, ok) => {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = label; dd.textContent = value;
+        if (!ok) dd.className = 'no';
+        dl.append(dt, dd);
+    };
+    row(tx('Daten', 'Data'), z.data && z.routes ? tx('{dir} ({n} Routen)', '{dir} ({n} routes)', {dir: z.data, n: z.routes}) : tx('nicht gefunden', 'not found'), !noData);
+    row(tx('Programm', 'Program'), z.install || tx('nicht gefunden', 'not found'), !noInst);
+    const win = z.platform === 'win32';
+    $('zwiftWhere').textContent = tx('Üblich sind die Daten in {data} und das Programm in {install}. Es geht auch der Ordner darüber, die Datei Log.txt oder der Ordner Logs.',
+        'Usually the data is in {data} and the program in {install}. The folder above, the file Log.txt or the Logs folder work too.',
+        win ? {data: String.raw`%LOCALAPPDATA%\Zwift`, install: String.raw`C:\Program Files (x86)\Zwift`}
+            : {data: '~/Documents/Zwift', install: '/Applications/Zwift.app'});
+    $('zwiftDir').placeholder = win ? String.raw`D:\Zwift` : '/Applications/Zwift.app';
+    $('zwiftPick').hidden = !win;
+    $('zwiftEdit').querySelector('summary').textContent = miss && !z.data && !z.install ? tx('Ordner angeben', 'Enter folder') : tx('Anderen Ordner angeben', 'Enter a different folder');
+    if (first) $('zwiftEdit').open = miss;
+}
+async function loadZwift(s) {
+    if (s.mode === 'demo' || !s.zwift) return;
+    if (!local) { $('zwiftRemote').hidden = s.zwift.data; return; }
+    try { showZwift(await (await fetch('/api/zwift-ordner')).json(), true); } catch { /* ältere Server ohne diese Abfrage */ }
+}
+function zwiftMsg(text, good) { const m = $('zwiftMsg'); m.textContent = text; m.className = good ? 'good' : 'bad'; }
+async function saveZwift() {
+    const dir = $('zwiftDir').value.trim();
+    if (!dir) return zwiftMsg(tx('Bitte einen Ordner angeben.', 'Please enter a folder.'));
+    $('zwiftSave').disabled = true;
+    zwiftMsg(tx('Prüfe …', 'Checking …'), true);
+    const {ok, j} = await post('/api/zwift-ordner', {dir}).catch(() => ({ok: false, j: {}}));
+    $('zwiftSave').disabled = false;
+    if (!ok) return zwiftMsg(j.error || tx('Prüfen fehlgeschlagen', 'Check failed'));
+    zwiftMsg(j.found.data && j.found.install ? tx('Zwift-Daten und Programm gefunden und gespeichert.', 'Zwift data and program found and saved.')
+        : j.found.data ? tx('Zwift-Daten gefunden und gespeichert ({n} Routen).', 'Zwift data found and saved ({n} routes).', {n: j.routes})
+        : tx('Zwift-Programm gefunden und gespeichert.', 'Zwift program found and saved.'), true);
+    $('zwiftDir').value = '';
+    showZwift(j);
+}
+$('zwiftSave').addEventListener('click', saveZwift);
+$('zwiftDir').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveZwift(); } });
+$('zwiftPick').addEventListener('click', async () => {
+    $('zwiftPick').disabled = true;
+    zwiftMsg(tx('Das Auswahlfenster ist auf dem PC geöffnet (evtl. hinter dem Browser).', 'The folder dialog is open on the PC (maybe behind the browser).'), true);
+    const {j} = await post('/api/zwift-ordner/waehlen').catch(() => ({j: {}}));
+    $('zwiftPick').disabled = false;
+    if (j.dir) { $('zwiftDir').value = j.dir; saveZwift(); } else zwiftMsg('');
+});
+
 let last = {};
 fetch('/api/status').then(r => r.json()).then(s => {
     local = !!s.local; last = s; show(s);
+    loadZwift(s);
     // Adressen fürs Handy im Heimnetz: die erste als QR-Code, weitere (z. B. zweiter Netzadapter) darunter
     // http: öffnet ohne Warnung; ist das Zertifikat auf dem Gerät eingerichtet, wechselt die Karte selbst zu https
     const urls = (s.lan || []).map(ip => `http://${ip}:${s.port}`);

@@ -211,6 +211,7 @@
       <button class="stat avgBtn" data-avg="heartrate" aria-pressed="false" title="Tippen: Durchschnitt"><span>Puls</span><b id="sHr">–</b></button>
       <div class="stat"><span>Gang</span><b id="sGear">–</b></div>
       <div class="stat"><span>Steigung</span><b id="sGrade">–</b></div>
+      <div class="stat" title="Gefahrene Höhenmeter dieser Fahrt"><span>Höhenmeter</span><b id="sClimb">–</b></div>
       <div id="draftBar" hidden><i></i></div>
     </div>
     <div id="turn" hidden><span id="turnIcon"></span><div><div id="turnText"></div><div id="turnSub"></div></div></div>
@@ -335,7 +336,7 @@ const DICT_EN = {
     'An der nächsten Kreuzung links abbiegen': 'Turn left at the next junction', 'An der nächsten Kreuzung rechts abbiegen': 'Turn right at the next junction',
     'Wenden': 'U-turn', 'Lage des Routenpfeils in Zwift einrichten': 'Set up the position of Zwift’s route arrow', 'Pfeil': 'Arrow', 'einrichten': 'set up',
     'Andere Route anzeigen': 'Show another route', 'Hineinzoomen': 'Zoom in', 'Herauszoomen': 'Zoom out',
-    'Tempo': 'Speed', 'Leistung': 'Power', 'Puls': 'HR', 'Gang': 'Gear', 'Gesamt': 'Total', 'Steigung': 'Grade', 'Fahrtzeit gesamt': 'Total ride time',
+    'Tempo': 'Speed', 'Leistung': 'Power', 'Puls': 'HR', 'Gang': 'Gear', 'Gesamt': 'Total', 'Steigung': 'Grade', 'Höhenmeter': 'Climb', 'Gefahrene Höhenmeter dieser Fahrt': 'Elevation climbed on this ride', 'Fahrtzeit gesamt': 'Total ride time',
     'Mit Zwift anmelden': 'Sign in with Zwift', 'E-Mail': 'E-mail', 'Passwort': 'Password', 'Anmelden': 'Sign in', 'Noch nicht angemeldet': 'Not signed in yet',
     'Die Karte liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.':
         'The map only reads your own position with it. The password is not stored, only a refresh token on this PC.',
@@ -393,7 +394,7 @@ if (RUN) {
 }
 // HUD nach der Steuerung (s.hud): ein-/ausblenden und nur die gewählten Kacheln, in fester Reihenfolge.
 // Nicht gewählte Kacheln werden aus der Leiste genommen (nicht nur versteckt), damit die Trennlinien stimmen.
-const HUD_TILES = {speed: 'sSpeed', power: 'sPower', wkg: 'sWkg', ftp: 'sFtp', cadence: 'sCad', heartrate: 'sHr', gear: 'sGear', grade: 'sGrade'};
+const HUD_TILES = {speed: 'sSpeed', power: 'sPower', wkg: 'sWkg', ftp: 'sFtp', cadence: 'sCad', heartrate: 'sHr', gear: 'sGear', grade: 'sGrade', climb: 'sClimb'};
 const hudEls = Object.fromEntries(Object.entries(HUD_TILES).map(([k, id]) => [k, $(id) && $(id).parentNode]).filter(([, el]) => el));
 for (const id of Object.values(HUD_TILES)) if ($(id)) offPage[id] = $(id);
 let hudKey = '';
@@ -534,6 +535,8 @@ function onStatus(s, redrawOnly) {
     $('sSpeed').textContent = !(s.riding && spd != null) ? '–' : RUN ? pace(spd)
         : (showAvg.speed ? spd.toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : Math.round(spd)) + ' km/h';
     $('sHr').textContent = s.riding && hr ? hr + ' bpm' : '–';
+    // Gefahrene Höhenmeter der Fahrt (Zwifts eigener Zähler, wie in der FIT-Datei)
+    $('sClimb').textContent = s.riding && s.climbing != null ? Math.round(s.climbing).toLocaleString(LOC) + ' m' : '–';
     applyHud(s.hud);
     $('sCad').textContent = s.riding && s.cadence > 0 ? s.cadence + (RUN ? ' spm' : ' rpm') : '–';
     if (!RUN) {

@@ -1,5 +1,6 @@
 // Zwifts eigenes Straßennetz einer Welt (nur lesend), aus Worlds\worldN\data_1.wad → road.xml:
-//   - jede Straße als Kurve durch Stützpunkte (Catmull-Rom). Die Stelle auf der Straße (road time,
+//   - jede Straße als Kurve durch Stützpunkte (Catmull-Rom, oder Bezier mit Tangenten, wo road.xml
+//     splineType Bezier angibt, etwa Watopias Küstenstraße). Die Stelle auf der Straße (road time,
 //     0 bis 1) verteilt sich gleichmäßig auf die Kurvenstücke: bei offenen Straßen ohne den ersten
 //     und letzten Stützpunkt, bei Ringstraßen über alle. Gegen die Routenpunkte geprüft: Median 1 cm.
 //   - Kreuzungen (INTERSECTIONMARKER): je Straße und Fahrtrichtung die Abzweigungen, die Zwift an
@@ -10,19 +11,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readWadFile} from './wad.mjs';
+import {findInstallDir} from './zwiftpaths.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(ROOT, 'data', 'roads');
-const VERSION = 4; // 4: Abbiegeart (kind) auch in den Kreuzungsmarken
+const VERSION = 5; // 4: Abbiegeart (kind) auch in den Kreuzungsmarken; 5: Bezier-Straßen
 
-export function zwiftInstallDir() {
+// Zwifts Programmordner. Der Server legt ihn mit setZwiftInstall fest (Startoption, gespeicherter
+// Ordner oder Suche, siehe zwiftpaths.mjs); allein aufgerufene Werkzeuge suchen selbst.
+let chosenInstall;
+export function zwiftInstallArg() {
     const i = process.argv.indexOf('--zwift-install');
-    if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1];
-    if (process.env.ZWIFT_INSTALL) return process.env.ZWIFT_INSTALL;
-    for (const d of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:/Program Files (x86)'])
-        if (d && fs.existsSync(path.join(d, 'Zwift', 'assets', 'Worlds'))) return path.join(d, 'Zwift');
-    return null;
+    return (i >= 0 && process.argv[i + 1]) || process.env.ZWIFT_INSTALL || null;
 }
+export function zwiftInstallDir() {
+    if (chosenInstall !== undefined) return chosenInstall;
+    return findInstallDir({arg: zwiftInstallArg()}).dir;
+}
+export function setZwiftInstall(dir) { chosenInstall = dir || null; loaded.clear(); }
 
 function parseRoadXml(xml) {
     const roads = [], junctions = [], markers = [];
@@ -30,11 +36,22 @@ function parseRoadXml(xml) {
         const b = m[1], num = tag => { const v = b.match(new RegExp(`<${tag}>([^<]*)</${tag}>`)); return v ? +v[1] : null; };
         const id = num('id');
         if (id == null) continue;
-        const nodes = [];
-        for (const n of b.matchAll(/ROADNODE" m_pos="\{([-\d.eE+]+),([-\d.eE+]+),([-\d.eE+]+)\}"/g)) nodes.push(Math.round(+n[1]), Math.round(+n[2]), Math.round(+n[3]));
+        const nodes = [], tin = [], tout = [], straight = [];
+        const v3 = s => s ? s.replace(/[{}]/g, '').split(',').map(v => Math.round(+v)) : [null, null, null];
+        for (const n of b.matchAll(/<ent type="ENTITY_TYPE_ROADNODE"([^>]*)>/g)) {
+            const attr = k => (n[1].match(new RegExp(` ${k}="([^"]*)"`)) || [])[1];
+            const pos = attr('m_pos');
+            if (!pos) continue;
+            nodes.push(...v3(pos)); tin.push(...v3(attr('m_tangentIn'))); tout.push(...v3(attr('m_tangentOut')));
+            if (attr('m_bStraight') === '1') straight.push(nodes.length / 3 - 1);
+        }
         const name = (b.match(/<roadName>([^<]*)<\/roadName>/) || [])[1] || '';
-        roads.push({id, nodes, looped: num('looped') === 1, oneWay: num('oneWay') === 1, sport: num('allowedSport') ?? 3,
-            available: num('isAvailable') !== 0, paddock: num('roadIsPaddock') === 1, name});
+        const road = {id, nodes, looped: num('looped') === 1, oneWay: num('oneWay') === 1, sport: num('allowedSport') ?? 3,
+            available: num('isAvailable') !== 0, paddock: num('roadIsPaddock') === 1, name};
+        // Bezier-Straßen: Tangenten je Stützpunkt (fehlt eine, rechnet roadAt sie wie Catmull-Rom) und
+        // gerade Stücke (ab einem Stützpunkt mit m_bStraight bis zum nächsten)
+        if (/<splineType>\s*Bezier\s*</i.test(b)) road.bez = {tin, tout, straight};
+        roads.push(road);
         // Attribute in beliebiger Reihenfolge (manche Marken haben vorher z. B. m_Name="…")
         for (const k0 of b.matchAll(/INTERSECTIONMARKER"([^>]*)>([\s\S]*?)<\/ent>/g)) {
             const attr = n => (k0[1].match(new RegExp(`${n}="([^"]*)"`)) || [])[1];
@@ -69,7 +86,22 @@ export function roadAt(rd, t) {
     else { f = 1 + Math.max(0, Math.min(1, t)) * (N - 3); idx = k => Math.max(0, Math.min(N - 1, k)); }
     const i = Math.min(Math.floor(f), rd.looped ? N - 1 : N - 3), u = f - i;
     const a = idx(i - 1) * 3, b = idx(i) * 3, c = idx(i + 1) * 3, d = idx(i + 2) * 3;
+    if (rd.bez) return bezAt(rd.bez, P, a, b, c, d, u, i);
     return {x: cr(P[a], P[b], P[c], P[d], u), y: cr(P[a + 1], P[b + 1], P[c + 1], P[d + 1], u), z: cr(P[a + 2], P[b + 2], P[c + 2], P[d + 2], u)};
+}
+// Bezier-Stück von Stützpunkt b nach c: Kontrollpunkte b + Tangente hinaus und c + Tangente herein
+// (Zwifts Tangente herein zeigt rückwärts). Ohne Tangente wie Catmull-Rom: (Nachfolger − Vorgänger) / 6.
+// Gegen Zwifts Routenpunkte geprüft (Watopia, Küstenstraße 149): Median 0,5 m statt bis zu 30 m daneben.
+function bezAt(z, P, a, b, c, d, u, i) {
+    const out = {};
+    if (z.straight.includes(i)) { for (const [k, ax] of [[0, 'x'], [1, 'y'], [2, 'z']]) out[ax] = P[b + k] + u * (P[c + k] - P[b + k]); return out; }
+    const w0 = (1 - u) ** 3, w1 = 3 * u * (1 - u) ** 2, w2 = 3 * u * u * (1 - u), w3 = u ** 3;
+    for (const [k, ax] of [[0, 'x'], [1, 'y'], [2, 'z']]) {
+        const c1 = P[b + k] + (z.tout[b + k] ?? (P[c + k] - P[a + k]) / 6);
+        const c2 = P[c + k] + (z.tin[c + k] ?? (P[b + k] - P[d + k]) / 6);
+        out[ax] = w0 * P[b + k] + w1 * c1 + w2 * c2 + w3 * P[c + k];
+    }
+    return out;
 }
 // Punkte entlang der Straße, etwa alle `step` cm: [{t, x, z}]; dazu die Länge (cm)
 export function sampleRoad(rd, step = 1000) {
