@@ -45,6 +45,7 @@
     <section class="hero">
       <div class="wrap">
         <div>
+          <a class="new-tag" href="#portal"><span>New</span>real maps in the Climb Portal →</a>
           <span class="eyebrow">Ride Zwift without the HUD</span>
           <h1>The bike computer for Zwift.<br><span class="accent">Ride indoors, feel outdoors.</span></h1>
           <p class="lead">Numbers and navigation on your handlebars, on your phone or tablet. The big screen belongs to the road, in a clean first-person view.</p>
@@ -70,6 +71,36 @@
             <img src="../video/demo-en-poster.jpg" alt="ZIDEKICK on a phone: turn in 50 m, automatic mode has queued straight on" width="540" height="960">
           </video></div>
           <button class="vid-toggle" type="button" hidden data-pause="Pause video" data-play="Play video" aria-label="Pause video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="portal" id="portal">
+      <div class="wrap portal-grid">
+        <div>
+          <span class="eyebrow">New in version 0.6</span>
+          <h2>Climb Portal: real roads at last</h2>
+          <p>In the Climb Portal, Zwift only shows abstract shapes instead of the real landscape. ZIDEKICK shows you the real climb: hairpins, forest and valleys on an OpenStreetMap map matched to Zwift's course.</p>
+          <ul class="portal-list">
+            <li>Real map of the pass, ridden in blue, still to go in orange</li>
+            <li>Gradient and elevation profile for the whole climb</li>
+            <li>Your numbers in the HUD, as always</li>
+          </ul>
+          <p class="portal-claim">You won't find this anywhere else.</p>
+        </div>
+        <div class="portal-media">
+          <figure>
+            <div class="clip"><video class="demo portal-clip" muted loop playsinline preload="metadata" poster="../video/portal-poster.jpg" width="540" height="960" aria-label="Video: Zwift's abstract Climb Portal graphics on the projector, below it the phone with ZIDEKICK showing the real map of the climb">
+              <source src="../video/portal.webm" type="video/webm">
+              <source src="../video/portal.mp4" type="video/mp4">
+            </video>
+            <button class="vid-toggle" type="button" hidden data-pause="Pause video" data-play="Play video" aria-label="Pause video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+            <figcaption><strong>Zwift on top, ZIDEKICK below:</strong> the abstract portal world on the projector, the real pass on your handlebars.</figcaption>
+          </figure>
+          <figure>
+            <img src="../img/portal-karte.webp" alt="ZIDEKICK in the Climb Portal: OpenStreetMap map of the Col du Platzerwasel with the ridden part in blue, the rest in orange and a colour-coded elevation profile" width="720" height="1516" loading="lazy">
+            <figcaption><strong>On your phone:</strong> Col du Platzerwasel with hairpins, gradient and elevation profile.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -108,6 +139,11 @@
           <p>Speed, power, heart rate and a map with your route. Plus a route planner and, if you want it, auto-steer that turns for you.</p>
         </div>
         <div class="grid">
+          <article class="card card-new">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-11 4 6 3-4 5 9z"/><path d="M14.5 6.5 16 5l1.5 1.5"/></svg></div>
+            <h3>Climb Portal with a real map</h3>
+            <p>In the Climb Portal you see the real pass on an OpenStreetMap map, with gradient and elevation profile. <a href="#portal">Learn more</a></p>
+          </article>
           <article class="card">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
             <h3>On every device in your Wi-Fi</h3>
@@ -315,15 +351,23 @@
   </footer>
   <script>
     (function () {
-      var v = document.querySelector('video.demo'), b = document.querySelector('.vid-toggle');
-      if (!v || !b) return;
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function sync() { var p = v.paused; b.classList.toggle('paused', p); b.setAttribute('aria-label', p ? b.dataset.play : b.dataset.pause); }
-      b.hidden = false;
-      b.addEventListener('click', function () { if (v.paused) { v.play(); } else { v.pause(); } });
-      v.addEventListener('play', sync); v.addEventListener('pause', sync);
-      if (!still) { var r = v.play(); if (r && r.catch) r.catch(sync); }
-      sync();
+      document.querySelectorAll('video.demo').forEach(function (v) {
+        var box = v.closest('.device, .clip'), b = box && box.querySelector('.vid-toggle');
+        if (!b) return;
+        var userPaused = false;
+        function sync() { var p = v.paused; b.classList.toggle('paused', p); b.setAttribute('aria-label', p ? b.dataset.play : b.dataset.pause); }
+        function play() { var r = v.play(); if (r && r.catch) r.catch(sync); }
+        b.hidden = false;
+        b.addEventListener('click', function () { if (v.paused) { userPaused = false; play(); } else { userPaused = true; v.pause(); } });
+        v.addEventListener('play', sync); v.addEventListener('pause', sync);
+        if (!still) {
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { if (!userPaused) play(); } else if (!v.paused) { v.pause(); } }); }, { threshold: 0.25 }).observe(v);
+          } else { play(); }
+        }
+        sync();
+      });
     })();
   </script>
 </body>

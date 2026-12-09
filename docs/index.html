@@ -45,6 +45,7 @@
     <section class="hero">
       <div class="wrap">
         <div>
+          <a class="new-tag" href="#portal"><span>Neu</span>echte Karten im Climb Portal →</a>
           <span class="eyebrow">Zwift ohne HUD fahren</span>
           <h1>Der Radcomputer für Zwift.<br><span class="accent">Drinnen fahren, draußen fühlen.</span></h1>
           <p class="lead">Werte und Navigation am Lenker, auf Handy oder Tablet. Der große Bildschirm gehört der Straße, ganz in der Ego-Perspektive.</p>
@@ -70,6 +71,36 @@
             <img src="video/demo-de-poster.jpg" alt="ZIDEKICK auf dem Handy: Abzweigung in 50 m, die Automatik hat geradeaus vorgemerkt" width="540" height="960">
           </video></div>
           <button class="vid-toggle" type="button" hidden data-pause="Video anhalten" data-play="Video abspielen" aria-label="Video anhalten"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="portal" id="portal">
+      <div class="wrap portal-grid">
+        <div>
+          <span class="eyebrow">Neu in Version 0.6</span>
+          <h2>Climb Portal: endlich echte Straßen</h2>
+          <p>Im Climb Portal zeigt Zwift nur abstrakte Formen statt der echten Landschaft. ZIDEKICK zeigt dir den echten Anstieg: Kehren, Wald und Täler auf einer OpenStreetMap-Karte, an Zwifts Strecke angepasst.</p>
+          <ul class="portal-list">
+            <li>Echte Karte des Passes, gefahren in Blau, offen in Orange</li>
+            <li>Steigung und Höhenprofil des ganzen Anstiegs</li>
+            <li>Wie gewohnt mit deinen Werten im HUD</li>
+          </ul>
+          <p class="portal-claim">Das gibt es so nur bei ZIDEKICK.</p>
+        </div>
+        <div class="portal-media">
+          <figure>
+            <div class="clip"><video class="demo portal-clip" muted loop playsinline preload="metadata" poster="video/portal-poster.jpg" width="540" height="960" aria-label="Video: Auf dem Beamer die abstrakte Climb-Portal-Grafik von Zwift, darunter das Handy mit ZIDEKICK und der echten Karte des Anstiegs">
+              <source src="video/portal.webm" type="video/webm">
+              <source src="video/portal.mp4" type="video/mp4">
+            </video>
+            <button class="vid-toggle" type="button" hidden data-pause="Video anhalten" data-play="Video abspielen" aria-label="Video anhalten"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+            <figcaption><strong>Oben Zwift, unten ZIDEKICK:</strong> abstrakte Portal-Welt auf dem Beamer, der echte Pass am Lenker.</figcaption>
+          </figure>
+          <figure>
+            <img src="img/portal-karte.webp" alt="ZIDEKICK im Climb Portal: OpenStreetMap-Karte des Col du Platzerwasel mit gefahrener Strecke in Blau, offener in Orange und farbigem Höhenprofil" width="720" height="1516" loading="lazy">
+            <figcaption><strong>Auf dem Handy:</strong> Col du Platzerwasel mit Kehren, Steigung und Höhenprofil.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -108,6 +139,11 @@
           <p>Tempo, Leistung, Puls und die Karte mit deiner Route. Dazu ein Routenplaner und auf Wunsch eine Automatik, die für dich abbiegt.</p>
         </div>
         <div class="grid">
+          <article class="card card-new">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-11 4 6 3-4 5 9z"/><path d="M14.5 6.5 16 5l1.5 1.5"/></svg></div>
+            <h3>Climb Portal mit echter Karte</h3>
+            <p>Im Climb Portal siehst du den echten Pass auf einer OpenStreetMap-Karte, mit Steigung und Höhenprofil. <a href="#portal">Mehr dazu</a></p>
+          </article>
           <article class="card">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
             <h3>Auf allen Geräten im WLAN</h3>
@@ -315,15 +351,23 @@
   </footer>
   <script>
     (function () {
-      var v = document.querySelector('video.demo'), b = document.querySelector('.vid-toggle');
-      if (!v || !b) return;
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function sync() { var p = v.paused; b.classList.toggle('paused', p); b.setAttribute('aria-label', p ? b.dataset.play : b.dataset.pause); }
-      b.hidden = false;
-      b.addEventListener('click', function () { if (v.paused) { v.play(); } else { v.pause(); } });
-      v.addEventListener('play', sync); v.addEventListener('pause', sync);
-      if (!still) { var r = v.play(); if (r && r.catch) r.catch(sync); }
-      sync();
+      document.querySelectorAll('video.demo').forEach(function (v) {
+        var box = v.closest('.device, .clip'), b = box && box.querySelector('.vid-toggle');
+        if (!b) return;
+        var userPaused = false;
+        function sync() { var p = v.paused; b.classList.toggle('paused', p); b.setAttribute('aria-label', p ? b.dataset.play : b.dataset.pause); }
+        function play() { var r = v.play(); if (r && r.catch) r.catch(sync); }
+        b.hidden = false;
+        b.addEventListener('click', function () { if (v.paused) { userPaused = false; play(); } else { userPaused = true; v.pause(); } });
+        v.addEventListener('play', sync); v.addEventListener('pause', sync);
+        if (!still) {
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { if (!userPaused) play(); } else if (!v.paused) { v.pause(); } }); }, { threshold: 0.25 }).observe(v);
+          } else { play(); }
+        }
+        sync();
+      });
     })();
   </script>
 </body>
