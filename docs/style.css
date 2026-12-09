@@ -245,3 +245,35 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 .about p { color: var(--muted); }
 .about p.sign { color: var(--text); font-weight: 600; margin-bottom: 0; }
 @media (max-width: 560px) { .about { grid-template-columns: 1fr; } .about .avatar { width: 72px; height: 72px; } }
+
+/* Neu-Hinweis über dem Hook */
+.new-tag { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 4px 12px 4px 4px; border-radius: 999px;
+  background: var(--bg-soft); border: 1px solid var(--line); color: var(--ink); font-size: .88rem; font-weight: 600; text-decoration: none; }
+.new-tag span { background: var(--orange-btn); color: #fff; border-radius: 999px; padding: 2px 9px; font-size: .78rem; font-weight: 750; }
+.new-tag:hover { border-color: var(--orange); }
+.hero .new-tag + .eyebrow { display: block; }
+
+/* Climb Portal */
+.portal { background: #15181b; color: #dfe2e6; }
+.portal h2 { color: #f1f3f4; }
+.portal .eyebrow { color: #ff8a4c; }
+.portal a { color: #6ea8ff; }
+.portal-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
+@media (max-width: 860px) { .portal-grid { grid-template-columns: 1fr; } }
+.portal-grid > div > p { color: #b8bec5; font-size: 1.06rem; }
+.portal-list { list-style: none; padding: 0; margin: 0 0 1.2em; display: grid; gap: 8px; }
+.portal-list li { padding-left: 26px; position: relative; }
+.portal-list li::before { content: "✓"; position: absolute; left: 0; color: #ff8a4c; font-weight: 800; }
+.portal-grid > div > p.portal-claim { color: #f1f3f4; font-weight: 700; margin: 0; }
+.portal-media { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.portal-media figure { margin: 0; }
+.portal-media .clip { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 9 / 16; }
+.portal-media .clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portal-media img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; object-position: top; border-radius: var(--radius); background: #fff; }
+.portal-media figcaption { margin-top: 10px; font-size: .9rem; color: #a3a9b0; }
+.portal-media figcaption strong { color: #f1f3f4; }
+.portal-media .vid-toggle { right: 12px; bottom: 12px; }
+@media (max-width: 480px) { .portal-media { gap: 10px; } .portal-media figcaption { font-size: .82rem; } }
+
+/* Neue Funktionskarte */
+.card-new { border-color: color-mix(in srgb, var(--orange) 45%, var(--line)); }
