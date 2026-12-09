@@ -277,3 +277,11 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 
 /* Neue Funktionskarte */
 .card-new { border-color: color-mix(in srgb, var(--orange) 45%, var(--line)); }
+
+/* Automatik: Screenshot mit Schalter */
+.auto-side { display: grid; gap: 20px; align-content: start; }
+.auto-shot { margin: 0; max-width: 300px; }
+.auto-shot img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--line); }
+.auto-shot figcaption { margin-top: 10px; font-size: .92rem; color: var(--muted); }
+.auto-shot figcaption strong { color: var(--ink); }
+@media (max-width: 860px) { .auto-shot { max-width: 320px; margin: 0 auto; } }
