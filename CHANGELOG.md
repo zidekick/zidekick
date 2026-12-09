@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.6.0
+## 0.6.0 – 2026-12-09
 
 - Neu: Climb Portal. Fährst du durchs Portal, zeigt das Navi den Anstieg als eigene Strecke: Name
   mit „Portal“, Kilometer und Höhenmeter bis zum Zielbogen, Höhenprofil, deine Lage am Berg. Nach
