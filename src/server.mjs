@@ -33,6 +33,8 @@ import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
 import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
+import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
+import {portalNetwork, portalTerrain, portalLand, portalMapRot} from './portalmap.mjs';
 
 const networks = new Map(); // Welt und Sportart -> Straßennetz
 
@@ -158,7 +160,7 @@ const SEED = path.join(ROOT, 'vorgaben');
 const learner = new SegmentLearner(path.join(DATA, 'wertungen.json'), path.join(SEED, 'wertungen.json'));
 // Routendaten; ohne Zwift-Ordner leer (dann zeigt die Karte keine Route, bis der Ordner angegeben ist)
 function readRoutes() {
-    if (zwift.data) try { return loadRoutes(zwift.data, learner.byWorld()); }
+    if (zwift.data) try { const d = loadRoutes(zwift.data, learner.byWorld()); fixPortalLeadins(d); return d; }
     catch (e) { console.warn(`Routendaten: ${e.message}`); }
     return {source: null, byHash: new Map(), byWorld: new Map()};
 }
@@ -210,7 +212,7 @@ function useZwiftFolder(input) {
         console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
     }
     if (zwift.install !== before.install) {
-        networks.clear(); terrains.clear();
+        networks.clear(); terrains.clear(); resetPortal();
         console.log(`Zwift-Programm: ${zwift.install}`);
         makeLand();
     }
@@ -301,7 +303,7 @@ function averages(state) {
 }
 
 function routeMeta(r) {
-    return r && {hash: r.hash, name: r.name, world: r.world, loop: r.loop, own: !!r.own};
+    return r && {hash: r.hash, name: r.name, world: r.world, loop: r.loop, own: !!r.own, ...(r.portal ? {portal: true, down: !!r.down, mapM: r.mapM ?? null} : {})};
 }
 
 // Eigene Route (Planer) als Navi-Route bereitstellen: aus den Wegpunkten neu berechnet und unter
@@ -423,8 +425,13 @@ function autoSteer(state, route, track, manual, zt, way = null) {
     // Meldet Zwifts Log kein Abbiegefenster (kam in Paris vor), gilt das Fenster aus der Tabelle.
     let z = zt, fromTable = false;
     if (!z.length && !DEMO && jn && jn.zt.length) { z = jn.zt; fromTable = true; }
-    if (z.length && !auto.open) auto.win++;
+    if (z.length && !auto.open) { auto.win++; auto.winJn = jn?.key ?? null; }
     auto.open = z.length > 0;
+    // Zwifts Fenster bleibt nach der Kreuzung manchmal eine Messung länger offen, obwohl die Tabelle schon
+    // die nächste Kreuzung meldet. Dieses Fenster gehört noch zur alten: Die nächste ist erst dran, wenn ihr
+    // eigenes Fenster aufgeht. Sonst galt sie als erledigt, und an ihr wurde nichts gedrückt (Makuri,
+    // Straße 6 Richtung Farmland, Fahrt vom 09.12.2026).
+    const stale = z.length > 0 && !fromTable && !!jn && auto.winJn != null && auto.winJn !== jn.key && !jn.zt.length;
     auto.zt = z; // geltendes Angebot (auch aus der Tabelle), für die Ersatz-Steuerung beim Nachspielen
     // Jede Durchfahrt einer Kreuzung zählt einzeln (Rundkurse kommen mehrmals an dieselbe)
     if (jn && jn.key !== auto.jnKey) { auto.jnKey = jn.key; auto.pass++; }
@@ -436,14 +443,14 @@ function autoSteer(state, route, track, manual, zt, way = null) {
     // im Kreisel bei Jungle Ruins war sie davor „unklar“ und danach eindeutig, Fahrt vom 20.11.2026)
     if (!avail && auto.done === pass) auto.done = null;
     const id = avail ? pass : pass + '~weg';
-    if (z.length && auto.on && auto.done !== id && !active) {
+    if (z.length && !stale && auto.on && auto.done !== id && !active) {
         // Fenster offen, Automatik an, aber gerade nicht zuständig: Grund mitschreiben (einmal je Fenster)
         auto.done = id;
         autoLog('Fenster ohne Automatik', {zt: z, manual: manual?.name ?? null, zwiftRoute: log.route?.name ?? null,
             offRoute: track?.offRoute ?? null, u: track?.u ?? null, steer: !!steer?.available});
     }
     // Auf dem Weg zur Route mit unsicherem Weg: noch nicht entscheiden, die nächste Messung abwarten
-    if (auto.on && active && auto.open && auto.done !== id && (avail || wayStable)) {
+    if (auto.on && active && auto.open && !stale && auto.done !== id && (avail || wayStable)) {
         auto.done = id;
         let d;
         try { d = avail ? decideTurn(wr, route, state, track, z) : decideWay(wr, state, way, z); } catch (e) { d = {key: null, reason: tx('Fehler: ', 'Error: ') + e.message}; }
@@ -587,13 +594,23 @@ function applyState(state, user) {
     // Bevorzugt die im Log gemeldete Route (das ist die lokal gewählte), sonst die aus der Position.
     // Eine in der Karte von Hand gewählte Route geht vor, bis Zwift eine neue Route meldet.
     const manual = ride.manualHash ? db.byHash.get(ride.manualHash) : null;
-    const route = manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
+    // Im Climb Portal: der Anstieg selbst (Auffahrt, nach dem Umdrehen die Abfahrt), vor jeder anderen Route
+    // Im Portal nie eine Route der Welt: deren Koordinaten passen nicht zum Portal-Raum (unbekannte Straße: keine Route)
+    const inPortal = !!state.portal && state.roadId >= 10000;
+    const portal = inPortal ? portalRoute(state.roadId, state.forward === false) : null;
+    if (portal) {
+        if (portal.mapM === undefined) portal.mapM = portalMapRot(portal.portalId); // Karte nach Norden (null: keine OSM-Karte)
+        db.byHash.set(portal.hash, portal);
+    }
+    const route = inPortal ? portal : manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
     if (!DEMO && state.routeId != null && starts.note(state.routeId, state)) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
     useRoute(route, !!manual);
     // Beim Nachspielen die aufgezeichnete Zeit, damit Wartezeiten (z. B. Einstieg mitten in der Route)
     // wie bei der echten Fahrt ablaufen
     const track = ride.tracker ? ride.tracker.update(state, replay?.now ?? Date.now()) : null;
-    const nav = navInfo(state, route, track, manual);
+    // Portal-Anstieg: nur Lage und Profil; keine Routenangebote, Abbiegehinweise oder Automatik
+    const nav = inPortal ? {prog: null, offers: [], manual: false, canReturn: false, gear: log.gear ? {gear: log.gear.rear, of: log.gears?.rear || null} : null,
+        guide: null, ahead: null, branch: null, auto: null} : navInfo(state, route, track, manual);
     const sample = sampleFromState(state, Date.now());
     if (sample) { history.push(sample); if (history.length > 4000) history.splice(0, 1000); }
     // Mitschrift der eigenen Fahrt für die Fehlersuche (nur lokal, data/fahrt.jsonl bzw. data/lauf.jsonl).
@@ -811,7 +828,9 @@ const handler = async (req, res) => {
             // {n}: so viele Zeilen nachspielen; {logLine}: nur eine Zeile aus Zwifts Log einspeisen
             // {dropKeys}: so viele der nächsten Tasten schluckt Zwift ohne Wirkung (am 23.11.2026 beobachtet)
             // {preselect}: Stelle (0 = links), an der Zwifts Auswahl in den nächsten Fenstern beginnt; null = wie sonst
-            const {n = 1, logLine, dropKeys, preselect} = await readBody(req);
+            // {rows}: weitere Zeilen hinten anhängen (künstliche Messungen in Tests)
+            const {n = 1, logLine, dropKeys, preselect, rows} = await readBody(req);
+            if (Array.isArray(rows)) { replay.rows.push(...rows); return sendJSON(res, 200, {ok: true, total: replay.rows.length}); }
             if (dropKeys != null) { steer.drop = +dropKeys || 0; return sendJSON(res, 200, {ok: true, drop: steer.drop}); }
             if (preselect !== undefined) { steer.pre = preselect == null ? null : +preselect; return sendJSON(res, 200, {ok: true, preselect: steer.pre}); }
             if (logLine != null) log._line(String(logLine));
@@ -842,6 +861,7 @@ const handler = async (req, res) => {
         if ((m = p.match(/^\/api\/network\/(\d+)$/))) {
             // Straßennetz der Welt, aus allen Routen der Welt zusammengesetzt (einmal berechnet).
             const w = +m[1];
+            if (w >= 10000) return sendJSON(res, 200, {world: w, lines: [], bridges: [], ...portalNetwork(w)}); // Climb Portal: OSM-Straßen
             const nk = w + settings.sport; // Rad- und Laufnetz unterscheiden sich
             if (!networks.has(nk)) {
                 const routes = db.byWorld.get(w) || [];
@@ -864,6 +884,7 @@ const handler = async (req, res) => {
         }
         if ((m = p.match(/^\/api\/terrain\/(\d+)$/))) {
             const w = +m[1];
+            if (w >= 10000) return sendJSON(res, 200, portalTerrain(w) || {}); // Climb Portal: Landraster aus OSM
             if (!terrains.has(w)) {
                 const routes = db.byWorld.get(w) || [];
                 terrains.set(w, buildTerrain(routes, buildLayer(w, routes)));
@@ -872,6 +893,12 @@ const handler = async (req, res) => {
         }
         if ((m = p.match(/^\/api\/land\/(\d+)$/))) {
             // Feines Landraster: ein Byte je Zelle, schon gzip-gepackt; der Browser entpackt selbst.
+            if (+m[1] >= 10000) { // Climb Portal: Landraster aus OSM
+                const gz = portalLand(+m[1]);
+                if (!gz) return sendJSON(res, 404, {error: 'Kein Landraster'});
+                res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=3600'});
+                return res.end(gz);
+            }
             const land = buildLayer(+m[1], db.byWorld.get(+m[1]) || []).land;
             if (!land || !land.path) return sendJSON(res, 404, {error: 'Kein Landraster'});
             res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=3600'});
@@ -1106,7 +1133,8 @@ server.listen(PORT, '0.0.0.0', () => {
             if (named && db.byWorld.has(named.world)) { mapSegments(db.byWorld.get(named.world), learner.byWorld()[named.world]); segVer++; }
             if (!live) return;
             const route = ride.tracker?.route;
-            if (!route) return;
+            // Climb Portal: keine Wertungen lernen (Portal-Straßen gehören zu keiner Welt der Routenliste)
+            if (!route || route.portal || !db.byWorld.has(route.world)) return;
             const tryLearn = retry => {
                 const e = learner.learn({...t, history, world: route.world, heightScale: route.heightScale});
                 if (e) {

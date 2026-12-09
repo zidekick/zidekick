@@ -9,7 +9,7 @@
     "start": "node src/server.mjs",
     "demo": "node src/server.mjs --demo",
     "laufen": "node src/server.mjs --laufen",
-    "test": "node test/selftest.mjs && node test/dataage.mjs && node test/abbiegeart.mjs && node test/wiedereinstieg.mjs && node test/ride.mjs && node test/automatik.mjs && node test/anfahrt.mjs && node test/vorauswahl.mjs && node test/sprachen.mjs && node test/zwiftordner.mjs && node test/vorgaben.mjs",
+    "test": "node test/selftest.mjs && node test/dataage.mjs && node test/abbiegeart.mjs && node test/wiedereinstieg.mjs && node test/ride.mjs && node test/automatik.mjs && node test/hinweise.mjs && node test/anfahrt.mjs && node test/vorauswahl.mjs && node test/sprachen.mjs && node test/zwiftordner.mjs && node test/vorgaben.mjs && node test/portal.mjs && node test/portal-fahrt.mjs",
     "paket": "node tools/make-package.mjs"
   },
   "engines": {

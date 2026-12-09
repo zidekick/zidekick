@@ -38,6 +38,15 @@ const RIDES = [
         ...['08:13:53', '08:14:49'].map(at => ({at, junction: '149|true|1490002', soll: 'links',
             why: 'Weg zurück zur Route: links Richtung Radio Tower (Straße 153)'})),
     ]},
+    // 09.12.2026, eigene Route „Makuri IN&OUT“. Zwifts Fenster der Kreuzung Richtung Yumezi (Straße 6) blieb
+    // nach der Kreuzung eine Messung länger offen; die Automatik hielt es für das der nächsten Kreuzung
+    // (Richtung Farmland), drückt dort ins Leere und an der echten Kreuzung 30 s später nichts mehr.
+    {name: 'makuri', port: 8807, fixes: [
+        {at: '07:30:35', junction: '6|true|60000', skip: true},
+    ], way: [
+        {at: '07:31:07', junction: '6|true|60000', soll: 'rechts',
+            why: 'Kreuzung Richtung Farmland: erst in ihrem eigenen Fenster entscheiden'},
+    ]},
 ];
 
 const {check, abort, report} = checker('Automatik an Kreuzungen');
@@ -58,7 +67,7 @@ for (const ride of RIDES) {
         check((await call('/api/select', {own: ownIdOf(route)})).ok, T + 'eigene Route wählbar');
         // Automatik zur selben Zeit einschalten wie damals (vorher z. B. Anfahrt und Wende ohne Automatik)
         let r = await step(rows.findIndex(row => row.t >= autoOn));
-        for (let i = 0; i < 15 && !r.status.auto?.avail; i++) r = await step(1); // Spur rastet evtl. erst eine Messung später ein
+        for (let i = 0; i < 40 && !r.status.auto?.avail; i++) r = await step(1); // Spur rastet evtl. später ein (mitten in der Route bis ~1 min)
         check(r.status.auto?.avail === true, T + 'Automatik beim Einschalten zuständig (eingerastet)', JSON.stringify(r.status.auto));
         check((await call('/api/steer', {auto: true})).on === true, T + 'Automatik einschaltbar');
         let offRoute = 0;

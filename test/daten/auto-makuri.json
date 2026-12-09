@@ -1,0 +1,48 @@
+{
+ "route": "Makuri IN&OUT",
+ "autoOn": 1796801190000,
+ "decisions": [
+  {
+   "t": 1796801294309,
+   "junction": "4|false|40006|0.0058165356",
+   "zt": [
+    "left_turn",
+    "right_turn"
+   ],
+   "key": "right",
+   "want": "rechts",
+   "label": "RICE PADDIES",
+   "reason": null,
+   "zwift": "Zwift hat „rechts“ (RICE PADDIES) genommen.",
+   "takenByZwift": true
+  },
+  {
+   "t": 1796801421108,
+   "junction": "6|true|60009|0.8878896979",
+   "zt": [
+    "left_turn",
+    "straight"
+   ],
+   "key": "right",
+   "want": "geradeaus",
+   "label": "YUMEZI",
+   "reason": null,
+   "zwift": null,
+   "takenByZwift": false
+  },
+  {
+   "t": 1796801435170,
+   "junction": "6|true|60000|0.9718681038",
+   "zt": [
+    "left_turn",
+    "straight"
+   ],
+   "key": "right",
+   "want": "geradeaus",
+   "label": "FARMLAND",
+   "reason": null,
+   "zwift": "Zwift hat „YUMEZI“ genommen statt „geradeaus“ (FARMLAND).",
+   "takenByZwift": false
+  }
+ ]
+}

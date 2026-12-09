@@ -345,5 +345,9 @@
  "Diesen Ordner gibt es nicht: {dir}": "Ce dossier n’existe pas : {dir}",
  "In {dir} liegt weder Zwifts Log.txt noch Zwifts Programm ({sub}).": "{dir} ne contient ni le Log.txt de Zwift ni le programme Zwift ({sub}).",
  "Ordner angeben": "Indiquer le dossier",
- "Gefahrene Höhenmeter dieser Fahrt": "Dénivelé positif de cette sortie"
+ "Gefahrene Höhenmeter dieser Fahrt": "Dénivelé positif de cette sortie",
+ "Mitwirkende": "contributeurs",
+ "an Zwifts Strecke angepasst": "adapté au tracé de Zwift",
+ "Abfahrt": "Descente",
+ "Hm": "m D+"
 }

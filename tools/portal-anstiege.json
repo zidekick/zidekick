@@ -1,0 +1,328 @@
+{
+  "10000": {
+    "name": "Ski Lift Climb",
+    "top": null, "hinweis": "nicht in Zwifts Climb-Portal-Liste (Nutzer, 2026-12-08)"
+  },
+  "10001": {
+    "name": "Climb to Hollywood Sign",
+    "top": [34.134, -118.3205],
+    "start": [34.104, -118.326]
+  },
+  "10002": {
+    "name": "Eazy Rider",
+    "top": null, "hinweis": "nicht in Zwifts Climb-Portal-Liste (Nutzer, 2026-12-08)"
+  },
+  "10003": {
+    "name": "Cote de Pike",
+    "top": [43.27692, -2.92626],
+    "start": [43.29216, -2.92576],
+    "segment": 8146784
+  },
+  "10004": {
+    "name": "Col d'Aspin",
+    "top": [42.9436, 0.3275],
+    "start": [42.905, 0.357],
+    "segment": 636421
+  },
+  "10005": {
+    "name": "Col des Aravis",
+    "top": [45.8725, 6.4647]
+  },
+  "10006": {
+    "name": "Puy de Dome",
+    "top": [45.7724, 2.964],
+    "start": [45.765, 3.05],
+    "segment": 18051464
+  },
+  "10007": {
+    "name": "Cote de Domancy",
+    "top": [45.90672, 6.64121],
+    "segment": 1376287
+  },
+  "10008": {
+    "name": "Col du Platzerwasel",
+    "top": [47.96953, 7.04273],
+    "start": [47.9775, 7.0775],
+    "segment": 653448
+  },
+  "10009": {
+    "name": "Cote de Trebiac",
+    "top": [45.20844, 2.33227],
+    "segment": 16833611
+  },
+  "10010": {
+    "name": "Col du Tourmalet",
+    "top": [42.9083, 0.1453],
+    "start": [42.985, 0.23],
+    "segment": 4951896
+  },
+  "10011": {
+    "name": "Bealach na Ba",
+    "top": [57.41668, -5.70635],
+    "start": [57.41932, -5.60894],
+    "segment": 6671117
+  },
+  "10012": {
+    "name": "Crow Road",
+    "top": [56.01148, -4.19676],
+    "start": [56.04857, -4.19338],
+    "segment": 2281346
+  },
+  "10013": {
+    "name": "Coll d'Ordino",
+    "top": [42.55617, 1.57347],
+    "start": [42.5665, 1.599],
+    "segment": 1708707
+  },
+  "10014": {
+    "name": "La Laguna Negra",
+    "top": [41.99867, -2.84331],
+    "start": [41.97898, -2.79475],
+    "segment": 25963366
+  },
+  "10015": {
+    "name": "Col de la Madone",
+    "top": [43.80308, 7.42336],
+    "start": [43.77942, 7.48278],
+    "segment": 2363
+  },
+  "10016": {
+    "name": "Sa Calobra",
+    "top": [39.834, 2.822],
+    "start": [39.8505, 2.806]
+  },
+  "10017": {
+    "name": "Rocacorba",
+    "top": [42.07133, 2.68646],
+    "start": [42.083, 2.728],
+    "segment": 686229
+  },
+  "10018": {
+    "name": "Old La Honda",
+    "top": [37.37251, -122.25329],
+    "start": [37.39563, -122.24772],
+    "segment": 8109834
+  },
+  "10019": {
+    "name": "La Super Planche des Belles Filles",
+    "top": [47.773, 6.778],
+    "start": [47.7615, 6.7425],
+    "segment": 21016899
+  },
+  "10020": {
+    "name": "Old Willunga Hill",
+    "top": [-35.2917, 138.57979],
+    "start": [-35.2715, 138.5545],
+    "segment": 17620058
+  },
+  "10021": {
+    "name": "Cheddar Gorge",
+    "top": [51.27956, -2.7393],
+    "start": [51.28187, -2.7678],
+    "segment": 7669287
+  },
+  "10022": {
+    "name": "Cipressa",
+    "top": [43.8505, 7.942],
+    "start": [43.835, 7.93],
+    "segment": 626918
+  },
+  "10023": {
+    "name": "Col du Rosier",
+    "top": [50.44671, 5.87753],
+    "start": [50.43376, 5.90014],
+    "segment": 15098667
+  },
+  "10024": {
+    "name": "Passo dello Stelvio",
+    "top": [46.5285, 10.453],
+    "start": [46.4675, 10.372]
+  },
+  "10025": {
+    "name": "Col de la Couillole",
+    "top": [44.10005, 7.02321],
+    "start": [44.0848, 7.1067],
+    "segment": 31877375
+  },
+  "10026": {
+    "name": "Mt Fuji",
+    "top": [35.395, 138.733],
+    "start": [35.4605, 138.793],
+    "segment": 1504437
+  },
+  "10027": {
+    "name": "Pla d'Adet",
+    "top": [42.81269, 0.29341],
+    "start": [42.817, 0.322],
+    "segment": 1569435
+  },
+  "10028": {
+    "name": "Pas de Peyrol/Puy Mary",
+    "top": [45.1083, 2.6716],
+    "segment": 12403656
+  },
+  "10029": {
+    "name": "Côte des Forche", "top": [44.0149, 11.9003], "start": [44.0207, 11.8815]
+  },
+  "10030": {
+    "name": "Isola 2000",
+    "top": [44.18672, 7.15767],
+    "start": [44.18618, 7.05315],
+    "segment": 15181142
+  },
+  "10031": {
+    "name": "La Turbie + Col d'Eze",
+    "top": [43.7448, 7.4002]
+  },
+  "10032": {
+    "name": "Col du Galibier (Lautaret)",
+    "top": [45.064, 6.408],
+    "start": [45.035, 6.405],
+    "segment": 624528
+  },
+  "10033": {
+    "name": "Col de Peyresourde (Avajan)",
+    "top": [42.80218, 0.46181],
+    "start": [42.8273, 0.4029],
+    "segment": 1574935
+  },
+  "10034": {
+    "name": "Montée du Chinaillon",
+    "top": [45.969, 6.458],
+    "start": [45.942, 6.428],
+    "segment": 35152773
+  },
+  "10035": {
+    "name": "Lagos de Covadonga",
+    "top": [43.2705, -4.987],
+    "start": [43.322, -5.062],
+    "segment": 4432261
+  },
+  "10036": {
+    "name": "Mt. Hamilton",
+    "top": [37.341, -121.643],
+    "start": [37.3725, -121.8165],
+    "segment": 6144714
+  },
+  "10037": {
+    "name": "Trollstigen",
+    "top": [62.453, 7.664],
+    "start": [62.49, 7.675],
+    "segment": 15289688
+  },
+  "10038": {
+    "name": "Gotthard Pass",
+    "top": [46.559, 8.562],
+    "start": [46.5285, 8.6105],
+    "segment": 1410659
+  },
+  "10039": {
+    "name": "Norton Summit",
+    "top": [-34.9225, 138.7255],
+    "start": [-34.9135, 138.674],
+    "segment": 1013950
+  },
+  "10040": {
+    "name": "Hardknott Pass",
+    "top": [54.40283, -3.18557],
+    "start": [54.3995, -3.201],
+    "segment": 6677392
+  },
+  "10041": {
+    "name": "Poggio",
+    "top": [43.82812, 7.81555],
+    "start": [43.813, 7.83],
+    "segment": 626919
+  },
+  "10042": {
+    "name": "Oude Kwaremont",
+    "top": [50.7686, 3.53063],
+    "start": [50.78099, 3.5257],
+    "segment": 1092383
+  },
+  "10043": {
+    "name": "Cauberg",
+    "top": [50.8584, 5.82194],
+    "start": [50.86248, 5.82956],
+    "segment": 642136
+  },
+  "10044": {
+    "name": "Côte de la Redoute",
+    "top": [50.49227, 5.69953],
+    "start": [50.48374, 5.70347],
+    "segment": 1269095
+  },
+  "10045": {
+    "name": "Mûr De Bretagne",
+    "top": [48.22746, -2.99801],
+    "start": [48.21065, -2.99411],
+    "segment": 674937
+  },
+  "10046": {
+    "name": "Hautacam",
+    "top": [42.97626, -0.01004],
+    "start": [43.00397, -0.06676],
+    "segment": 669129
+  },
+  "10047": {
+    "name": "Col de la Croix Saint-Robert",
+    "top": [45.56411, 2.83599],
+    "start": [45.56776, 2.81357],
+    "segment": 672444
+  },
+  "10048": {
+    "name": "Col de la Madeleine",
+    "top": [45.43489, 6.37552],
+    "start": [45.37584, 6.32381],
+    "segment": 7503703
+  },
+  "10049": {
+    "name": "Mur de Huy",
+    "top": [50.51415, 5.24963],
+    "start": [50.51661, 5.24181],
+    "segment": 617076
+  },
+  "10050": {
+    "name": "Koppenberg",
+    "top": [50.81085, 3.57949],
+    "start": [50.8128, 3.5722],
+    "segment": 19452499
+  },
+  "10051": {
+    "name": "Paterberg",
+    "top": [50.78206, 3.54888],
+    "start": [50.78267, 3.54406],
+    "segment": 640400
+  },
+  "10052": {
+    "name": "Alto de Patios",
+    "top": [4.66525, -74.01119],
+    "start": [4.669, -74.04262],
+    "segment": 8024836
+  },
+  "10053": {
+    "name": "Col de la Croix de Fer",
+    "top": [45.22749, 6.20347],
+    "start": [45.12814, 6.0457],
+    "segment": 37857789
+  },
+  "10054": {
+    "name": "Col du Télégraphe",
+    "top": [45.20265, 6.4447],
+    "start": [45.21558, 6.47474],
+    "segment": 616079
+  },
+  "10055": {
+    "name": "Col du Galibier (Valloire)",
+    "top": [45.06419, 6.40793],
+    "start": [45.16541, 6.43031],
+    "segment": 5329954
+  },
+  "10056": {
+    "name": "Col de Sarenne",
+    "top": [45.08743, 6.14903],
+    "start": [45.04763, 6.14103],
+    "segment": 683482
+  },
+  "_hinweis": "Gipfel (top) und, wo bekannt, Start (start) je Portal-Straße, [Breite, Länge], von Hand ungefähr festgelegt (Seite nach Zwifts Länge und Höhenmetern). segment: Strava-Segment der echten Strecke (von zwiftinsider.com); wo es Zwifts Kurve genau entspricht, sind start und top dessen Anfang und Ende. Ohne start sucht tools/make-portal-osm.mjs den Start selbst. Ob es passt, prüft der Formvergleich mit Zwifts Kurve. top null: erfundener Anstieg oder unbekannt, ohne Karte."
+}

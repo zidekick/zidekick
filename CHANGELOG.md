@@ -6,6 +6,58 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.6.0
+
+- Neu: Climb Portal. Fährst du durchs Portal, zeigt das Navi den Anstieg als eigene Strecke: Name
+  mit „Portal“, Kilometer und Höhenmeter bis zum Zielbogen, Höhenprofil, deine Lage am Berg. Nach
+  dem Umdrehen die Abfahrt, zurück in der Welt wieder die Route. Strecke und Höhen kommen aus Zwifts
+  Daten auf dem PC (alle 57 Portal-Anstiege). Abbiegehinweise, Routenangebote und Automatik sind im
+  Portal aus.
+- Neu: Karten für Portal-Anstiege aus OpenStreetMap (alle 55 Anstiege, u. a. Col du Télégraphe, Tourmalet, Stelvio, Trollstigen, Galibier, Puy de Dôme, Madone, Couillole, Mt. Fuji, Mt. Hamilton, Croix de Fer, Madeleine, Sarenne, Hautacam, Aspin, Sa Calobra, Poggio, Old La Honda und die Klassiker-Hügel in Flandern und den Ardennen), im Stil der übrigen Karten und nach Norden
+  ausgerichtet (Straßen, Wald, Wiesen, Wasser, Orte, Gipfel). ZIDEKICK legt sie auf dem eigenen
+  Rechner auf Zwifts Strecke; passt sie nicht sicher, gibt es den Anstieg ohne Karte. Den Anstieg
+  selbst zeichnet das Navi aus Zwifts Kurve; die OSM-Fassung derselben Straße, die oft einige Meter
+  daneben liegt, ist ausgeblendet. Damit die Karte die richtige Straße zeigt, folgt das Werkzeug
+  der echten Strecke des Anstiegs (öffentliches VeloViewer-Segment, nur beim Bauen gelesen) und
+  nimmt nur Anpassungen mit Zwifts Händigkeit (gespiegelt), nie ein Spiegelbild einer anderen
+  Straße. Zwift hat viele Anstiege nur ungefähr nachgebaut (z. B. Tourmalet: gleiche Länge und
+  Höhenmeter, Kehren aber bis 1 km versetzt); im Portal zeigt Zwift ohnehin nur ein buntes Band ohne
+  Landschaft. Deshalb zieht das Navi jede Karte wie ein Gummituch auf Zwifts Linie: Orte, Abzweigungen
+  und Wald liegen dann an der richtigen Stelle des Anstiegs, Hinweis „an Zwifts Strecke angepasst“.
+  Die Straße ist dabei immer belegt (Segment, Zwifts Form oder Höhenprofil); ist das
+  Segment kürzer als Zwifts Anstieg (Cheddar Gorge, Col du Rosier), verlängert das Werkzeug es entlang der Straße.
+  Gibt es kein passendes Segment (Stelvio, Trollstigen, Puy Mary, Hollywood Sign), wählt das Werkzeug die
+  Straße über das Höhenprofil: Geländehöhen aus dem Copernicus-Höhenmodell (Open-Meteo, nur beim Bauen)
+  werden mit Zwifts Höhenverlauf verglichen. Diese Karten zeigen außer Zwifts Strecke keine Straßen. Passt
+  keine Straße eindeutig (La Turbie + Col d'Èze, Norton Summit), liegt die Karte nach dem ähnlichsten Profil
+  ungefähr; Wald, Wasser und Orte können dann etwas versetzt sein.
+  Werkzeug tools/make-portal-osm.mjs für weitere Anstiege. Kartendaten © OpenStreetMap-Mitwirkende, ODbL 1.0
+  (karten/portal/LIZENZ.md).
+- Zufahrt „Climb Portal - Mont Saint-Michel“ (Frankreich) führt jetzt bis ans Portal. Bisher lief
+  sie in Zwifts Daten an der Abzweigung vorbei, und auf den letzten 300 m hieß es „abseits“. Für
+  Watopia ist die Stelle des Portals noch nicht vermessen.
+- Navi: Wechselt die Route schnell hintereinander, kann eine noch ladende ältere Karte die neue
+  nicht mehr überdecken. Lädt eine Route länger als zwei Sekunden (langsames WLAN), beginnt das
+  Laden nicht mehr bei jeder Meldung von vorn.
+
+- Planer: keine unnötige Wende mehr an Stellen, wo Zwift zwei Straßen genau übereinanderlegt (an
+  Überleitungen, in Watopia etwa zwischen den Straßen 93 und 77). Rastete ein Wegpunkt dort auf der
+  Straße ein, die hinter der Überleitung endet, plante der Planer eine Wende und einen Umweg, obwohl
+  die Straße weiterführt. Jetzt nimmt er an solchen Wegpunkten dieselbe Stelle auf der anderen
+  Straße. Gespeicherte Routen ohne Wende bleiben unverändert.
+
+- Automatik: Folgen zwei Kreuzungen dicht aufeinander, wird die zweite nicht mehr übersprungen. Zwift
+  ließ das Abbiegefenster der ersten manchmal noch kurz offen. Die Automatik hielt es für das der
+  zweiten, drückte zu früh und an der zweiten Kreuzung gar nicht mehr. So geschehen in Makuri
+  (Straße 6, Abzweigung Richtung Farmland). Jetzt wartet sie auf das Fenster der zweiten Kreuzung.
+
+- Navi: Abbiegehinweis und Pfeil auf der Karte jetzt auch, wenn die Route an einer Kreuzung auf ihrer
+  Straße bleibt (meist „Geradeaus“). Bisher gab es dort keinen Hinweis. Auf der Karte sah es dann
+  manchmal nach Abbiegen aus, obwohl es weitergeht.
+
+- Steuerung: „Karte öffnen“ und „Routenplaner“ öffnen sich in einem eigenen Tab, die Steuerung
+  bleibt offen. Ein zweiter Klick holt denselben Tab wieder nach vorn, statt einen weiteren zu öffnen.
+
 ## 0.5.1 – 2026-12-05
 
 - Planer und Navi: Straßen, die Zwift als Bezier-Kurve hinterlegt (etwa Watopias Küstenstraße, viele

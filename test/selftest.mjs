@@ -76,6 +76,14 @@ if (route) {
     }
     console.log(`Routenplaner: ${ok}/${n} Rundkurse passend nachgeplant, ohne Weg: ${none}`);
     check(n === 0 || (none === 0 && ok / n > 0.85), 'Routenplaner findet Zwift-Rundkurse nicht wieder');
+    // Watopia: Straße 93 liegt hinter ihrer Überleitung auf 77 noch 70 m genau auf 77. Ein Wegpunkt
+    // dort darf keine Wende erzwingen, der Planer nimmt dieselbe Stelle auf 77 (wie Route „wende?“).
+    const w1 = db.byWorld.get(1) || [];
+    if (w1.length) {
+        const res = planRoute(w1, [{road: 93, rt: 0.544492}, {road: 93, rt: 0.178937}, {road: 77, rt: 0.443114}]);
+        console.log(`Routenplaner, deckungsgleiche Straßen: ${res.error || `${(res.distance / 1e5).toFixed(2)} km, ${res.uturns.length}× wenden`}`);
+        check(!res.error && res.uturns.length === 0 && res.distance < 120000, 'Routenplaner wendet auf deckungsgleicher Straße');
+    }
 }
 // Eigene Route im Navi: Wegpunkte entlang einer Watopia-Runde mit Kreuzungen als Runde planen, als
 // Navi-Route aufbereiten und mit Straßenangaben (wie von Zwift) abfahren. Positionsbestimmung und
