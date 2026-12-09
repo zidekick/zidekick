@@ -380,6 +380,22 @@ export function markerTurn(wr, road, rt, fwd, takenRoad, L) {
     return w || 'geradeaus';
 }
 
+// Richtung, wenn die Route an einer Abzweigung auf ihrer Straße bleibt: Zwifts eigene Abbiegeart für das
+// Weiterfahren, wenn die Kreuzungstabelle sie kennt; sonst nach dem Winkel (meist „geradeaus“).
+function stayTurn(g, road, rt, fwd, p0, p1, p2) {
+    const L = g.roadLen.get(road) || 1, tol = 4000 / L;
+    for (const m of g.wr?.markers || []) {
+        if (m.road !== road || m.fwd !== fwd) continue;
+        const near = x => Math.abs(mod1(x - rt + 0.5) - 0.5) <= tol;
+        if (!(near(m.win[0]) || near(m.win[1]) || (rt >= m.win[0] && rt <= m.win[1]))) continue;
+        const o = m.opts.find(x => x.to === road);
+        if (o && KIND_WORD[o.kind]) return KIND_WORD[o.kind];
+    }
+    const vin = [p1.x - p0.x, p1.z - p0.z], vout = [p2.x - p1.x, p2.z - p1.z];
+    const deg = Math.atan2(vin[0] * vout[1] - vin[1] * vout[0], vin[0] * vout[0] + vin[1] * vout[1]) * 180 / Math.PI;
+    return deg > 35 ? 'rechts' : deg < -35 ? 'links' : 'geradeaus';
+}
+
 function branchTurn(g, road, rt, fwd, takenRoad, vin, vout) {
     const ang = v => Math.atan2(vin[0] * v[1] - vin[1] * v[0], vin[0] * v[0] + vin[1] * v[1]); // > 0: rechts
     const a = ang(vout), deg = a * 180 / Math.PI;
@@ -481,6 +497,32 @@ function guideHint(routes, route, state, track, setProfile, setWay = () => {}) {
                 while (j < ci && t0.fwd[j + 1] === t0.fwd[pi]) j++;
                 const sJ = s - 1000 + Math.max(0, Math.min(1000, t0.d[j] - prev.d));
                 return {kind: 'turn', turn: 'wenden', in: Math.round(sJ / 100), path: null};
+            }
+            // Die Route bleibt auf ihrer Straße, aber eine andere zweigt ab: Auch hier ein Hinweis (meist
+            // „geradeaus“). Auf der Karte sah es sonst manchmal nach Abbiegen aus, obwohl es weitergeht.
+            if (r0 === r1 && t0 === t1 && ci > pi) {
+                const fw = segDir(t0.t, pi, ci);
+                const br = (g.byFrom.get(`${r0}|${fw}`) || []).filter(tr => tr.toRoad !== r0);
+                for (let j = pi; br.length && j < ci; j++) {
+                    const a = mod1(t0.t[j]), b = mod1(t0.t[j + 1]);
+                    const span = fw ? mod1(b - a) : mod1(a - b);
+                    if (span <= 0 || span > 0.5) continue;
+                    const hit = br.find(tr => (fw ? mod1(tr.fromRt - a) : mod1(a - tr.fromRt)) < span);
+                    if (!hit) continue;
+                    const f = (fw ? mod1(hit.fromRt - a) : mod1(a - hit.fromRt)) / span;
+                    const dj = t0.d[j] + f * (t0.d[j + 1] - t0.d[j]);
+                    const sJ = s - 1000 + Math.max(0, Math.min(1000, dj - prev.d));
+                    // Verlässt die Route die Straße kurz danach doch, gehört die Abzweigung zu diesem Wechsel
+                    // (Zwifts Kreuzungspunkt liegt oft einige Meter vor dem Straßenwechsel der Route; Makuri,
+                    // Straße 6 nach Farmland: 20 m). Dann gilt der Hinweis des Wechsels, nicht „geradeaus“.
+                    const q4 = at(sJ + 4000), i4 = idx(q4.track, q4.d);
+                    if (q4.track.road[i4] !== r0 || q4.track.fwd[i4] !== t0.fwd[j]) break;
+                    const P = k => { const q = at(k); return pointAt(q.track, q.d); };
+                    const turn = stayTurn(g, r0, hit.fromRt, fw, P(sJ - 5000), P(sJ), P(sJ + 3000));
+                    const path = [];
+                    for (let k = sJ - 500; k <= sJ + 15000; k += 1000) { const p = P(k); path.push(Math.round(p.x), Math.round(p.z)); }
+                    return {kind: 'turn', turn, in: Math.round(sJ / 100), path};
+                }
             }
             if (r0 !== r1) {
                 // Genaue Stelle des Straßenwechsels, damit Richtung und Entfernung nicht springen

@@ -393,6 +393,26 @@ bestätigen.
   Routendaten auf Dezimeter überein, auch auf Straßen, über die keine Route führt. Die Steigung
   unten rechnet dort ebenfalls mit diesem Weg.
 
+## Climb Portal
+
+Fährst du durch Zwifts Climb Portal, schaltet das Navi von selbst auf den Anstieg um. Oben steht
+dann „Portal“ beim Namen, dazu die Kilometer und Höhenmeter bis zum Zielbogen, darunter das
+Höhenprofil. Nach dem Umdrehen zeigt es die Abfahrt, zurück in der Welt wieder die Route.
+Strecke und Höhen liest ZIDEKICK aus Zwifts Daten auf dem PC.
+
+Für die Anstiege (alle 55, u. a. Col du Télégraphe, Tourmalet, Stelvio, Trollstigen, Galibier, Puy de Dôme, Madone, Couillole, Mt. Fuji, Mt. Hamilton, Croix de Fer, Madeleine, Sarenne, Hautacam, Aspin, Sa Calobra, Poggio, Old La Honda und die Klassiker-Hügel in Flandern und den Ardennen) gibt es eine Karte aus **OpenStreetMap** im Stil der übrigen Karten,
+nach Norden ausgerichtet, mit Straßen, Wald, Wasser, Orten und Gipfeln. ZIDEKICK legt sie auf dem
+eigenen Rechner auf Zwifts Strecke. Weil Zwift viele Anstiege nur ungefähr nachgebaut hat (etwa den
+Tourmalet) und im Portal ohnehin nur ein buntes Band zeigt, wird jede Karte wie ein Gummituch auf Zwifts
+Linie gezogen, damit Orte und Abzweigungen an der richtigen Stelle des Anstiegs liegen; der Hinweis unten rechts sagt dann „an Zwifts Strecke angepasst“. Wurde die Straße nur über das
+Höhenprofil gefunden (etwa beim Stelvio), zeigt die Karte außer Zwifts Strecke keine weiteren Straßen.
+Passt die Strecke nicht sicher, zeigt das Navi lieber nur den
+Anstieg ohne Karte. Kartendaten: © OpenStreetMap-Mitwirkende, ODbL 1.0
+([karten/portal/LIZENZ.md](karten/portal/LIZENZ.md)).
+
+Die Zufahrt in Frankreich führt jetzt bis ans Portal. Für Watopia ist die Stelle des Portals noch
+nicht vermessen.
+
 ## Fahrtzeit und Durchschnittswerte
 
 - Oben rechts steht mit Stoppuhrsymbol die Zeit der ganzen Fahrt (h:mm:ss), aus Zwifts Zähler seit
@@ -546,3 +566,8 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
 
 ZIDEKICK ist freie Software unter der [MIT-Lizenz](LICENSE): Nutzen, Ändern und Weitergeben ist
 erlaubt, solange der Lizenzhinweis erhalten bleibt. Es gibt keine Gewähr.
+
+Die Kartendaten der Climb-Portal-Anstiege in `karten/portal/` stammen von OpenStreetMap
+(© OpenStreetMap-Mitwirkende) und stehen unter der
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), siehe
+[karten/portal/LIZENZ.md](karten/portal/LIZENZ.md).

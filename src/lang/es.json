@@ -345,5 +345,9 @@
  "Diesen Ordner gibt es nicht: {dir}": "Esta carpeta no existe: {dir}",
  "In {dir} liegt weder Zwifts Log.txt noch Zwifts Programm ({sub}).": "En {dir} no está ni el Log.txt de Zwift ni el programa de Zwift ({sub}).",
  "Ordner angeben": "Indicar la carpeta",
- "Gefahrene Höhenmeter dieser Fahrt": "Desnivel acumulado de esta salida"
+ "Gefahrene Höhenmeter dieser Fahrt": "Desnivel acumulado de esta salida",
+ "Mitwirkende": "colaboradores",
+ "an Zwifts Strecke angepasst": "ajustado al recorrido de Zwift",
+ "Abfahrt": "Descenso",
+ "Hm": "m desnivel"
 }

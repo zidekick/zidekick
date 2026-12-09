@@ -30,7 +30,7 @@ export function zwiftInstallDir() {
 }
 export function setZwiftInstall(dir) { chosenInstall = dir || null; loaded.clear(); }
 
-function parseRoadXml(xml) {
+export function parseRoadXml(xml) {
     const roads = [], junctions = [], markers = [];
     for (const m of xml.matchAll(/<road>([\s\S]*?)<\/road>/g)) {
         const b = m[1], num = tag => { const v = b.match(new RegExp(`<${tag}>([^<]*)</${tag}>`)); return v ? +v[1] : null; };

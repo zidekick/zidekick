@@ -345,5 +345,9 @@
  "Diesen Ordner gibt es nicht: {dir}": "Questa cartella non esiste: {dir}",
  "In {dir} liegt weder Zwifts Log.txt noch Zwifts Programm ({sub}).": "In {dir} non c’è né il Log.txt di Zwift né il programma di Zwift ({sub}).",
  "Ordner angeben": "Indica la cartella",
- "Gefahrene Höhenmeter dieser Fahrt": "Dislivello accumulato in questa uscita"
+ "Gefahrene Höhenmeter dieser Fahrt": "Dislivello accumulato in questa uscita",
+ "Mitwirkende": "collaboratori",
+ "an Zwifts Strecke angepasst": "adattato al percorso di Zwift",
+ "Abfahrt": "Discesa",
+ "Hm": "m disl."
 }

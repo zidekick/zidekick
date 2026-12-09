@@ -378,6 +378,25 @@ address and confirm the browser warning.
   from Zwift’s road network and match the route data to the decimetre, also on roads no route
   uses. The gradient at the bottom uses that way as well.
 
+## Climb Portal
+
+When you ride through Zwift's Climb Portal, the navi switches to the climb by itself. The top
+shows "Portal" next to the name, with the kilometres and metres of climbing to the finish arch,
+and the elevation profile below. After turning around it shows the descent, and back in the
+world the route again. ZIDEKICK reads the course and heights from Zwift's data on the PC.
+
+The climbs (all 55, including Col du Télégraphe, Tourmalet, Stelvio, Trollstigen, Galibier, Puy de Dôme, Madone, Couillole, Mt. Fuji, Mt. Hamilton, Croix de Fer, Madeleine, Sarenne, Hautacam, Aspin, Sa Calobra, Poggio, Old La Honda and the classics hills in Flanders and the Ardennes) get a map from **OpenStreetMap** in the style of the other maps, north up, with
+roads, forest, water, towns and peaks. ZIDEKICK fits it onto Zwift's course on your own computer.
+Because Zwift rebuilt many climbs only roughly (such as the Tourmalet) and shows only a coloured
+band inside the portal anyway, every map is stretched onto Zwift's line like a rubber sheet, so towns
+and junctions sit at the right point of the climb; the note in the corner then says “fitted to Zwift’s road”. Where the road was found only from the elevation
+profile (such as the Stelvio), the map shows no roads other than Zwift's course.
+If the course does not match reliably, the navi shows the climb without a map. Map data:
+© OpenStreetMap contributors, ODbL 1.0 ([karten/portal/LIZENZ.md](karten/portal/LIZENZ.md)).
+
+The lead-in in France now runs all the way to the portal. The portal location in Watopia has not
+been measured yet.
+
 ## Ride time and averages
 
 - At the top right, next to a stopwatch icon, is the time of the whole ride (h:mm:ss), from
@@ -530,3 +549,8 @@ correct.
 
 ZIDEKICK is free software under the [MIT License](LICENSE): you may use, change and share it as
 long as the license notice is kept. There is no warranty.
+
+The map data for the Climb Portal climbs in `karten/portal/` comes from OpenStreetMap
+(© OpenStreetMap contributors) and is licensed under the
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see
+[karten/portal/LIZENZ.md](karten/portal/LIZENZ.md).

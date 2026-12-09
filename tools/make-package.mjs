@@ -70,7 +70,7 @@ fs.rmSync(ZIP, {force: true});
 fs.mkdirSync(OUT, {recursive: true});
 
 const copy = (rel, to = rel) => fs.cpSync(path.join(ROOT, rel), path.join(OUT, to), {recursive: true});
-for (const rel of ['src', 'public', 'package.json', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) copy(rel);
+for (const rel of ['src', 'public', 'karten', 'package.json', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) copy(rel);
 
 // Vorgaben aus dem eigenen data/: gelernte Lagen der Wertungen und Startpunkte der Zwift-Routen (keine
 // persönlichen Angaben, nur Straße und Stelle) sowie eine Beispielroute für den Planer. ZIDEKICK liest

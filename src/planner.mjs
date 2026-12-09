@@ -145,6 +145,72 @@ function leg(c, from, dirs, to, maxCost = Infinity) {
 
 const dirsAt = (c, road) => [true, false].filter(f => allowed(c, road, f));
 
+// Wie leg, aber von einer Stelle in einer Richtung zu mehreren Zielen auf einmal (dieselbe Stelle auf
+// deckungsgleichen Straßen). Ergebnis: Map "Zielindex|Ankunftsrichtung" -> {pieces, cost}. Sucht nur
+// bis „bester Treffer + Wenden“: was teurer ankommt, schlägt nie den besten Treffer mit Wende danach.
+function legMulti(c, from, fwd, targets) {
+    const g = c.g, heap = new Heap(), best = new Map(), found = new Map();
+    let bound = Infinity;
+    heap.push({road: from.road, rt: from.rt, fwd, cost: 0, prev: null, piece: null});
+    while (heap.size) {
+        const q = heap.pop();
+        if (q.cost > bound) break;
+        targets.forEach((to, m) => {
+            if (q.road !== to.road) return;
+            const d = ahead(c, q.road, q.rt, to.rt, q.fwd);
+            if (d == null) return;
+            const key = `${m}|${q.fwd}`, cost = q.cost + d;
+            if (found.has(key) && found.get(key).cost <= cost) return;
+            found.set(key, {cost, node: q, last: {road: q.road, a: q.rt, fwd: q.fwd, len: d}});
+            bound = Math.min(bound, cost + UTURN_COST);
+        });
+        for (const tr of g.byFrom.get(`${q.road}|${q.fwd}`) || []) {
+            if (!usable(c, tr.toRoad) || !allowed(c, tr.toRoad, tr.toFwd)) continue;
+            const d = ahead(c, q.road, q.rt, tr.fromRt, q.fwd);
+            if (d == null) continue;
+            const cost = q.cost + d;
+            if (cost > bound) continue;
+            const key = `${tr.toRoad}|${tr.toFwd}|${Math.round(tr.toRt * 4000)}`;
+            if (best.has(key) && best.get(key) <= cost) continue;
+            best.set(key, cost);
+            heap.push({road: tr.toRoad, rt: tr.toRt, fwd: tr.toFwd, cost, prev: q, piece: {road: q.road, a: q.rt, fwd: q.fwd, len: d}});
+        }
+    }
+    const out = new Map();
+    for (const [key, f] of found) {
+        if (f.cost > bound) continue;
+        const pieces = [f.last];
+        for (let n = f.node; n && n.piece; n = n.prev) pieces.unshift(n.piece);
+        out.set(key, {pieces, cost: f.cost});
+    }
+    return out;
+}
+
+// Dieselbe Stelle auf anderen Straßen: Zwift legt an Überleitungen manchmal zwei Straßen auf längere
+// Stücke genau übereinander (z. B. Watopia 93 und 77). Ein Klick dort rastet auf eine davon ein; liegt
+// er hinter der Überleitung, ginge es auf dieser Straße nicht weiter und der Planer müsste wenden.
+const OVERLAP = 200; // höchstens 2 m auseinander: dieselbe Fahrbahn
+function sameSpot(c, w) {
+    const p = pointOn(c, w.road, w.rt), out = [{road: w.road, rt: w.rt}], cand = new Map();
+    for (const q of snapPoints(c)) {
+        if (q.road === w.road) continue;
+        const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+        if (d < 1000 ** 2 && !(cand.get(q.road)?.d <= d)) cand.set(q.road, {t: q.t, d});
+    }
+    for (const [road, {t}] of cand) {
+        let bt = t, bd = Infinity;
+        for (const step of [80, 8]) {
+            const s0 = sAt(c, road, bt);
+            for (let k = -10; k <= 10; k++) {
+                const tt = tAt(c, road, s0 + k * step), q = pointOn(c, road, tt), d = Math.hypot(q.x - p.x, q.z - p.z);
+                if (d < bd) { bd = d; bt = tt; }
+            }
+        }
+        if (bd <= OVERLAP) out.push({road, rt: bt});
+    }
+    return out;
+}
+
 // Weg aus Straßenstücken als Funktion "Stelle nach s cm"
 function trace(c, pieces) {
     let st = 0;
@@ -174,24 +240,51 @@ export function planRoute(routes, waypoints, {loop = false, exact = false} = {})
     const wps = waypoints.filter(w => w && g.roadLen.has(w.road));
     if (wps.length < 2) return {error: 'zu wenige Wegpunkte', distance: 0};
     const stops = loop ? [...wps, wps[0]] : wps;
-    const pieces = [], legs = [], uturns = [];
-    let dirs = dirsAt(c, wps[0].road), startFwd = null, at = 0;
-    for (let i = 0; i + 1 < stops.length; i++) {
-        let l = leg(c, stops[i], dirs, stops[i + 1]);
-        let uturn = false;
-        if (dirs.length === 1 && allowed(c, stops[i].road, !dirs[0])) {
-            // Wenden, wenn es nicht anders geht oder viel kürzer ist (Wegpunkt knapp hinter einem)
-            const other = leg(c, stops[i], [!dirs[0]], stops[i + 1], l ? l.cost - UTURN_COST : Infinity);
-            if (other) { l = other; uturn = true; }
+    // Wegpunkt für Wegpunkt der kürzeste Weg. Wenden zählt wie 3 km Umweg, kommt also nur, wenn es
+    // nicht anders geht oder viel kürzer ist (Wegpunkt knapp hinter einem). An Wegpunkten in keep
+    // bleiben alle Ankünfte (Stelle, Richtung) im Rennen und der nächste Abschnitt entscheidet mit.
+    const solve = (spots, keep = new Set()) => {
+        let states = spots[0].map((_, j) => ({j, fwd: null, cost: 0, prev: null}));
+        for (let i = 0; i + 1 < stops.length; i++) {
+            const next = new Map();
+            for (const st of states) {
+                const from = spots[i][st.j];
+                const departs = st.fwd == null ? dirsAt(c, from.road).map(f => [f, 0])
+                    : [[st.fwd, 0], ...(allowed(c, from.road, !st.fwd) ? [[!st.fwd, UTURN_COST]] : [])];
+                for (const [f, pen] of departs) for (const [key, l] of legMulti(c, from, f, spots[i + 1])) {
+                    const [m, endFwd] = key.split('|'), cost = st.cost + pen + l.cost;
+                    if (!(next.get(key)?.cost <= cost)) next.set(key, {j: +m, fwd: endFwd === 'true', cost, prev: st, l, uturn: pen > 0});
+                }
+            }
+            if (!next.size) return {failedLeg: i};
+            states = [...next.values()];
+            if (!keep.has(i + 1)) states = [states.reduce((a, b) => b.cost < a.cost ? b : a)];
         }
-        if (!l) return {error: `kein Weg zu Wegpunkt ${i + 2}`, failedLeg: i, distance: 0};
-        if (startFwd == null) startFwd = l.startFwd;
-        if (uturn) uturns.push({wp: i, s: Math.round(at), ...(({x, z}) => ({x: Math.round(x), z: Math.round(z)}))(pointOn(c, stops[i].road, stops[i].rt))});
-        legs.push({len: Math.round(l.cost), uturn});
-        pieces.push(...l.pieces);
-        at += l.cost;
-        dirs = [l.endFwd];
+        const chain = [];
+        for (let st = states.reduce((a, b) => b.cost < a.cost ? b : a); st.prev; st = st.prev) chain.unshift(st);
+        return {chain, uturns: chain.filter(st => st.uturn).length};
+    };
+    let spots = stops.map(w => [w]), sol = solve(spots);
+    if (sol.failedLeg != null) return {error: `kein Weg zu Wegpunkt ${sol.failedLeg + 2}`, failedLeg: sol.failedLeg, distance: 0};
+    // Muss an einem Wegpunkt gewendet werden: dort auch die andere Ankunftsrichtung und deckungsgleiche
+    // Straßen (sameSpot) prüfen. Nur dort, damit sich gespeicherte Routen sonst nicht ändern; anderswo
+    // könnte die zweite Straße zudem eine ungewollte Abkürzung öffnen.
+    if (sol.uturns) {
+        const at = new Set(sol.chain.flatMap((st, i) => st.uturn ? [i] : []));
+        spots = spots.map((s, i) => at.has(i) ? sameSpot(c, stops[i]) : s);
+        const alt = solve(spots, at);
+        if (alt.chain && alt.uturns < sol.uturns) sol = alt;
     }
+    const chain = sol.chain;
+    const pieces = [], legs = [], uturns = [];
+    const startFwd = chain[0].l.pieces[0].fwd;
+    let at = 0;
+    chain.forEach((st, i) => {
+        if (st.uturn) { const w = spots[i][st.prev.j], p = pointOn(c, w.road, w.rt); uturns.push({wp: i, s: Math.round(at), x: Math.round(p.x), z: Math.round(p.z)}); }
+        legs.push({len: Math.round(st.l.cost), uturn: st.uturn});
+        pieces.push(...st.l.pieces);
+        at += st.l.cost;
+    });
     // Zusammenhängende Stücke derselben Straße und Richtung zusammenfassen
     const merged = [];
     for (const p of pieces) {
