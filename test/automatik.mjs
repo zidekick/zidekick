@@ -47,6 +47,13 @@ const RIDES = [
         {at: '07:31:07', junction: '6|true|60000', soll: 'rechts',
             why: 'Kreuzung Richtung Farmland: erst in ihrem eigenen Fenster entscheiden'},
     ]},
+    // Dieselbe Fahrt im Laufmodus: Die Automatik arbeitet beim Laufen genauso (Zwift nimmt ← / → gleich an)
+    {name: 'makuri', run: true, route: 'Makuri IN&OUT Lauf', port: 8809, fixes: [
+        {at: '07:30:35', junction: '6|true|60000', skip: true},
+    ], way: [
+        {at: '07:31:07', junction: '6|true|60000', soll: 'rechts',
+            why: 'Kreuzung Richtung Farmland: erst in ihrem eigenen Fenster entscheiden'},
+    ]},
 ];
 
 const {check, abort, report} = checker('Automatik an Kreuzungen');
@@ -57,12 +64,13 @@ const base = j => String(j ?? '').replace(/#\d+(~weg)?$/, '');
 
 for (const ride of RIDES) {
     const fixture = path.join(ROOT, 'test', 'daten', `auto-${ride.name}.jsonl`);
-    const {route, autoOn, decisions} = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'daten', `auto-${ride.name}.json`), 'utf8'));
+    const {route: route0, autoOn, decisions} = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'daten', `auto-${ride.name}.json`), 'utf8'));
+    const route = ride.route || route0;
     const rows = readRows(fixture);
-    const T = `${route}: `;
+    const T = `${route}${ride.run ? ' (Laufen)' : ''}: `;
     let srv = null;
     try {
-        srv = await startReplay(fixture, ride.port);
+        srv = await startReplay(fixture, ride.port, ride.run ? ['--laufen'] : []);
         const {call, step} = srv;
         check((await call('/api/select', {own: ownIdOf(route)})).ok, T + 'eigene Route wählbar');
         // Automatik zur selben Zeit einschalten wie damals (vorher z. B. Anfahrt und Wende ohne Automatik)

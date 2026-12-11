@@ -349,5 +349,8 @@
  "Mitwirkende": "contributeurs",
  "an Zwifts Strecke angepasst": "adapté au tracé de Zwift",
  "Abfahrt": "Descente",
- "Hm": "m D+"
+ "Hm": "m D+",
+ "Statt {name} anzeigen:": "Afficher à la place de {name} :",
+ "Alle Werte stehen schon in der Leiste.": "Toutes les valeurs sont déjà affichées.",
+ "lange drücken: anderer Wert": "appui long : autre valeur"
 }

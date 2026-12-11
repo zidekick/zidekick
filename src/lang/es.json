@@ -349,5 +349,8 @@
  "Mitwirkende": "colaboradores",
  "an Zwifts Strecke angepasst": "ajustado al recorrido de Zwift",
  "Abfahrt": "Descenso",
- "Hm": "m desnivel"
+ "Hm": "m desnivel",
+ "Statt {name} anzeigen:": "Mostrar en lugar de {name}:",
+ "Alle Werte stehen schon in der Leiste.": "Todos los valores ya se muestran.",
+ "lange drücken: anderer Wert": "pulsación larga: otro valor"
 }

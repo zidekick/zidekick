@@ -144,7 +144,8 @@ The page `/steuerung` on the Zwift PC collects the settings:
   orange, Z6 red), cadence, heart rate, gear, gradient, climbing (metres climbed on this ride, the same value as in Zwift's FIT file). Set the order in the preview below: drag a
   tile left or right with your finger or mouse. W/kg and % FTP use weight and FTP from your
   Zwift profile (re-read every 10 minutes). Speed, power, W/kg and heart rate show the average (Ø)
-  after a tap. Optionally a thin **draft bar** below the bar. Zwift sends the power saved in watts;
+  after a tap. It also works right in the navigator: a long press on a tile (right-click on a PC)
+  lists the values not currently in the bar; tap one to replace the tile. Optionally a thin **draft bar** below the bar. Zwift sends the power saved in watts;
   the bar takes the speed out, so full draft also shows as full in a slow group. Applies to all
   devices.
 - **My routes:** the routes saved in the planner, sortable as in the planner (the choice applies
@@ -231,7 +232,7 @@ Running is chosen in the control panel. It is the same server and the same addre
 - Button “Heading up” / “Overview”; pace (min/km) instead of speed; power and gear are left out.
 - Only running and mixed routes are offered (Zwift’s `sportType` 2 or 3, or a name “… Run”). The
   ways to them use all roads you are allowed to run on.
-- Auto-steer is not available for running yet; tapping ← and → still works.
+- Auto-steer works for running just as for cycling; branches onto bike-only roads do not count there.
 - The log goes to `data/lauf.jsonl` instead of `data/fahrt.jsonl`.
 - `ZIDEKICK Run starten.cmd` (or `npm run laufen`) still exists: it starts straight in running mode on
   port 8788 (on the home network `https://…:9444`), for example for a separate app shortcut on

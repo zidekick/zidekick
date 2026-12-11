@@ -148,7 +148,9 @@ Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
   Z5 orange, Z6 rot), Trittfrequenz, Puls, Gang, Steigung, Höhenmeter (gefahren in dieser Fahrt, derselbe Wert wie in Zwifts FIT-Datei). Die Reihenfolge legst du in der Vorschau
   darunter fest: Kachel mit Finger oder Maus nach links oder rechts ziehen. W/kg und % FTP rechnen mit Gewicht und
   FTP aus deinem Zwift-Profil (alle 10 Minuten neu gelesen). Tempo, Leistung, W/kg und Puls zeigen
-  nach einem Tipp den Durchschnitt (Ø). Dazu wahlweise ein schmaler **Windschatten-Balken** unter der
+  nach einem Tipp den Durchschnitt (Ø). Direkt im Navi geht es auch: Ein langer Druck auf eine Kachel
+  (am PC Rechtsklick) zeigt die Werte, die gerade nicht in der Leiste stehen; ein Tipp darauf ersetzt
+  die Kachel. Dazu wahlweise ein schmaler **Windschatten-Balken** unter der
   Leiste. Zwift liefert dafür die gesparte Leistung in Watt; der Balken rechnet das Tempo heraus, damit
   voller Windschatten auch in einer langsamen Gruppe voll angezeigt wird. Gilt für alle Geräte.
 - **Meine Routen:** die im Planer gespeicherten Strecken, sortierbar wie im Planer (die Wahl gilt
@@ -238,7 +240,7 @@ Laufen wählt man in der Steuerung. Es ist derselbe Server, die Adresse bleibt g
   entfallen.
 - Angeboten werden nur Lauf- und gemischte Routen (Zwifts `sportType` 2 oder 3, oder Name „… Run“).
   Die Wege dorthin führen über alle Straßen, auf denen man laufen darf.
-- Die Abbiegeautomatik gibt es beim Laufen vorerst nicht; ← und → per Tipp bleiben.
+- Die Abbiegeautomatik arbeitet beim Laufen wie beim Rad; Abzweigungen auf reine Radstraßen zählen dort nicht.
 - Die Mitschrift geht nach `data/lauf.jsonl` statt `data/fahrt.jsonl`.
 - `ZIDEKICK Run starten.cmd` (oder `npm run laufen`) gibt es weiter: Es startet gleich im Laufmodus auf
   Port 8788 (im Heimnetz `https://…:9444`), etwa für eine eigene App-Verknüpfung am Handy. Nie zwei

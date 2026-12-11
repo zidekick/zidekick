@@ -3,8 +3,8 @@
 // Frankreich (Abzweigung Ventoux Summit / Balloon Field) ging die Route geradeaus weiter, Zwift bot
 // ['left_turn', 'straight'] an, das Navi drückte aber ← und Zwift bog nach Balloon Field ab.
 // Aufruf: node test/abbiegeart.mjs
-import {worldRoads} from '../src/worldroads.mjs';
-import {decideWay, byKind} from '../src/autosteer.mjs';
+import {worldRoads, setRunning} from '../src/worldroads.mjs';
+import {decideWay, byKind, junctionAt} from '../src/autosteer.mjs';
 import {checker} from './replay.mjs';
 
 const {check, report} = checker('Abbiegeart');
@@ -31,5 +31,28 @@ for (let w = 1; w <= 17; w++) {
     }
 }
 check(n > 1000 && bad === 0, 'alle Kreuzungen mit eindeutiger Abbiegeart von links nach rechts geordnet', `${n} Kreuzungen, ${bad} falsch`);
+
+// Abzweigungen auf reine Laufwege (Watopia „Run Path“, „May Field“): Auf dem Rad bietet Zwift dort keine
+// Wahl an. Die Tabelle darf dann kein Fenster melden, sonst drückte die Automatik ins Leere und meldete
+// „nicht angenommen“ (Fahrt auf „Quick“ vom 11.12.2026). Beim Laufen bleiben sie Kreuzungen.
+const RUNWAYS = [
+    [{roadId: 0, roadTime: 0.378, forward: true}, 'Straße 0 → Run Path (52)'],
+    [{roadId: 0, roadTime: 0.97, forward: true}, 'Straße 0 → Run Path (51)'],
+    [{roadId: 1, roadTime: 0.025, forward: true}, 'Straße 1 → May Field (104)'],
+    [{roadId: 1, roadTime: 0.07, forward: false}, 'Straße 1 → May Field (100)'],
+];
+const w1 = worldRoads(1);
+for (const [st, name] of RUNWAYS) {
+    const j = junctionAt(w1, st);
+    check(!j || !j.zt.length, `Rad: kein Fenster an ${name}`, JSON.stringify(j));
+}
+setRunning(true);
+for (const [st, name] of RUNWAYS) {
+    const j = junctionAt(w1, st);
+    check(j?.zt.length === 2, `Laufen: Fenster an ${name}`, JSON.stringify(j));
+}
+setRunning(false);
+// Echte Rad-Abzweigung daneben bleibt (KOM / KOM Bypass)
+check(junctionAt(w1, {roadId: 0, roadTime: 0.13, forward: true})?.zt.length === 2, 'Rad: Fenster an KOM / KOM Bypass');
 
 report();
