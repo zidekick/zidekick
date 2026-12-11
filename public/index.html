@@ -146,11 +146,23 @@
     font-variant-numeric: tabular-nums; white-space: nowrap; }
   .nums .total { color: var(--muted); }
   .nums .total b { color: var(--text); }
+  /* Eine Zeile: reicht die Breite nicht (Handy, Climb Portal mit Höhenmetern), fällt „Gesamt“ weg */
+  .nums > span { white-space: nowrap; }
+  .nums.tight .total { display: none; }
   .stat { flex: 0 1 auto; min-width: 0; padding: 2px 4px; text-align: center; }
   .stat span { display: none; } /* Beschriftung bleibt im Quelltext, Einheit genügt zum Erkennen */
   .stat b { font-size: clamp(1.05rem, 5.4vw, 1.6rem); font-weight: 750; letter-spacing: -.02em; color: #ffffff; }
   .stat b small { font-size: .5em; font-weight: 650; margin-left: 2px; letter-spacing: .02em; opacity: .85; text-transform: uppercase; }
   .stat + .stat { border-left: 1px solid rgba(255, 255, 255, .14); }
+  /* Langer Druck auf eine Kachel: Liste der übrigen Werte (kein Textmarkieren, kein Handy-Menü) */
+  .stat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  #hudPick { position: absolute; z-index: 30; min-width: 150px; max-width: calc(100% - 16px); padding: 6px; border-radius: 12px;
+    background: rgba(38, 52, 66, .96); color: #ffffff; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); display: flex; flex-direction: column; gap: 2px; }
+  #hudPick[hidden] { display: none; }
+  #hudPick p { margin: 2px 10px 4px; font-size: .78rem; color: #a9b4bf; }
+  #hudPick button { font: inherit; font-size: .95rem; color: inherit; background: none; border: 0; border-radius: 8px; min-height: 44px;
+    padding: 8px 12px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #hudPick button:hover, #hudPick button:focus-visible { background: rgba(255, 255, 255, .14); outline: none; }
   .stats[hidden] { display: none; }
   /* % FTP: Zone als farbiges Kästchen hinter der Zahl, Farben wie in Zwift (Z1 grau … Z6 rot) */
   .stat b i.zone { font-style: normal; font-size: .5em; font-weight: 750; margin-left: 4px; padding: 1px 4px; border-radius: 4px;
@@ -398,10 +410,11 @@ const HUD_TILES = {speed: 'sSpeed', power: 'sPower', wkg: 'sWkg', ftp: 'sFtp', c
 const hudEls = Object.fromEntries(Object.entries(HUD_TILES).map(([k, id]) => [k, $(id) && $(id).parentNode]).filter(([, el]) => el));
 for (const id of Object.values(HUD_TILES)) if ($(id)) offPage[id] = $(id);
 let hudKey = '';
+let hudNow = null; // geltende HUD-Einstellung (für die Auswahl per langem Druck)
 function applyHud(h) {
     const key = JSON.stringify(h || {});
     if (key === hudKey) return;
-    hudKey = key;
+    hudKey = key; hudNow = h || null; closeHudPick();
     const bar = document.querySelector('main > .stats'), want = h ? h.fields : Object.keys(HUD_TILES);
     for (const el of Object.values(hudEls)) el.remove();
     const tiles = want.filter(k => hudEls[k]); // Reihenfolge aus der Steuerung
@@ -436,8 +449,8 @@ function paintAvgBtns() {
         span.textContent = (showAvg[k] ? 'Ø ' : '') + span.dataset.label;
         b.setAttribute('aria-pressed', String(!!showAvg[k]));
         const of = RUN ? tx('des Laufs', 'of the run') : tx('der Fahrt', 'of the ride');
-        b.title = showAvg[k] ? tx('Durchschnitt {of} – tippen für den aktuellen Wert', 'Average {of} – tap for the current value', {of})
-            : tx('Tippen für den Durchschnitt {of}', 'Tap for the average {of}', {of});
+        b.title = (showAvg[k] ? tx('Durchschnitt {of} – tippen für den aktuellen Wert', 'Average {of} – tap for the current value', {of})
+            : tx('Tippen für den Durchschnitt {of}', 'Tap for the average {of}', {of})) + ' · ' + tx('lange drücken: anderer Wert', 'long press: other value');
     }
 }
 for (const b of document.querySelectorAll('.avgBtn')) b.addEventListener('click', () => {
@@ -447,6 +460,66 @@ for (const b of document.querySelectorAll('.avgBtn')) b.addEventListener('click'
     if (st) onStatus(st, true);
 });
 paintAvgBtns();
+
+// Langer Druck (oder Rechtsklick) auf eine Kachel: die Werte, die gerade nicht in der Leiste stehen, zur
+// Auswahl; ein Tipp darauf ersetzt die Kachel. Gespeichert wie in der Steuerung (gilt für alle Geräte).
+// Ein kurzer Tipp bleibt, wie er war (Tempo, Leistung, W/kg, Puls: Durchschnitt).
+const LONG_MS = 500, hudBar = document.querySelector('main > .stats');
+const hudPick = document.createElement('div');
+hudPick.id = 'hudPick'; hudPick.hidden = true; hudPick.setAttribute('role', 'menu');
+document.querySelector('main').appendChild(hudPick);
+const tileKey = el => Object.keys(hudEls).find(k => hudEls[k] === el);
+const tileLabel = k => { const sp = hudEls[k].querySelector('span'); return sp.dataset.label ?? sp.textContent; };
+function closeHudPick() { if (hudPick && !hudPick.hidden) { hudPick.hidden = true; hudPick.replaceChildren(); hudPick.dataset.for = ''; } }
+function openHudPick(tile, buzz) {
+    const k = tileKey(tile);
+    if (!k || hudPick.dataset.for === k) return;
+    const fields = hudNow?.fields || Object.keys(HUD_TILES);
+    const free = Object.keys(hudEls).filter(f => !fields.includes(f));
+    hudPick.replaceChildren();
+    const head = document.createElement('p');
+    head.textContent = free.length ? tx('Statt {name} anzeigen:', 'Show instead of {name}:', {name: tileLabel(k)})
+        : tx('Alle Werte stehen schon in der Leiste.', 'All values are already shown.');
+    hudPick.appendChild(head);
+    for (const f of free) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = tileLabel(f);
+        b.addEventListener('click', async () => {
+            closeHudPick();
+            const next = fields.map(x => x === k ? f : x);
+            applyHud({...(hudNow || {show: true, draft: false}), fields: next}); // sofort, Server bestätigt
+            try {
+                const j = await (await fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({hud: {fields: next}})})).json();
+                if (j.hud) applyHud(j.hud);
+            } catch { /* beim nächsten Stand vom Server wieder wie gespeichert */ }
+        });
+        hudPick.appendChild(b);
+    }
+    hudPick.dataset.for = k; hudPick.hidden = false;
+    // Unter der Kachel, innerhalb der Karte
+    const m = document.querySelector('main').getBoundingClientRect(), t = tile.getBoundingClientRect(), bar = hudBar.getBoundingClientRect();
+    const w = hudPick.offsetWidth, x = Math.max(8, Math.min(m.width - w - 8, t.left + t.width / 2 - w / 2 - m.left));
+    hudPick.style.left = x + 'px'; hudPick.style.top = (bar.bottom - m.top + 6) + 'px';
+    if (buzz) try { navigator.vibrate?.(15); } catch { /* ohne Vibration */ }
+    hudPick.querySelector('button')?.focus({preventScroll: true});
+}
+let press = null, longDone = false;
+hudBar.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.stat');
+    if (!tile || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    longDone = false;
+    press = {x: e.clientX, y: e.clientY, timer: setTimeout(() => { longDone = true; press = null; openHudPick(tile, e.pointerType === 'touch'); }, LONG_MS)};
+});
+const endPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+hudBar.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) endPress(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) hudBar.addEventListener(ev, endPress);
+// Nach einem langen Druck kein Tipp hinterher (sonst schaltete Tempo zusätzlich auf Durchschnitt)
+hudBar.addEventListener('click', e => { if (longDone) { e.preventDefault(); e.stopPropagation(); longDone = false; } }, true);
+hudBar.addEventListener('contextmenu', e => { const tile = e.target.closest('.stat'); if (!tile) return; e.preventDefault(); endPress(); openHudPick(tile); });
+document.addEventListener('pointerdown', e => { if (!hudPick.hidden && !hudPick.contains(e.target)) closeHudPick(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !hudPick.hidden) closeHudPick(); });
+for (const el of Object.values(hudEls)) if (!el.classList.contains('avgBtn'))
+    el.title = (el.title ? el.title + ' · ' : '') + tx('lange drücken: anderer Wert', 'long press: other value');
 
 let st = null, stAt = 0;          // letzter Serverstand und Empfangszeit
 let route = null, network = null; // Geometrie
@@ -663,7 +736,19 @@ function layoutTop() {
         placed.push({l, r, t: top, b: top + h});
     }
 }
-addEventListener('resize', () => layoutTop());
+addEventListener('resize', () => { layoutTop(); fitNums(true); });
+// Kopfzeile einzeilig halten: passt sie nicht, „· Gesamt …“ ausblenden. Gemessen wird nur, wenn sich
+// die Zahl der Zeichen oder die Fensterbreite ändert (die Zahlen laufen sonst jedes Bild mit).
+let numsKey = '';
+function fitNums(force) {
+    const n = document.querySelector('.nums');
+    if (!n) return;
+    const key = n.textContent.length + '|' + innerWidth;
+    if (!force && key === numsKey) return;
+    numsKey = key;
+    n.classList.remove('tight');
+    if (n.scrollWidth > n.clientWidth + 1) n.classList.add('tight');
+}
 
 // Abbiegehinweis oben links
 const TURN_ICON = {links: '←', rechts: '→', 'links halten': '↖', 'rechts halten': '↗', halblinks: '↖', halbrechts: '↗', geradeaus: '↑', wenden: '↶'};
@@ -1273,6 +1358,7 @@ function render() {
     $('routeName').title = st?.route?.own ? tx('Eigene Route aus dem Routenplaner', 'Own route from the route planner') : '';
     // Gesamtkilometer der Aktivität (Zwifts Distanzzähler), zwischen den Messungen weitergerechnet
     $('sTotal').textContent = riding && st.distance != null ? km(st.distance * 100 + adv) : '–';
+    fitNums();
     // Auf dem Weg zur Route (abseits oder Verbindungsstück): Steigung aus dem Höhenprofil des Wegs
     s.aheadShift = adv;
     if (riding && st.ahead && (!locked || track.transfer)) {

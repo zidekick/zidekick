@@ -12,7 +12,7 @@
 // Bei drei Möglichkeiten und "geradeaus" geht es schrittweise: ←, dann nach Zwifts Meldung im Log
 // so lange Richtung Mitte, bis Zwift "geradeaus" vorgemerkt hat (höchstens drei Tastendrücke).
 import {pointAt} from './tracker.mjs';
-import {roadAt, sampleRoad} from './worldroads.mjs';
+import {roadAt, sampleRoad, rideable} from './worldroads.mjs';
 import {tx, word} from './i18n.mjs';
 
 const mod1 = v => ((v % 1) + 1) % 1;
@@ -61,7 +61,13 @@ function findMarker(wr, state) {
         if (f == null) continue;
         const dist = f * L;
         if (!inside && dist > LOOK) continue;
-        if (!best || dist < best.dist) best = {m, dist, sw, rd, L};
+        if (best && dist >= best.dist) continue;
+        // Nur Möglichkeiten, die der eigene Sport fahren darf: Abzweigungen auf reine Laufwege (Watopia
+        // „Run Path“, „May Field“) bietet Zwift auf dem Rad nicht an. Bleibt keine Wahl, ist es für diesen
+        // Sport keine Kreuzung (Fahrt auf „Quick“ vom 11.12.2026: Automatik drückte dort ins Leere).
+        const opts = m.opts.filter(o => { const t = wr.byId.get(o.to); return !t || rideable(t); });
+        if (opts.length < 2) continue;
+        best = {m: opts.length === m.opts.length ? m : {...m, opts}, dist, sw, rd, L};
     }
     return best;
 }

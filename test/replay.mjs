@@ -13,10 +13,10 @@ export const ownId = ownList[0].id;
 export const ownIdOf = name => ownList.find(r => r.name === name)?.id;
 export const readRows = file => fs.readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l));
 
-export async function startReplay(fixture, port) {
+export async function startReplay(fixture, port, extra = []) {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'navi-test-'));
     fs.copyFileSync(OWN, path.join(dataDir, 'eigene-routen.json'));
-    const srv = spawn(process.execPath, ['src/server.mjs', '--nachspielen', fixture, '--daten', dataDir, '--port', String(port), '--https-port', String(port + 1), '--ohne-fenster'],
+    const srv = spawn(process.execPath, ['src/server.mjs', '--nachspielen', fixture, '--daten', dataDir, '--port', String(port), '--https-port', String(port + 1), '--ohne-fenster', ...extra],
         {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']});
     let out = '';
     srv.stdout.on('data', d => { out += d; });

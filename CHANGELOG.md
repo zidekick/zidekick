@@ -6,6 +6,20 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.7.0
+
+- Navi: Die Kopfzeile mit gefahrenen und offenen Kilometern bleibt auf dem Handy einzeilig. Reicht der
+  Platz nicht (etwa im Climb Portal mit den Höhenmetern bis zum Ziel), fällt „Gesamt“ samt Kilometern weg.
+- Automatik: An Abzweigungen auf reine Laufwege (in Watopia etwa „Run Path“ und „May Field“) drückt sie
+  auf dem Rad keine Taste mehr. Zwift bietet dort beim Radfahren keine Wahl an; bisher kam dann
+  „Zwift hat ← nicht angenommen – bitte selbst wählen“ (gesehen auf der Route „Quick“).
+- Neu: HUD-Werte direkt im Navi tauschen. Ein langer Druck auf eine Kachel (am PC Rechtsklick) zeigt
+  die Werte, die gerade nicht in der Leiste stehen; ein Tipp darauf ersetzt die Kachel an derselben
+  Stelle. Gespeichert wie in der Steuerung, gilt also für alle Geräte. Ein kurzer Tipp bleibt wie
+  bisher (z. B. Durchschnitt bei Tempo).
+- Neu: Die Abbiegeautomatik gibt es jetzt auch beim Laufen. Sie arbeitet dort wie beim Rad; an
+  Kreuzungen zählen nur Richtungen, die man laufen darf.
+
 ## 0.6.0 – 2026-12-09
 
 - Neu: Climb Portal. Fährst du durchs Portal, zeigt das Navi den Anstieg als eigene Strecke: Name

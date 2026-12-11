@@ -392,9 +392,9 @@ function turnWindow() {
     return tw && Date.now() - tw.at < 5000 ? tw.zt : [];
 }
 function autoSteer(state, route, track, manual, zt, way = null) {
-    // Beim Laufen vorerst keine Automatik: noch nicht geprüft, ob Zwift dort die Pfeiltasten gleich annimmt
+    // Beim Laufen wie beim Rad: Zwift nimmt ← / → dort genauso an (Kreuzungen zählen nur Lauf-Richtungen)
     // can: für diese Navi-Route grundsätzlich möglich; avail: jetzt zuständig (auf der Route eingerastet)
-    const can = !RUN && !!steer?.available && !!manual && (DEMO || log.route?.hash !== manual.hash);
+    const can = !!steer?.available && !!manual && (DEMO || log.route?.hash !== manual.hash);
     const avail = can && !!track && track.u != null && !track.offRoute;
     // onWay: noch nicht (wieder) auf der Route, aber der Weg dorthin ist bekannt (Anfahrt zum Start
     // einer eigenen Route, zurück nach Verlassen): Die Automatik folgt dem angezeigten Weg. Nicht beim
