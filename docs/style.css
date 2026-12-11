@@ -367,18 +367,35 @@ a, button, summary { touch-action: manipulation; }
 .hud-note { min-height: 1.5em; margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
 .btn[hidden] { display: none; }
 
-/* Automatik zum Ausprobieren: Video läuft erst, wenn man den Schalter umlegt */
-.auto-clip { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #eef1f4; aspect-ratio: 480 / 1040; }
-.auto-clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.auto-switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 16px 8px 8px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-weight: 700; font-size: .95rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
-  -webkit-user-select: none; user-select: none; transition: transform 160ms var(--ease-out); }
-.auto-switch[hidden] { display: none; }
-.auto-switch:active { transform: scale(.97); }
-.auto-switch .track { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--line); transition: background-color 160ms var(--ease-out); }
-.auto-switch .knob { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
-  transition: transform 160ms var(--ease-out); }
-.auto-switch[aria-pressed="true"] .track { background: var(--orange-btn); }
-.auto-switch[aria-pressed="true"] .knob { transform: translateX(18px); }
-@media (hover: hover) and (pointer: fine) { .auto-switch:hover { border-color: var(--orange); } }
-@media (prefers-reduced-motion: reduce) { .auto-switch, .auto-switch .knob, .auto-switch .track { transition: none; } }
+/* Automatik zum Ausprobieren: gezeichnete Kreuzung, startet erst mit dem Abbiege-Knopf */
+.auto-scene-wrap { max-width: 360px; }
+.auto-scene { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #202124; }
+.auto-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.auto-scene .ridden { stroke-dasharray: 1 9999; stroke-dashoffset: 0; }
+.sc-nav { position: absolute; left: 8px; top: 8px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 10px;
+  background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); line-height: 1.15; transition: opacity 200ms var(--ease-out); }
+.sc-nav .sc-arrow { font-size: 1.2rem; font-weight: 700; }
+.sc-nav b { display: block; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.sc-nav small { display: block; font-size: .68rem; color: #5f6368; }
+.sc-msg { position: absolute; left: 8px; right: 8px; top: 58px; margin: 0; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.95);
+  color: #c24d0c; font-size: .74rem; line-height: 1.3; box-shadow: 0 1px 4px rgba(0,0,0,.12);
+  opacity: 0; transform: translateY(-4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.sc-msg.show { opacity: 1; transform: none; }
+.sc-key { position: absolute; right: 8px; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  background: rgba(255,255,255,.75); color: #80868b; font-size: 1rem; border: 2px solid transparent;
+  transition: border-color 200ms var(--ease-out), color 200ms var(--ease-out), background-color 200ms var(--ease-out); }
+.sc-left { top: 112px; } .sc-right { top: 152px; }
+.sc-right.queued { border-color: #f06418; color: #202124; background: #fff; }
+.sc-btn { position: absolute; right: 8px; bottom: 8px; width: 46px; height: 46px; border-radius: 12px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; background: #fff; border: 2px solid #f06418; color: #f06418;
+  box-shadow: 0 1px 4px rgba(0,0,0,.18); transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.sc-btn:active { transform: scale(.94); }
+.sc-btn[aria-pressed="true"] { background: #f06418; color: #fff; }
+.sc-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sc-btn .other { opacity: .45; }
+.sc-hint { position: absolute; right: 62px; bottom: 19px; padding: 3px 9px; border-radius: 999px; background: #2f3438; color: #fff;
+  font-size: .72rem; font-weight: 650; white-space: nowrap; transition: opacity 200ms var(--ease-out); }
+.auto-scene-wrap figcaption { margin-top: 10px; }
+@media (max-width: 860px) { .auto-scene-wrap { margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .sc-msg, .sc-nav, .sc-key, .sc-btn, .sc-hint { transition: opacity 200ms linear; } .sc-msg { transform: none; } }

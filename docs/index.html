@@ -255,12 +255,31 @@
             <li>Wer nur lesen möchte, startet ZIDEKICK mit <code>--nur-lesen</code>. Dann drückt es keine Tasten.</li>
           </ul>
         </div>
-          <figure class="auto-shot auto-demo" id="auto-demo">
-            <div class="auto-clip"><video muted playsinline controls preload="none" poster="video/automatik-demo-poster.jpg" width="480" height="1040" aria-label="Video einer Testfahrt in Makuri Islands: Die Automatik wird eingeschaltet, kurz vor der Kreuzung merkt sie in Zwift „rechts“ vor">
-              <source src="video/automatik-demo.mp4" type="video/mp4">
-            </video></div>
-            <button class="auto-switch" type="button" aria-pressed="false" hidden data-on="Automatik ausschalten" data-off="Automatik einschalten"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="lbl">Automatik einschalten</span></button>
-            <figcaption><strong>Probier es aus:</strong> Schalte die Automatik ein. Echte Testfahrt in Makuri, gekürzt: Kurz vor der Kreuzung merkt die Automatik in Zwift „rechts“ vor. Auf der Karte schaltest du sie mit dem orangen Abbiege-Knopf unten rechts.</figcaption>
+          <figure class="auto-shot auto-scene-wrap" id="auto-demo" data-dist="Rechts in {m} m" data-m1="Automatik an: ZIDEKICK wählt an jeder Kreuzung die Richtung der Route." data-m2="Automatik: Zwift hat „rechts“ vorgemerkt." data-on="Automatik an" data-off="Automatik einschalten">
+            <div class="auto-scene">
+              <svg viewBox="0 0 320 240" aria-hidden="true">
+                <rect width="320" height="240" fill="#e4ecdf"/>
+                <path d="M-10 175 C40 160 70 190 110 215 L110 250 L-10 250Z" fill="#b9d3f2"/>
+                <path d="M235 150 C265 140 300 150 330 160 L330 250 L215 250 C210 210 215 165 235 150Z" fill="#d3e4c8"/>
+                <path d="M40 20 C70 10 95 30 90 50 C85 70 50 70 35 55 C25 45 25 28 40 20Z" fill="#d3e4c8"/>
+                <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M100 262 L100 165 C100 140 85 128 60 122 L-12 108" stroke="#c9d0c4" stroke-width="15"/>
+                  <path d="M100 165 C100 140 115 128 140 124 L332 132" stroke="#c9d0c4" stroke-width="15"/>
+                  <path d="M100 262 L100 165 C100 140 85 128 60 122 L-12 108" stroke="#fff" stroke-width="11"/>
+                  <path d="M100 165 C100 140 115 128 140 124 L332 132" stroke="#fff" stroke-width="11"/>
+                  <path class="route" d="M100 262 L100 165 C100 140 115 128 140 124 L332 132" stroke="#f06418" stroke-width="5"/>
+                  <path class="ridden" d="M100 262 L100 165 C100 140 115 128 140 124 L332 132" stroke="#1a73e8" stroke-width="5"/>
+                </g>
+                <polygon class="rider" points="0,-12 10,10 0,5 -10,10" fill="#2f3438" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+              <div class="sc-nav"><span class="sc-arrow">→</span><div><b class="sc-dist">Rechts in 120 m</b><small>nächste Abzweigung der Route</small></div></div>
+              <p class="sc-msg" aria-live="polite"></p>
+              <span class="sc-key sc-left" aria-hidden="true">←</span>
+              <span class="sc-key sc-right" aria-hidden="true">→</span>
+              <span class="sc-hint" aria-hidden="true">Automatik einschalten</span>
+              <button class="sc-btn" type="button" aria-pressed="false" aria-label="Automatisch abbiegen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13L18 6"/><path d="M14.5 5.5H18.5V9.5"/><path class="other" d="M12 13L6.5 6.5"/></svg></button>
+            </div>
+            <figcaption><strong>Probier es aus:</strong> Tippe auf den orangen Abbiege-Knopf. Genau dieser Knopf schaltet die Automatik auch auf der Karte ein und aus.</figcaption>
           </figure>
         </div>
       </div>

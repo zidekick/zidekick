@@ -240,28 +240,61 @@
     lab.hidden = false;
     render();
   })();
-  /* 4. Automatik zum Ausprobieren: Schalter an spielt die Testfahrt ab, aus setzt sie zurück */
-  (function autoDemo() {
+  /* 4. Automatik zum Ausprobieren: Abbiege-Knopf an, der Pfeil fährt zur Kreuzung und biegt der Route nach rechts.
+     Läuft nur nach dem Tippen, nie in Schleife. Aus setzt sofort zurück. */
+  (function autoScene() {
     var box = document.getElementById('auto-demo');
     if (!box) return;
-    var v = box.querySelector('video'), sw = box.querySelector('.auto-switch'), lbl = sw.querySelector('.lbl');
-    v.removeAttribute('controls');
-    sw.hidden = false;
-    function set(on) {
-      sw.setAttribute('aria-pressed', on ? 'true' : 'false');
-      lbl.textContent = on ? sw.dataset.on : sw.dataset.off;
+    var btn = box.querySelector('.sc-btn'), rider = box.querySelector('.rider'), ridden = box.querySelector('.ridden');
+    var path = box.querySelector('.route'), msg = box.querySelector('.sc-msg'), nav = box.querySelector('.sc-nav');
+    var dist = box.querySelector('.sc-dist'), key = box.querySelector('.sc-right'), hint = box.querySelector('.sc-hint');
+    var D = box.dataset, L = path.getTotalLength();
+    var JUNCTION = 97, START = 52, END = L - 100, DUR = 3200, raf = 0, t0 = 0, queued = false;
+    // Bewegung auf dem Bildschirm: kubisches ease-in-out
+    function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+    function place(s) {
+      var p = path.getPointAtLength(s), q = path.getPointAtLength(Math.min(L, s + 1));
+      var a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90;
+      rider.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ') rotate(' + a.toFixed(1) + ')');
+      ridden.style.strokeDasharray = s.toFixed(1) + ' 9999';
+      var left = Math.max(10, Math.round((JUNCTION - s) / (JUNCTION - START) * 12) * 10);
+      dist.textContent = D.dist.replace('{m}', left);
+      nav.style.opacity = s > JUNCTION + 15 ? 0 : 1;
+      if (!queued && s > START + (JUNCTION - START) * .5) { queued = true; say(D.m2); key.classList.add('queued'); }
     }
-    sw.addEventListener('click', function () {
-      if (sw.getAttribute('aria-pressed') === 'true') {
-        set(false);
-        v.pause();
-        v.load(); // zurück zum Standbild "Automatik aus"
-        return;
-      }
-      set(true);
-      v.currentTime = 0;
-      var r = v.play();
-      if (r && r.catch) r.catch(function () { set(false); });
+    function say(text) {
+      msg.classList.remove('show');
+      msg.textContent = text;
+      void msg.offsetWidth;
+      msg.classList.add('show');
+    }
+    function reset() {
+      cancelAnimationFrame(raf);
+      queued = false;
+      msg.classList.remove('show');
+      msg.textContent = '';
+      key.classList.remove('queued');
+      hint.textContent = D.off;
+      hint.style.opacity = 1;
+      place(START);
+    }
+    function frame(now) {
+      var x = Math.min(1, (now - t0) / DUR);
+      place(START + (END - START) * ease(x));
+      if (x < 1) raf = requestAnimationFrame(frame);
+    }
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (!on) { reset(); return; }
+      hint.textContent = D.on;
+      say(D.m1);
+      if (still) { queued = false; place(END); return; }
+      t0 = performance.now() + 700; // kurz die Meldung lesen lassen, dann losfahren
+      place(START);
+      raf = requestAnimationFrame(function wait(now) { if (now < t0) { raf = requestAnimationFrame(wait); } else { frame(now); } });
     });
+    btn.disabled = false;
+    reset();
   })();
 })();
