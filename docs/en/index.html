@@ -255,9 +255,12 @@
             <li>If you only want to read, start ZIDEKICK with <code>--nur-lesen</code> (read-only). It then presses no keys.</li>
           </ul>
         </div>
-          <figure class="auto-shot">
-            <img src="../img/automatik-schalter-en.webp" alt="ZIDEKICK map view during a ride: an arrow points to the orange turn button at the bottom right, which switches auto-steer on and off" width="720" height="1514" loading="lazy">
-            <figcaption><strong>Switch it on and off</strong> with the orange turn button at the bottom right of the map.</figcaption>
+          <figure class="auto-shot auto-demo" id="auto-demo">
+            <div class="auto-clip"><video muted playsinline controls preload="none" poster="../video/automatik-demo-poster.jpg" width="480" height="1040" aria-label="Video of a test ride in Makuri Islands: auto-steer is switched on, and just before the junction it queues up “right” in Zwift">
+              <source src="../video/automatik-demo.mp4" type="video/mp4">
+            </video></div>
+            <button class="auto-switch" type="button" aria-pressed="false" hidden data-on="Switch auto-steer off" data-off="Switch auto-steer on"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="lbl">Switch auto-steer on</span></button>
+            <figcaption><strong>Try it:</strong> switch auto-steer on. A real test ride in Makuri, shortened (app shown in German): just before the junction, auto-steer queues up “right” in Zwift. On the map you switch it with the orange turn button at the bottom right.</figcaption>
           </figure>
         </div>
       </div>
