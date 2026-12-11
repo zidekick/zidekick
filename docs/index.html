@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ZIDEKICK – Der Radcomputer für Zwift</title>
   <meta name="description" content="Der Radcomputer für Zwift: ZIDEKICK zeigt alle Werte und die Navigation auf Handy oder Tablet, Zwift läuft ohne HUD. Kostenlos, Open Source, läuft lokal auf deinem Rechner.">
-  <meta name="theme-color" content="#f06418">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181b">
   <link rel="canonical" href="https://zidekick.app/">
   <link rel="alternate" hreflang="de" href="https://zidekick.app/">
   <link rel="alternate" hreflang="en" href="https://zidekick.app/en/">
@@ -189,6 +190,22 @@
             <h3>Fünf Sprachen</h3>
             <p>Karte, Planer, Steuerung und alle Meldungen auf Deutsch, Englisch, Französisch, Spanisch und Italienisch.</p>
           </article>
+        </div>
+        <div class="hud-lab" id="hud-lab" hidden>
+          <h3>Probier es aus: Bau dir dein HUD</h3>
+          <p>Tippe bis zu fünf Werte an. Sie erscheinen in der Reihenfolge, in der du sie wählst, so wie später auf der Karte.</p>
+          <div class="hud-preview"><div class="hud-bar" role="img" aria-label="HUD-Vorschau"></div></div>
+          <div class="chips">
+            <button class="chip" type="button" data-hud="speed" aria-pressed="true">Tempo</button>
+            <button class="chip" type="button" data-hud="power" aria-pressed="true">Leistung</button>
+            <button class="chip" type="button" data-hud="wkg" aria-pressed="false">W/kg</button>
+            <button class="chip" type="button" data-hud="ftp" aria-pressed="false">% FTP mit Zone</button>
+            <button class="chip" type="button" data-hud="cadence" aria-pressed="true">Trittfrequenz</button>
+            <button class="chip" type="button" data-hud="heartrate" aria-pressed="true">Puls</button>
+            <button class="chip" type="button" data-hud="gear" aria-pressed="false">Gang</button>
+            <button class="chip" type="button" data-hud="grade" aria-pressed="true">Steigung</button>
+          </div>
+          <p class="hud-note" aria-live="polite"></p>
         </div>
       </div>
     </section>
@@ -376,5 +393,6 @@
       });
     })();
   </script>
+  <script src="site.js" defer></script>
 </body>
 </html>
