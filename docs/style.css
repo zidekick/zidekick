@@ -366,3 +366,19 @@ a, button, summary { touch-action: manipulation; }
 .chip.full { opacity: .5; }
 .hud-note { min-height: 1.5em; margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
 .btn[hidden] { display: none; }
+
+/* Automatik zum Ausprobieren: Video läuft erst, wenn man den Schalter umlegt */
+.auto-clip { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #eef1f4; aspect-ratio: 480 / 1040; }
+.auto-clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auto-switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 16px 8px 8px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 700; font-size: .95rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  -webkit-user-select: none; user-select: none; transition: transform 160ms var(--ease-out); }
+.auto-switch[hidden] { display: none; }
+.auto-switch:active { transform: scale(.97); }
+.auto-switch .track { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--line); transition: background-color 160ms var(--ease-out); }
+.auto-switch .knob { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: transform 160ms var(--ease-out); }
+.auto-switch[aria-pressed="true"] .track { background: var(--orange-btn); }
+.auto-switch[aria-pressed="true"] .knob { transform: translateX(18px); }
+@media (hover: hover) and (pointer: fine) { .auto-switch:hover { border-color: var(--orange); } }
+@media (prefers-reduced-motion: reduce) { .auto-switch, .auto-switch .knob, .auto-switch .track { transition: none; } }

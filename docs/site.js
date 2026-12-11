@@ -240,4 +240,28 @@
     lab.hidden = false;
     render();
   })();
+  /* 4. Automatik zum Ausprobieren: Schalter an spielt die Testfahrt ab, aus setzt sie zurück */
+  (function autoDemo() {
+    var box = document.getElementById('auto-demo');
+    if (!box) return;
+    var v = box.querySelector('video'), sw = box.querySelector('.auto-switch'), lbl = sw.querySelector('.lbl');
+    v.removeAttribute('controls');
+    sw.hidden = false;
+    function set(on) {
+      sw.setAttribute('aria-pressed', on ? 'true' : 'false');
+      lbl.textContent = on ? sw.dataset.on : sw.dataset.off;
+    }
+    sw.addEventListener('click', function () {
+      if (sw.getAttribute('aria-pressed') === 'true') {
+        set(false);
+        v.pause();
+        v.load(); // zurück zum Standbild "Automatik aus"
+        return;
+      }
+      set(true);
+      v.currentTime = 0;
+      var r = v.play();
+      if (r && r.catch) r.catch(function () { set(false); });
+    });
+  })();
 })();
