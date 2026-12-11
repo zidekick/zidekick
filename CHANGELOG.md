@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.7.0
+## 0.6.1 – 2026-12-11
 
 - Navi: Die Kopfzeile mit gefahrenen und offenen Kilometern bleibt auf dem Handy einzeilig. Reicht der
   Platz nicht (etwa im Climb Portal mit den Höhenmetern bis zum Ziel), fällt „Gesamt“ samt Kilometern weg.
