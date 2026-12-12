@@ -8,12 +8,12 @@
     share: 'Send link to my PC', copied: 'Link copied ✓',
     shareText: 'ZIDEKICK – the bike computer for Zwift. Open this on your Zwift PC to install it:',
     zoom: 'Enlarge image', close: 'Close', prev: 'Previous image', next: 'Next image', dialog: 'Image view',
-    full: 'Five values at most. Remove one first.', none: 'HUD hidden', count: '{n} of 5 values'
+    full: 'Five values at most. Remove one first.', none: 'HUD hidden', count: '{n} of 5 values', baText: '{n} % without HUD'
   } : {
     share: 'Link an meinen PC schicken', copied: 'Link kopiert ✓',
     shareText: 'ZIDEKICK – der Radcomputer für Zwift. Zum Installieren auf dem Zwift-PC öffnen:',
     zoom: 'Bild vergrößern', close: 'Schließen', prev: 'Vorheriges Bild', next: 'Nächstes Bild', dialog: 'Bildansicht',
-    full: 'Maximal fünf Werte. Nimm erst einen raus.', none: 'HUD ausgeblendet', count: '{n} von 5 Werten'
+    full: 'Maximal fünf Werte. Nimm erst einen raus.', none: 'HUD ausgeblendet', count: '{n} von 5 Werten', baText: '{n} % ohne HUD'
   };
   var mq = function (q) { return window.matchMedia && matchMedia(q).matches; };
   var still = mq('(prefers-reduced-motion: reduce)');
@@ -296,5 +296,96 @@
     });
     btn.disabled = false;
     reset();
+  })();
+
+  /* Vorher/Nachher: Regler ziehen (Finger folgt 1:1), irgendwo tippen springt hin, Pfeiltasten gehen auch */
+  (function beforeAfter() {
+    document.querySelectorAll('.ba-frame').forEach(function (frame) {
+      var top = frame.querySelector('.ba-top');
+      var handle = frame.querySelector('.ba-handle');
+      if (!top || !handle) return;
+      var pos = 50, touched = false, glideTimer;
+
+      function set(p, glide) {
+        pos = Math.max(0, Math.min(100, p));
+        clearTimeout(glideTimer);
+        frame.classList.toggle('is-gliding', !!glide && !still);
+        if (glide) glideTimer = setTimeout(function () { frame.classList.remove('is-gliding'); }, 320);
+        // direkt auf die Elemente schreiben, kein Neuberechnen der ganzen Gruppe
+        top.style.clipPath = 'inset(0 ' + (100 - pos) + '% 0 0)';
+        handle.style.left = pos + '%';
+        handle.setAttribute('aria-valuenow', Math.round(pos));
+        handle.setAttribute('aria-valuetext', T.baText.replace('{n}', Math.round(100 - pos)));
+        frame.classList.toggle('hide-l', pos < 24);
+        frame.classList.toggle('hide-r', pos > 76);
+      }
+      function fromX(x) {
+        var r = frame.getBoundingClientRect();
+        return (x - r.left) / r.width * 100;
+      }
+
+      var drag = null; // { id, x, y, active, onHandle }
+      frame.addEventListener('pointerdown', function (e) {
+        if (e.button > 0) return;
+        touched = true;
+        var onHandle = !!e.target.closest('.ba-handle');
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, onHandle: onHandle };
+        // Maus und Griff: sofort ziehen. Finger auf dem Bild: erst entscheiden, ob gewischt oder gescrollt wird
+        if (e.pointerType === 'mouse' || onHandle) {
+          drag.active = true;
+          frame.setPointerCapture(e.pointerId);
+          frame.classList.add('is-dragging');
+          if (!onHandle) set(fromX(e.clientX), true);
+          if (e.pointerType === 'mouse') e.preventDefault();
+        }
+      });
+      frame.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.active) {
+          var dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
+          if (dx > 6 && dx > dy) {
+            drag.active = true;
+            frame.setPointerCapture(e.pointerId);
+            frame.classList.add('is-dragging');
+          } else return;
+        }
+        frame.classList.remove('is-gliding');
+        set(fromX(e.clientX));
+      });
+      function end(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var tap = !drag.active && e.type === 'pointerup' && Math.abs(e.clientX - drag.x) < 8 && Math.abs(e.clientY - drag.y) < 8;
+        if (tap) set(fromX(e.clientX), true);
+        drag = null;
+        frame.classList.remove('is-dragging');
+      }
+      frame.addEventListener('pointerup', end);
+      frame.addEventListener('pointercancel', end);
+
+      handle.addEventListener('keydown', function (e) {
+        var step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20 }[e.key];
+        if (e.key === 'Home') set(0, true);
+        else if (e.key === 'End') set(100, true);
+        else if (step) set(pos + step, true);
+        else return;
+        touched = true;
+        e.preventDefault();
+      });
+
+      set(50);
+
+      // Einmaliger kleiner Hinweis, dass man ziehen kann – nur wenn noch niemand dran war
+      if (still || !('IntersectionObserver' in window)) return;
+      var io = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        io.disconnect();
+        setTimeout(function () {
+          if (touched) return;
+          set(62, true);
+          setTimeout(function () { if (!touched) set(50, true); }, 420);
+        }, 500);
+      }, { threshold: 0.6 });
+      io.observe(frame);
+    });
   })();
 })();
