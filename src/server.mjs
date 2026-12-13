@@ -44,7 +44,8 @@ const networks = new Map(); // Welt und Sportart -> Straßennetz
 // bis es fertig ist, zeigt die Karte das aus den Straßenhöhen berechnete Gelände.
 function makeLand() {
     const install = zwiftInstallDir();
-    if (!install || args.includes('--ohne-landkarte')) return;
+    // Die Lage der Karten wird an den Routen gemessen: ohne Routendaten erst, wenn der Ordner angegeben ist
+    if (!install || !db.source || args.includes('--ohne-landkarte')) return;
     fs.mkdirSync(LAND_DIR, {recursive: true});
     const lock = path.join(LAND_DIR, 'erzeugen.lock');
     try { if (Date.now() - fs.statSync(lock).mtimeMs > 20 * 60e3) fs.rmSync(lock); } catch {}
@@ -52,7 +53,7 @@ function makeLand() {
     try { fd = fs.openSync(lock, 'wx'); } catch { return; } // läuft schon (z. B. Lauf-Modus daneben)
     fs.closeSync(fd);
     const out = fs.openSync(path.join(LAND_DIR, 'erzeugen.log'), 'w');
-    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install], {stdio: ['ignore', out, out], windowsHide: true});
+    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install, '--zwift-daten', zwift.data], {stdio: ['ignore', out, out], windowsHide: true});
     child.on('exit', code => {
         try { fs.rmSync(lock); } catch {}
         fs.closeSync(out);
@@ -224,8 +225,8 @@ function useZwiftFolder(input) {
     if (zwift.install !== before.install) {
         networks.clear(); terrains.clear(); resetPortal();
         console.log(`Zwift-Programm: ${zwift.install}`);
-        makeLand();
     }
+    if (zwift.data !== before.data || zwift.install !== before.install) makeLand();
     return {ok: true, found: {data: !!c.data, install: !!c.install}};
 }
 function zwiftInfo() {

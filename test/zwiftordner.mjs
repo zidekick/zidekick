@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {ROOT, checker} from './replay.mjs';
 import {checkFolder, findDataDir, findInstallDir, installRoot, isDataDir} from '../src/zwiftpaths.mjs';
 
@@ -84,6 +84,17 @@ try {
         const worlds = await (await fetch(base + '/api/plan/worlds')).json();
         check((worlds.worlds || []).length > 3, 'Routen ohne Neustart nutzbar', JSON.stringify(worlds).slice(0, 80));
     } else console.log('  (keine Zwift-Daten auf diesem Rechner: Teil mit echten Routen übersprungen)');
+
+    // Landkarte: Routendaten aus dem angegebenen Ordner, auch wenn am üblichen Ort keine liegen
+    const prog = findInstallDir();
+    if (real.dir && prog.dir) {
+        const land = (extra, aus) => spawnSync(process.execPath, ['src/landbuild.mjs', '1', '--zwift', prog.dir, '--out', path.join(tmp, aus), ...extra],
+            {cwd: ROOT, encoding: 'utf8', env: {...process.env, LOCALAPPDATA: empty}});
+        const l = land(['--zwift-daten', real.dir], 'land');
+        check(l.status === 0 && fs.existsSync(path.join(tmp, 'land', 'world1-land.gz')), 'Landkarte mit Datenordner an anderem Ort', (l.stdout + l.stderr).slice(-300));
+        const o = land(['--zwift-daten', empty], 'land-ohne');
+        check(o.status !== 0 && !fs.existsSync(path.join(tmp, 'land-ohne', 'world1.json')), 'Landkarte ohne Routendaten: nichts vermerkt, nächster Start versucht es neu', (o.stdout + o.stderr).slice(-300));
+    } else console.log('  (Zwift nicht vollständig auf diesem Rechner: Landkarte übersprungen)');
 } catch (e) { abort(e); }
 finally { srv?.kill(); try { fs.rmSync(tmp, {recursive: true, force: true}); } catch {} }
 report();

@@ -17,6 +17,10 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
   stand sie auf Englisch.
 - Meine Routen: Im Planer und in der Steuerung lässt sich die Liste jetzt nach Welt und Länge filtern.
   Zur Wahl steht nur, was es bei den eigenen Routen gibt, jeweils mit Anzahl.
+- Karte: Die genaue Landkarte (Wasser, Wald, Wiesen …) entsteht jetzt auch, wenn Zwifts Daten nicht in
+  `%LOCALAPPDATA%\Zwift` liegen, etwa unter „Dokumente“ oder in einem selbst angegebenen Ordner. Bisher
+  blieb es dort beim einfacheren Gelände. Gibt man den Ordner erst in der Steuerung an, entsteht sie
+  gleich danach, ohne Neustart.
 
 ## 0.7.0 – 2026-12-13
 

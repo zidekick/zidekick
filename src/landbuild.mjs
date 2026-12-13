@@ -12,14 +12,15 @@
 // nicht mehr (andere Kacheln nach einem Zwift-Update), wird neu gesucht (rund 30 s je Welt).
 //
 // ZIDEKICK startet das beim Start im Hintergrund selbst. Von Hand:
-//   node src/landbuild.mjs [Welt ...] [--zwift <Zwift-Ordner>] [--out <Ordner>] [--neu] [--debug <Ordner>]
+//   node src/landbuild.mjs [Welt ...] [--zwift <Zwift-Ordner>] [--zwift-daten <Datenordner>] [--out <Ordner>] [--neu] [--debug <Ordner>]
 //   --neu  Lage aller Kacheln neu suchen und in src/landfit.json speichern (nach einem Zwift-Update)
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readPng} from './png.mjs';
-import {loadRoutes, defaultZwiftDataDir} from './routes.mjs';
+import {loadRoutes} from './routes.mjs';
+import {findDataDir} from './zwiftpaths.mjs';
 import {zwiftInstallDir} from './worldroads.mjs';
 import {standardDataDir} from './datadir.mjs';
 
@@ -570,7 +571,8 @@ function stampOf(world) {
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 
 // Erzeugt die fehlenden oder veralteten Landraster in outDir. Liefert die Welten, die neu sind.
-export function buildLand({zwift, worlds = null, outDir = LAND_DIR, refit = false, debug = null} = {}) {
+// zwift: Programmordner mit den Karten, data: Datenordner mit den Routen (ohne Angabe: übliche Orte)
+export function buildLand({zwift, data = findDataDir().dir, worlds = null, outDir = LAND_DIR, refit = false, debug = null} = {}) {
     if (!zwift || !fs.existsSync(mapsDir(zwift))) { console.log('Keine Zwift-Installation mit Übersichtskarten gefunden'); return []; }
     MAPS = mapsDir(zwift); DEBUG = debug;
     const fits = readJson(FIT_FILE) || {};
@@ -586,7 +588,8 @@ export function buildLand({zwift, worlds = null, outDir = LAND_DIR, refit = fals
         if (!refit && old && old.stamp === stamp && (!old.land || fs.existsSync(path.join(outDir, `world${w}-land.gz`)))) continue;
         // Ohne Raster (keine Routen, Kacheln passen nicht): vermerken, damit nicht jeder Start neu sucht
         const none = () => fs.writeFileSync(jsonFile, JSON.stringify({stamp, land: null}));
-        db ||= loadRoutes(defaultZwiftDataDir());
+        if (!db && !data) throw new Error('Keine Zwift-Daten mit Routen gefunden (--zwift-daten <Ordner>)');
+        db ||= loadRoutes(data);
         if (!db.byWorld.has(w)) { none(); continue; }
         console.log(`Welt ${w}:`);
         const known = refit ? null : fits[w] || old?.land?.tiles;
@@ -608,7 +611,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const opt = k => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
     const flag = k => { const i = args.indexOf(k); return i >= 0 ? (args.splice(i, 1), true) : false; };
     const zwift = opt('--zwift') || zwiftInstallDir();
+    const data = opt('--zwift-daten') || undefined;
     const outDir = path.resolve(opt('--out') || LAND_DIR), debug = opt('--debug'), refit = flag('--neu');
-    const done = buildLand({zwift, worlds: args.map(Number).filter(Boolean), outDir, refit, debug});
+    const done = buildLand({zwift, data, worlds: args.map(Number).filter(Boolean), outDir, refit, debug});
     console.log(done.length ? `Fertig: Welt ${done.join(', ')}` : 'Alles aktuell');
 }
