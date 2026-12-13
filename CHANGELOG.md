@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.7.0
+## 0.7.0 – 2026-12-13
 
 - Anfahrt zu einer eigenen Route: Der ganze Weg bis zum Start (bis zu 10 km) steht gestrichelt auf der
   Karte, sobald das Navi ihn berechnet hat. Bisher kam die gestrichelte Linie erst auf den letzten
