@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.7.1
+## 0.7.1 – 2026-12-13
 
 - Steuerung neu geordnet: Oben steht, was man zum Losfahren braucht (Anmeldung, QR-Code fürs Handy,
   Meine Routen), darunter die Einstellungen. Seltenes liegt zugeklappt unter „Erweitert“: Zwift-Konto,
