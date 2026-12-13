@@ -55,8 +55,8 @@
   #mine { position: absolute; right: 12px; top: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; z-index: 2; }
   #mine h2 { font-size: .95rem; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
-  #mineSort { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; font-size: .85rem; color: var(--muted); }
-  #mineSort select { flex: 1; min-width: 0; }
+  #mineSort, #mineFilter { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; font-size: .85rem; color: var(--muted); }
+  #mineSort select, #mineFilter select { flex: 1; min-width: 0; }
   #mineSort button { width: 34px; padding: 4px 0; }
   #mine ul { list-style: none; margin: 0; padding: 0; }
   /* Name und Angaben über die volle Breite, die Tasten darunter rechtsbündig: Neben drei Tasten blieben nur ~90 px für den Namen */
@@ -115,6 +115,11 @@
         <label for="sortBy" data-t="Sortieren:|Sort:">Sortieren:</label>
         <select id="sortBy"></select>
         <button type="button" id="sortDir">↑</button>
+      </div>
+      <div id="mineFilter" hidden>
+        <span data-t="Filter:|Filter:">Filter:</span>
+        <select id="worldBy"></select>
+        <select id="lengthBy"></select>
       </div>
       <ul id="mineList"></ul>
     </div>
@@ -558,15 +563,16 @@ $('world').addEventListener('change', () => {
 
 // --- Meine Routen ---
 let worldNames = {};
-// Sortierung (ownsort.js, gemeinsam mit der Steuerung)
+// Sortierung und Filter (ownsort.js, gemeinsam mit der Steuerung)
 const compareOwn = ownSort({select: $('sortBy'), dirBtn: $('sortDir'), tx, worldName: w => String(worldNames[w] || w), onChange: () => listMine()});
+const filterOwn = ownFilter({worldSelect: $('worldBy'), lengthSelect: $('lengthBy'), row: $('mineFilter'), tx, run: RUN, worldName: w => String(worldNames[w] || w), onChange: () => listMine()});
 async function listMine() {
     const {routes} = await (await fetch('/api/own')).json();
     const ul = $('mineList'); ul.textContent = '';
     activeId = routes.find(r => r.active)?.id ?? null; syncRide();
-    const mine = routes.filter(r => (r.sport || 'ride') === PAGE_SPORT).sort(compareOwn);
-    $('mineSort').hidden = mine.length < 2;
-    if (!mine.length) { const li = document.createElement('li'); li.textContent = tx('Noch keine gespeicherten Routen.', 'No saved routes yet.'); ul.append(li); return; }
+    const all = routes.filter(r => (r.sport || 'ride') === PAGE_SPORT), mine = filterOwn(all).sort(compareOwn);
+    $('mineSort').hidden = all.length < 2;
+    if (!mine.length) { const li = document.createElement('li'); li.textContent = all.length ? tx('Keine Route passt zu den Filtern.', 'No route matches the filters.') : tx('Noch keine gespeicherten Routen.', 'No saved routes yet.'); ul.append(li); return; }
     for (const r of mine) {
         const li = document.createElement('li'), t = document.createElement('div'); t.className = 't';
         const b = document.createElement('b'); b.textContent = r.name; b.title = r.name; // sehr lange Namen: ganz beim Zeigen

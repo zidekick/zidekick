@@ -61,12 +61,12 @@ in the folder.
    panel** (`http://localhost:8787/steuerung`) automatically. If starting fails, the window stays
    open with the last log lines. (`npm start` still runs in the foreground with output in the
    window.)
-2. In the control panel, sign in once with your Zwift account and choose cycling or running and the
-   language. To stop it: “QUIT” at the bottom of the control panel. Closed the control panel by
+2. In the control panel, sign in once with your Zwift account. The language is at the top right,
+   cycling or running under “Settings”. To stop it: “QUIT ZIDEKICK” at the bottom of the control panel. Closed the control panel by
    accident? Double-clicking again reopens it without starting ZIDEKICK twice.
-3. On a phone or tablet in the same Wi-Fi: scan the QR code in the control panel under “On your
-   phone or tablet” with the camera and follow the steps next to it (set up the certificate once so
-   the screen stays awake, optionally “Add to Home screen”). On first start the Windows firewall asks to allow
+3. On a phone or tablet in the same Wi-Fi: scan the QR code in the control panel under “Open the
+   map” with the camera. If you want an app icon, the steps are there under “Set up as an app,
+   certificate, code does not work”. On first start the Windows firewall asks to allow
    Node.js on the private network.
 
 ### Updating
@@ -84,11 +84,11 @@ program folder but in a fixed place per user:
 | macOS | `~/Library/Application Support/ZIDEKICK` (untested) |
 | Linux | `~/.local/share/ZIDEKICK` (untested) |
 
-The folder is hidden. In the control panel, **“Your data”** shows the path and **“Open folder”** opens it.
+The folder is hidden. In the control panel under “Advanced”, **“Your data”** shows the path and **“Open folder”** opens it.
 
 **Coming from 0.6.1 or older:** there the data was in `data` inside the program folder. On the first start
 ZIDEKICK looks for older versions next to the new folder and copies the most recently used data; the old
-folder stays unchanged. If it is somewhere else, enter it in the control panel under “Your data” →
+folder stays unchanged. If it is somewhere else, enter it in the control panel under “Advanced” → “Your data” →
 **“Take over data from an older version”**. This only adds what is missing.
 
 **Removing:** delete the program folder and the data folder.
@@ -120,8 +120,8 @@ folder there or, on Windows, pick it with **“Choose folder…”**, then **“
 works out whether it is the data or the program folder, remembers it and uses it right away, without a
 restart. The folder above it (e.g. `D:\Games` with `Zwift` inside), the file `Log.txt` or
 `ZwiftLauncher.exe` work too. If only the program folder is missing, navigation still works, just
-without junctions for auto-steer and without the detailed land map. What ZIDEKICK found is listed at
-the bottom of the control panel under “Zwift folders”, where it can be changed as well.
+without junctions for auto-steer and without the detailed land map. What ZIDEKICK found is listed
+in the control panel under “Advanced” → “Zwift folders”, where it can be changed as well.
 
 Look at it without Zwift: `npm run demo` shows a simulated ride at `http://localhost:8787`.
 `node src/server.mjs --demo <route ID>` picks another route.
@@ -153,7 +153,14 @@ new version with its date. Without one, the build points out pending entries and
 
 ### Control panel
 
-The page `/steuerung` on the Zwift PC collects the settings:
+The page `/steuerung` on the Zwift PC has three parts:
+
+- **Get going:** sign-in (as long as it is missing), “Open the map” with the QR code and “My routes”.
+- **Settings:** sport, appearance and HUD. The language is at the very top right.
+- **Advanced** (collapsed, only on the Zwift PC): Zwift account with “Sign out”, Your data, Zwift
+  folders and log. Below it “QUIT ZIDEKICK” is always visible.
+
+On a phone the page shows only the “Open map” button instead of the QR code. In detail:
 
 - **Zwift account:** sign in and sign out (only directly on the Zwift PC).
 - **Sport:** cycling or running. ZIDEKICK then offers the matching routes and roads (see
@@ -162,7 +169,7 @@ The page `/steuerung` on the Zwift PC collects the settings:
   and control panel, including auto-steer messages. The French, Spanish and Italian translations
   live in `src/lang/` (German text → translation); improvements are welcome. Text missing there
   appears in English. `node tools/texte.mjs` lists missing entries.
-- **Map appearance:** Light, Dark or Like device. With “Dark” the header, elevation profile and
+- **Header and footer of the map:** Light, Dark or Like device. With “Dark” the header, elevation profile and
   the buttons on the map turn slate grey like the stats bar; the map itself stays light. “Like
   device” follows the light or dark mode of the phone or PC. Applies to all devices and switches
   at once, without a reload.
@@ -175,15 +182,15 @@ The page `/steuerung` on the Zwift PC collects the settings:
   lists the values not currently in the bar; tap one to replace the tile. Optionally a thin **draft bar** below the bar. Zwift sends the power saved in watts;
   the bar takes the speed out, so full draft also shows as full in a slow group. Applies to all
   devices.
-- **My routes:** the routes saved in the planner, sortable as in the planner (the choice applies
-  to both). “▶ Ride” activates a route straight away, without opening the planner; then
+- **My routes:** the routes saved in the planner, sortable and filterable
+  as in the planner (the choice applies to both). “▶ Ride” activates a route straight away, without opening the planner; then
   open the map and ride to the start (flag). The picked route is orange (“▶ Active”, in the
   planner too); tap again to deactivate it, and ZIDEKICK follows the Zwift route again. Works while
   riding as well (route in the same world; auto-steer switches off on a change).
-- **Log** (at the bottom, only on the Zwift PC): everything ZIDEKICK reports, updated live. “Copy”
+- **Log** (under “Advanced”, only on the Zwift PC): everything ZIDEKICK reports, updated live. “Copy”
   puts it on the clipboard for bug reports. It is also written to `data/protokoll.log` (ZIDEKICK Run
   and other ports: `data/protokoll-<port>.log`; above 2 MB the file is moved aside as
-  `.alt.log`). Next to it: “QUIT”.
+  `.alt.log`).
 
 The choice is stored in `data/einstellungen.json` and applies again on the next start. Open maps
 on phone or PC reload by themselves after a change of sport or language. These settings can also be
@@ -192,7 +199,7 @@ prevents that. Demo servers do not store settings.
 
 ### Route planner
 
-`http://localhost:8787/planer` (button “Route planner” in the control panel, also works from a
+`http://localhost:8787/planer` (in the control panel at “My routes” → “Open route planner”, also works from a
 tablet): plan your own routes by clicking, similar to Komoot.
 
 - **Click** on a road to set a waypoint. It snaps to the nearest rideable road (at most 200 m
@@ -221,7 +228,9 @@ tablet): plan your own routes by clicking, similar to Komoot.
   “4 x 4 Min Lightning Laps” are left out.
 - **Save** stores the route in `data/eigene-routen.json`; “My routes” opens or deletes them. Routes
   for the current sport are shown, sortable by last saved, name, distance, elevation, steepness
-  (m/km) or world; the arrow next to it reverses the order. The browser remembers the choice.
+  (m/km) or world; the arrow next to it reverses the order. Below that you can filter
+  by world and distance (cycling: up to 25, 25–50, 50–100, over 100 km; running: up to 5, 5–10,
+  10–20, over 20 km). The browser remembers the choice.
 - Lengths come from Zwift’s own road curves. In the tests the planner reproduces most Zwift loop
   routes in Watopia and Paris to within 3 % (`npm test`).
 

@@ -20,12 +20,30 @@
   header img { width: 40px; height: 40px; border-radius: 10px; }
   h1 { margin: 0; font-size: 1.35rem; }
   .sub { color: var(--muted); font-size: .85rem; }
-  #pill { margin-left: auto; font-size: .78rem; font-weight: 650; padding: 4px 10px; border-radius: 999px; background: var(--line); color: var(--text); white-space: nowrap; }
+  .titleRow { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+  #langSel { margin-left: auto; flex: none; }
+  #pill { font-size: .78rem; font-weight: 650; padding: 4px 10px; border-radius: 999px; background: var(--line); color: var(--text); white-space: nowrap; }
   #pill.ok { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
   #pill.warn { background: color-mix(in srgb, var(--todo) 14%, var(--panel)); color: var(--todo); }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
-  h2 { margin: 0 0 4px; font-size: 1rem; }
-  section > p { margin: 0 0 12px; color: var(--muted); font-size: .88rem; }
+  h3 { margin: 0 0 4px; font-size: 1rem; }
+  /* Überschrift über einer Gruppe von Kacheln */
+  .grp { margin: 26px 2px 10px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #goHead { margin-top: 0; }
+  .headRow { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+  .headRow a { color: var(--done); font-size: .9rem; font-weight: 600; text-decoration: none; padding: 4px 0; }
+  .headRow a:hover { text-decoration: underline; }
+  /* Einstellungen: eine Kachel, Abschnitte mit Trennlinie */
+  .set + .set { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+  .set h3 { margin-bottom: 8px; }
+  .set > p { margin: 0 0 10px; color: var(--muted); font-size: .88rem; }
+  /* Erweitert: eine zugeklappte Kachel, Abschnitte darin ohne eigenen Rahmen */
+  .adv { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 26px 0 14px; }
+  .adv > summary { cursor: pointer; padding: 16px 18px; border-radius: 14px; }
+  .adv > summary small { display: block; margin-left: 17px; color: var(--muted); font-size: .84rem; }
+  .adv > section { border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0 18px; padding: 16px 0; }
+  .quitRow { display: flex; justify-content: flex-end; }
+  section > p, #loginForm > p { margin: 0 0 12px; color: var(--muted); font-size: .88rem; }
   label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
   input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
   button, .btn { font: inherit; cursor: pointer; border-radius: 9px; }
@@ -34,10 +52,9 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 10px 18px; background: var(--panel); color: var(--text); min-width: 110px; }
   .seg button + button { border-left: 1px solid var(--line); }
-  .seg.langs { display: flex; flex-wrap: wrap; } /* fünf Sprachen: auf dem Handy in zwei Reihen */
-  .seg.langs button { min-width: 0; flex: 1 1 auto; padding: 10px 14px; }
   .seg.three button { min-width: 92px; padding: 10px 14px; } /* drei nebeneinander passen aufs Handy */
   .seg button[aria-pressed="true"] { background: var(--todo); color: #ffffff; font-weight: 650; }
+  @media (max-width: 430px) { .sub { display: none; } } /* schmales Handy: Kopf bleibt niedrig */
   /* HUD-Werte: Kacheln zum An-/Abwählen, umbrechend */
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .chips button { border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; background: var(--panel); color: var(--text); }
@@ -61,14 +78,14 @@
   li { margin: 3px 0; font-size: .92rem; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; background: var(--bg); padding: 1px 6px; border-radius: 6px; user-select: all; }
   .hint { color: var(--muted); font-size: .8rem; margin-top: 10px; }
-  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  .qrRow { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .qrRow { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  #lanBox p { margin: 0 0 10px; font-size: .92rem; }
+  #lanBox .orPc { margin: 16px 0 6px; }
+  #openMap { margin-top: 0; text-decoration: none; display: inline-block; }
   #qr svg { display: block; width: 168px; height: 168px; border: 1px solid var(--line); border-radius: 10px; }
   .qrRow > div:last-child { flex: 1 1 260px; min-width: 0; }
-  .steps { margin: 10px 0 0; padding-left: 20px; }
-  .steps li { margin: 6px 0; font-size: .9rem; }
-  .steps .hint { display: block; margin-top: 2px; }
   .why { margin-top: 12px; font-size: .85rem; }
   .why summary { cursor: pointer; color: var(--done); }
   .why p { color: var(--muted); margin: 6px 0 0; }
@@ -113,46 +130,31 @@
   <header>
     <img src="/icon-192.png" alt="">
     <div>
-      <h1 id="appName">ZIDEKICK</h1>
-      <div class="sub" data-t="Bike Computer for Zwift · Steuerung am Zwift-PC|Bike Computer for Zwift · Control panel on the Zwift PC">Bike Computer for Zwift · Steuerung am Zwift-PC</div>
+      <div class="titleRow"><h1 id="appName">ZIDEKICK</h1><span id="pill">…</span></div>
+      <div class="sub" data-t="Bike Computer for Zwift · Steuerung|Bike Computer for Zwift · Control panel">Bike Computer for Zwift · Steuerung</div>
     </div>
-    <span id="pill">…</span>
+    <!-- Sprache ganz oben: Beim ersten Start ist die Seite deutsch, umstellen muss man sofort können -->
+    <select id="langSel" aria-label="Sprache / Language / Langue / Idioma / Lingua">
+      <option value="de" lang="de">Deutsch</option>
+      <option value="en" lang="en">English</option>
+      <option value="fr" lang="fr">Français</option>
+      <option value="es" lang="es">Español</option>
+      <option value="it" lang="it">Italiano</option>
+    </select>
   </header>
 
-  <!-- Zwift-Ordner: oben, wenn ZIDEKICK Zwift nicht findet; sonst unten zum Nachsehen und Ändern (nur am Zwift-PC) -->
-  <section id="zwiftBox" hidden>
-    <h2 id="zwiftTitle" data-t="Zwift-Ordner|Zwift folders">Zwift-Ordner</h2>
-    <p id="zwiftMissData" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Daten nicht (Routen und Log.txt). Ohne sie zeigt die Karte keine Route.|ZIDEKICK cannot find Zwift’s data (routes and Log.txt). Without it the map shows no route.">
-      ZIDEKICK findet Zwifts Daten nicht.</p>
-    <p id="zwiftMissInstall" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Programmordner nicht. Die Karte geht trotzdem, aber ohne Kreuzungen für die Automatik und ohne feine Landkarte.|ZIDEKICK cannot find Zwift’s program folder. The map still works, but without junctions for auto-turn and without the detailed land map.">
-      ZIDEKICK findet Zwifts Programmordner nicht.</p>
-    <dl id="zwiftFound"></dl>
-    <details id="zwiftEdit">
-      <summary data-t="Anderen Ordner angeben|Enter a different folder">Anderen Ordner angeben</summary>
-      <p class="hint" id="zwiftWhere"></p>
-      <label for="zwiftDir" data-t="Ordner|Folder">Ordner</label>
-      <div class="pathRow">
-        <input id="zwiftDir" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
-        <button type="button" class="ghost" id="zwiftPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
-      </div>
-      <button type="button" class="primary" id="zwiftSave" data-t="Prüfen und speichern|Check and save">Prüfen und speichern</button>
-      <div id="zwiftMsg" role="status" aria-live="polite"></div>
-    </details>
-  </section>
   <section id="zwiftRemote" hidden>
-    <h2 data-t="Zwift nicht gefunden|Zwift not found">Zwift nicht gefunden</h2>
+    <h3 data-t="Zwift nicht gefunden|Zwift not found">Zwift nicht gefunden</h3>
     <p data-t="ZIDEKICK findet Zwift auf dem PC nicht. Bitte dort die Steuerung öffnen (http://localhost/steuerung) und den Zwift-Ordner angeben.|ZIDEKICK cannot find Zwift on the PC. Please open the control panel there (http://localhost/steuerung) and enter the Zwift folder.">
       ZIDEKICK findet Zwift auf dem PC nicht.</p>
   </section>
 
-  <section id="account">
-    <h2 data-t="Zwift-Konto|Zwift account">Zwift-Konto</h2>
-    <div id="signedIn" hidden>
-      <div class="row">
-        <span id="who"></span>
-        <button type="button" class="ghost" id="logoutBtn" data-t="Abmelden|Sign out">Abmelden</button>
-      </div>
-    </div>
+  <!-- 1. Losfahren: was man beim ersten Mal und vor jeder Fahrt braucht -->
+  <h2 class="grp" id="goHead" data-t="Losfahren|Get going">Losfahren</h2>
+
+  <!-- Nur solange nicht angemeldet; danach steht das Konto unter „Erweitert“ -->
+  <section id="loginBox" hidden>
+    <h3 data-t="Bei Zwift anmelden|Sign in to Zwift">Bei Zwift anmelden</h3>
     <form id="loginForm" hidden autocomplete="on">
       <p data-t="ZIDEKICK liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.|ZIDEKICK only reads your own position with it. The password is not stored, only a refresh token on this PC.">
         ZIDEKICK liest damit nur deine eigene Position. Das Passwort wird nicht gespeichert, nur ein Erneuerungs-Token auf diesem PC.</p>
@@ -167,150 +169,166 @@
       Anmelden geht nur direkt am Zwift-PC.</p>
   </section>
 
-  <section>
-    <h2 data-t="Sportart|Sport">Sportart</h2>
-    <p data-t="Bestimmt, welche Routen und Straßen ZIDEKICK anbietet. Beim Laufen zeigt es Pace statt Tempo, ohne Leistung, Gang und Abbiegeautomatik.|Decides which routes and roads ZIDEKICK offers. For running it shows pace instead of speed, without power, gear and auto-turn.">
-      Bestimmt, welche Routen und Straßen ZIDEKICK anbietet.</p>
-    <div class="seg" role="group" aria-label="Sportart">
-      <button type="button" data-sport="ride" aria-pressed="false" data-t="🚴 Rad|🚴 Cycling">🚴 Rad</button>
-      <button type="button" data-sport="run" aria-pressed="false" data-t="🏃 Laufen|🏃 Running">🏃 Laufen</button>
+  <!-- Navi öffnen: am Zwift-PC QR-Code fürs Handy, auf dem Handy selbst nur der Knopf -->
+  <section id="openBox">
+    <h3 data-t="Navi öffnen|Open the map">Navi öffnen</h3>
+    <div class="qrRow">
+      <div id="qr" hidden aria-hidden="true"></div>
+      <div>
+        <div id="lanBox" hidden>
+          <p><b data-t="Auf Handy oder Tablet:|On a phone or tablet:">Auf Handy oder Tablet:</b>
+            <span data-t="ins selbe WLAN gehen und den Code mit der Kamera scannen.|join the same Wi-Fi and scan the code with the camera.">ins selbe WLAN gehen und den Code mit der Kamera scannen.</span></p>
+          <p><code id="lanMain"></code></p>
+          <p class="orPc"><b data-t="Oder auf diesem PC:|Or on this PC:">Oder auf diesem PC:</b></p>
+        </div>
+        <a class="btn primary" id="openMap" href="/" target="zidekick-karte" data-t="Karte öffnen|Open map">Karte öffnen</a>
+      </div>
     </div>
-  </section>
-
-  <section>
-    <h2 data-t="Sprache|Language">Sprache</h2>
-    <div class="seg langs" role="group" aria-label="Sprache / Language / Langue / Idioma / Lingua">
-      <button type="button" data-lang="de" lang="de" aria-pressed="false">Deutsch</button>
-      <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
-      <button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button>
-      <button type="button" data-lang="es" lang="es" aria-pressed="false">Español</button>
-      <button type="button" data-lang="it" lang="it" aria-pressed="false">Italiano</button>
-    </div>
-  </section>
-
-  <section>
-    <h2 data-t="Darstellung der Karte|Map appearance">Darstellung der Karte</h2>
-    <p data-t="Kopf- und Fußleiste der Karte hell oder dunkel. Die Karte selbst bleibt hell. Gilt für alle Geräte.|Header and footer of the map light or dark. The map itself stays light. Applies to all devices.">
-      Kopf- und Fußleiste der Karte hell oder dunkel.</p>
-    <div class="seg three" role="group" aria-label="Darstellung">
-      <button type="button" data-theme="light" aria-pressed="false" data-t="☀ Hell|☀ Light">☀ Hell</button>
-      <button type="button" data-theme="dark" aria-pressed="false" data-t="☾ Dunkel|☾ Dark">☾ Dunkel</button>
-      <button type="button" data-theme="auto" aria-pressed="false" data-t="Wie Gerät|Like device">Wie Gerät</button>
-    </div>
-  </section>
-
-  <section id="hudCard">
-    <h2 data-t="HUD (Werte oben auf der Karte)|HUD (values at the top of the map)">HUD (Werte oben auf der Karte)</h2>
-    <p data-t="Welche Werte die Leiste oben auf der Karte zeigt. Höchstens 5, damit sie auf dem Handy lesbar bleibt. Gilt für alle Geräte.|Which values the bar at the top of the map shows. At most 5, so it stays readable on a phone. Applies to all devices.">
-      Welche Werte die Leiste oben auf der Karte zeigt.</p>
-    <div class="seg" role="group" aria-label="HUD">
-      <button type="button" data-hudshow="1" aria-pressed="false" data-t="Einblenden|Show">Einblenden</button>
-      <button type="button" data-hudshow="0" aria-pressed="false" data-t="Ausblenden|Hide">Ausblenden</button>
-    </div>
-    <div class="chips" id="hudFields" role="group" aria-label="Werte">
-      <button type="button" data-hud="speed" aria-pressed="false" data-t="Tempo|Speed">Tempo</button>
-      <button type="button" data-hud="power" aria-pressed="false" data-ride data-t="Leistung (W)|Power (W)">Leistung (W)</button>
-      <button type="button" data-hud="wkg" aria-pressed="false" data-ride data-t="W/kg|W/kg">W/kg</button>
-      <button type="button" data-hud="ftp" aria-pressed="false" data-ride data-t="% FTP und Zone|% FTP and zone">% FTP und Zone</button>
-      <button type="button" data-hud="cadence" aria-pressed="false" data-t="Trittfrequenz|Cadence">Trittfrequenz</button>
-      <button type="button" data-hud="heartrate" aria-pressed="false" data-t="Puls|Heart rate">Puls</button>
-      <button type="button" data-hud="gear" aria-pressed="false" data-ride data-t="Gang|Gear">Gang</button>
-      <button type="button" data-hud="grade" aria-pressed="false" data-t="Steigung|Gradient">Steigung</button>
-      <button type="button" data-hud="climb" aria-pressed="false" data-t="Höhenmeter|Climbing">Höhenmeter</button>
-    </div>
-    <div id="hudOrder" role="list" aria-label="Reihenfolge"></div>
-    <p id="hudOrderHint" data-t="Reihenfolge: Kachel mit Finger oder Maus nach links oder rechts ziehen (oder antippen und ← / → drücken).|Order: drag a tile left or right with your finger or mouse (or focus it and press ← / →).">Reihenfolge: Kachel ziehen.</p>
-    <div class="chips" role="group" aria-label="Windschatten">
-      <button type="button" id="hudDraft" aria-pressed="false" data-ride data-t="Windschatten-Balken unter dem HUD|Draft bar below the HUD">Windschatten-Balken unter dem HUD</button>
-    </div>
-    <p id="hudInfo"></p>
-  </section>
-
-  <section>
-    <h2 data-t="ZIDEKICK öffnen|Open ZIDEKICK">ZIDEKICK öffnen</h2>
-    <p data-t="Die Karte läuft auf diesem PC oder auf Handy und Tablet im selben WLAN.|The map runs on this PC or on a phone or tablet in the same Wi-Fi.">Die Karte läuft auf diesem PC oder auf Handy und Tablet im selben WLAN.</p>
-    <a class="btn primary" href="/" target="zidekick-karte" style="margin-top:0" data-t="Karte öffnen|Open map">Karte öffnen</a>
-    <a class="btn primary" href="/planer" target="zidekick-planer" style="margin-top:0; margin-left:8px; background: var(--done)" data-t="Routenplaner|Route planner">Routenplaner</a>
+    <details class="why" id="lanHelp" hidden>
+      <summary data-t="Als App einrichten, Zertifikat, Code klappt nicht|Set up as an app, certificate, code does not work">Als App einrichten, Zertifikat, Code klappt nicht</summary>
+      <p id="lanMore" hidden></p>
+      <p><span data-t="Optional, für ein App-Symbol: erst im Menü ☰ der Karte das „Zertifikat“ einrichten, dann Browser-Menü ⋮ →|Optional, for an app icon: first set up the “Certificate” in the map’s menu ☰, then browser menu ⋮ →">Optional, für ein App-Symbol: erst das Zertifikat einrichten, dann Browser-Menü ⋮ →</span>
+            <b data-t="„Zum Startbildschirm hinzufügen“|“Add to Home screen”">„Zum Startbildschirm hinzufügen“</b>.
+            <span class="hint" data-t="iPhone/iPad: Teilen → „Zum Home-Bildschirm“.|iPhone/iPad: Share → “Add to Home Screen”.">iPhone/iPad: Teilen → „Zum Home-Bildschirm“.</span></p>
+      <p><b data-t="Warum ein Zertifikat? Ist das sicher?|Why a certificate? Is it safe?">Warum ein Zertifikat? Ist das sicher?</b></p>
+      <p data-t="Den Bildschirm hält die Karte auch ohne Zertifikat wach. Für die Installation als App und den sparsameren Weg zum Wachhalten braucht die Seite aber eine verschlüsselte Verbindung. Das Zertifikat dafür stellt ZIDEKICK auf diesem PC selbst aus und begrenzt es auf die Adressen dieses PCs: Für andere Seiten erkennt das Handy es nicht an. Ändert sich die Adresse des PCs, bleibt die Karte bei http, bis es neu eingerichtet ist. Ohne Zertifikat geht es auch: Die Seite über https öffnen und die Warnung des Browsers bestätigen.|The map keeps the screen awake even without a certificate. For installing it as an app and the more economical way of keeping it awake the page needs an encrypted connection, though. ZIDEKICK on this PC issues the certificate for it itself and limits it to this PC’s addresses: the phone does not accept it for any other site. If the PC’s address changes, the map stays on http until it is set up again. It also works without a certificate: open the page via https and confirm the browser warning.">…</p>
+      <p><a href="/zertifikat" data-t="Zur Einrichtung des Zertifikats|To the certificate setup">Zur Einrichtung des Zertifikats</a></p>
+    </details>
   </section>
 
   <!-- Eigene Routen aus dem Planer direkt fürs Navi wählen -->
   <section id="ownBox">
-    <h2 data-t="Meine Routen|My routes">Meine Routen</h2>
-    <p data-t="Im Planer gespeicherte Strecken. „▶ Fahren“ aktiviert sie, dann die Karte öffnen und zum Start (Flagge) fahren.|Routes saved in the planner. “▶ Ride” activates one; then open the map and ride to the start (flag).">
-      Im Planer gespeicherte Strecken.</p>
+    <div class="headRow">
+      <h3 data-t="Meine Routen|My routes">Meine Routen</h3>
+      <a href="/planer" target="zidekick-planer" data-t="Routenplaner öffnen ›|Open route planner ›">Routenplaner öffnen ›</a>
+    </div>
     <div class="row" id="ownSortRow" style="gap:8px">
       <span class="hint" style="margin:0" data-t="Sortieren:|Sort:">Sortieren:</span>
       <select id="ownSortBy" aria-label="Sortieren"></select>
       <button type="button" class="ghost" id="ownSortDir" style="min-width:44px">↑</button>
     </div>
+    <div class="row" id="ownFilterRow" style="gap:8px;margin-top:8px;flex-wrap:nowrap" hidden>
+      <span class="hint" style="margin:0" data-t="Filter:|Filter:">Filter:</span>
+      <select id="ownWorldBy" style="min-width:0"></select>
+      <select id="ownLengthBy" style="min-width:0"></select>
+    </div>
     <ul id="ownList"></ul>
     <div id="ownMsg" class="hint" role="status"></div>
   </section>
 
-  <!-- Aufs Handy: QR-Code und Anleitung für die einmalige Zertifikatswarnung -->
-  <section id="lanBox" hidden>
-    <h2 data-t="Aufs Handy oder Tablet|On your phone or tablet">Aufs Handy oder Tablet</h2>
-    <p data-t="Handy ins selbe WLAN wie diesen PC, dann den Code mit der Kamera scannen.|Connect the phone to the same Wi-Fi as this PC, then scan the code with the camera.">
-      Handy ins selbe WLAN wie diesen PC, dann den Code mit der Kamera scannen.</p>
-    <div class="qrRow">
-      <div id="qr" aria-hidden="true"></div>
-      <div>
-        <div><code id="lanMain"></code></div>
-        <ol class="steps">
-          <li data-t="Code scannen und den Link öffnen.|Scan the code and open the link.">Code scannen und den Link öffnen.</li>
-          <li><span data-t="Fertig: Der Bildschirm bleibt von selbst an.|Done: the screen stays on by itself.">Fertig: Der Bildschirm bleibt von selbst an.</span></li>
-          <li><span data-t="Optional, für ein App-Symbol: erst im Menü ☰ der Karte das „Zertifikat“ einrichten, dann Browser-Menü ⋮ →|Optional, for an app icon: first set up the “Certificate” in the map’s menu ☰, then browser menu ⋮ →">Optional, für ein App-Symbol: erst das Zertifikat einrichten, dann Browser-Menü ⋮ →</span>
-            <b data-t="„Zum Startbildschirm hinzufügen“|“Add to Home screen”">„Zum Startbildschirm hinzufügen“</b>.
-            <span class="hint" data-t="iPhone/iPad: Teilen → „Zum Home-Bildschirm“.|iPhone/iPad: Share → “Add to Home Screen”.">iPhone/iPad: Teilen → „Zum Home-Bildschirm“.</span></li>
-        </ol>
+  <!-- 2. Einstellungen: gelten für alle Geräte, auch vom Handy aus -->
+  <h2 class="grp" data-t="Einstellungen|Settings">Einstellungen</h2>
+  <section>
+    <div class="set">
+      <h3 data-t="Sportart|Sport">Sportart</h3>
+      <div class="seg" role="group" aria-label="Sportart">
+        <button type="button" data-sport="ride" aria-pressed="false" data-t="🚴 Rad|🚴 Cycling">🚴 Rad</button>
+        <button type="button" data-sport="run" aria-pressed="false" data-t="🏃 Laufen|🏃 Running">🏃 Laufen</button>
       </div>
     </div>
-    <details class="why">
-      <summary data-t="Warum ein Zertifikat? Ist das sicher?|Why a certificate? Is it safe?">Warum ein Zertifikat? Ist das sicher?</summary>
-      <p data-t="Den Bildschirm hält die Karte auch ohne Zertifikat wach. Für die Installation als App und den sparsameren Weg zum Wachhalten braucht die Seite aber eine verschlüsselte Verbindung. Das Zertifikat dafür stellt ZIDEKICK auf diesem PC selbst aus und begrenzt es auf die Adressen dieses PCs: Für andere Seiten erkennt das Handy es nicht an. Ändert sich die Adresse des PCs, bleibt die Karte bei http, bis es neu eingerichtet ist. Ohne Zertifikat geht es auch: Die Seite über https öffnen und die Warnung des Browsers bestätigen.|The map keeps the screen awake even without a certificate. For installing it as an app and the more economical way of keeping it awake the page needs an encrypted connection, though. ZIDEKICK on this PC issues the certificate for it itself and limits it to this PC’s addresses: the phone does not accept it for any other site. If the PC’s address changes, the map stays on http until it is set up again. It also works without a certificate: open the page via https and confirm the browser warning.">…</p>
-      <p><a href="/zertifikat" data-t="Zur Einrichtung des Zertifikats|To the certificate setup">Zur Einrichtung des Zertifikats</a></p>
-    </details>
-    <div id="lanMore" class="hint" hidden></div>
-  </section>
-
-  <!-- Deine Daten: wo sie liegen (der Ordner ist versteckt), alte Version nachreichen; nur am Zwift-PC -->
-  <section id="dataBox" hidden>
-    <h2 data-t="Deine Daten|Your data">Deine Daten</h2>
-    <p data-t="Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.|Your routes, sign-in, settings and ride logs are in this folder. It is kept with every new version.">
-      Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner.</p>
-    <div id="dataRow">
-      <code id="dataDir"></code>
-      <button type="button" class="ghost" id="dataOpen" data-t="Ordner öffnen|Open folder">Ordner öffnen</button>
-    </div>
-    <p class="hint" id="dataFrom" hidden></p>
-    <details id="dataEdit">
-      <summary data-t="Daten aus einer älteren Version übernehmen|Take over data from an older version">Daten aus einer älteren Version übernehmen</summary>
-      <p class="hint" data-t="Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.|Enter the old ZIDEKICK folder. Whatever is missing here is copied; existing data and the old folder stay unchanged.">
-        Den alten ZIDEKICK-Ordner angeben.</p>
-      <label for="dataOld" data-t="Ordner|Folder">Ordner</label>
-      <div class="pathRow">
-        <input id="dataOld" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
-        <button type="button" class="ghost" id="dataPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
+    <div class="set">
+      <h3 data-t="Kopf- und Fußleiste der Karte|Header and footer of the map">Kopf- und Fußleiste der Karte</h3>
+      <div class="seg three" role="group" aria-label="Darstellung">
+        <button type="button" data-theme="light" aria-pressed="false" data-t="☀ Hell|☀ Light">☀ Hell</button>
+        <button type="button" data-theme="dark" aria-pressed="false" data-t="☾ Dunkel|☾ Dark">☾ Dunkel</button>
+        <button type="button" data-theme="auto" aria-pressed="false" data-t="Wie Gerät|Like device">Wie Gerät</button>
       </div>
-      <button type="button" class="primary" id="dataTake" data-t="Daten übernehmen|Take over data">Daten übernehmen</button>
-    </details>
-    <div id="dataMsg" role="status" aria-live="polite"></div>
-  </section>
-
-  <!-- Protokoll und Beenden: nur am Zwift-PC; das Navi läuft ohne eigenes Fenster -->
-  <section id="logBox" hidden>
-    <h2 data-t="Protokoll|Log">Protokoll</h2>
-    <p data-t="Was ZIDEKICK im Hintergrund meldet. Bei Fehlern bitte „Kopieren“ und den Text mitschicken.|What ZIDEKICK reports in the background. For bug reports please use “Copy” and send the text along.">
-      Was ZIDEKICK im Hintergrund meldet.</p>
-    <pre id="logText" tabindex="0" aria-live="off"></pre>
-    <div class="row" style="margin-top:10px">
-      <button type="button" class="ghost" id="logCopy" data-t="Kopieren|Copy">Kopieren</button>
-      <span class="hint" id="logFile" style="margin-top:0"></span>
-      <button type="button" class="ghost danger" id="quitBtn" data-t="BEENDEN|QUIT" style="margin-left:auto">BEENDEN</button>
+    </div>
+    <div class="set" id="hudCard">
+      <h3 data-t="HUD (Werte oben auf der Karte)|HUD (values at the top of the map)">HUD (Werte oben auf der Karte)</h3>
+      <p data-t="Höchstens 5 Werte. Gilt für alle Geräte.|At most 5 values. Applies to all devices.">Höchstens 5 Werte. Gilt für alle Geräte.</p>
+      <div class="seg" role="group" aria-label="HUD">
+        <button type="button" data-hudshow="1" aria-pressed="false" data-t="Einblenden|Show">Einblenden</button>
+        <button type="button" data-hudshow="0" aria-pressed="false" data-t="Ausblenden|Hide">Ausblenden</button>
+      </div>
+      <div class="chips" id="hudFields" role="group" aria-label="Werte">
+        <button type="button" data-hud="speed" aria-pressed="false" data-t="Tempo|Speed">Tempo</button>
+        <button type="button" data-hud="power" aria-pressed="false" data-ride data-t="Leistung (W)|Power (W)">Leistung (W)</button>
+        <button type="button" data-hud="wkg" aria-pressed="false" data-ride data-t="W/kg|W/kg">W/kg</button>
+        <button type="button" data-hud="ftp" aria-pressed="false" data-ride data-t="% FTP und Zone|% FTP and zone">% FTP und Zone</button>
+        <button type="button" data-hud="cadence" aria-pressed="false" data-t="Trittfrequenz|Cadence">Trittfrequenz</button>
+        <button type="button" data-hud="heartrate" aria-pressed="false" data-t="Puls|Heart rate">Puls</button>
+        <button type="button" data-hud="gear" aria-pressed="false" data-ride data-t="Gang|Gear">Gang</button>
+        <button type="button" data-hud="grade" aria-pressed="false" data-t="Steigung|Gradient">Steigung</button>
+        <button type="button" data-hud="climb" aria-pressed="false" data-t="Höhenmeter|Climbing">Höhenmeter</button>
+      </div>
+      <div id="hudOrder" role="list" aria-label="Reihenfolge"></div>
+      <p id="hudOrderHint" data-t="Reihenfolge: Kachel mit Finger oder Maus nach links oder rechts ziehen (oder antippen und ← / → drücken).|Order: drag a tile left or right with your finger or mouse (or focus it and press ← / →).">Reihenfolge: Kachel ziehen.</p>
+      <div class="chips" role="group" aria-label="Windschatten">
+        <button type="button" id="hudDraft" aria-pressed="false" data-ride data-t="Windschatten-Balken unter dem HUD|Draft bar below the HUD">Windschatten-Balken unter dem HUD</button>
+      </div>
+      <p id="hudInfo"></p>
     </div>
   </section>
+
+  <!-- 3. Erweitert: selten gebraucht, zugeklappt; nur am Zwift-PC. Fehlt Zwift, rückt zwiftBox nach ganz oben -->
+  <details class="adv" id="advBox" hidden>
+    <summary><b data-t="Erweitert|Advanced">Erweitert</b>
+      <small data-t="Zwift-Konto, Speicherort, Zwift-Ordner, Protokoll|Zwift account, data folder, Zwift folders, log">Zwift-Konto, Speicherort, Zwift-Ordner, Protokoll</small></summary>
+    <section id="account" hidden>
+      <h3 data-t="Zwift-Konto|Zwift account">Zwift-Konto</h3>
+      <div class="row">
+        <span id="who"></span>
+        <button type="button" class="ghost" id="logoutBtn" style="margin-left:auto" data-t="Abmelden|Sign out">Abmelden</button>
+      </div>
+    </section>
+    <section id="dataBox" hidden>
+      <h3 data-t="Deine Daten|Your data">Deine Daten</h3>
+      <p data-t="Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.|Your routes, sign-in, settings and ride logs are in this folder. It is kept with every new version.">
+        Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner.</p>
+      <div id="dataRow">
+        <code id="dataDir"></code>
+        <button type="button" class="ghost" id="dataOpen" data-t="Ordner öffnen|Open folder">Ordner öffnen</button>
+      </div>
+      <p class="hint" id="dataFrom" hidden></p>
+      <details id="dataEdit">
+        <summary data-t="Daten aus einer älteren Version übernehmen|Take over data from an older version">Daten aus einer älteren Version übernehmen</summary>
+        <p class="hint" data-t="Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.|Enter the old ZIDEKICK folder. Whatever is missing here is copied; existing data and the old folder stay unchanged.">
+          Den alten ZIDEKICK-Ordner angeben.</p>
+        <label for="dataOld" data-t="Ordner|Folder">Ordner</label>
+        <div class="pathRow">
+          <input id="dataOld" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
+          <button type="button" class="ghost" id="dataPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
+        </div>
+        <button type="button" class="primary" id="dataTake" data-t="Daten übernehmen|Take over data">Daten übernehmen</button>
+      </details>
+      <div id="dataMsg" role="status" aria-live="polite"></div>
+    </section>
+    <section id="zwiftBox" hidden>
+      <h3 id="zwiftTitle" data-t="Zwift-Ordner|Zwift folders">Zwift-Ordner</h3>
+      <p id="zwiftMissData" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Daten nicht (Routen und Log.txt). Ohne sie zeigt die Karte keine Route.|ZIDEKICK cannot find Zwift’s data (routes and Log.txt). Without it the map shows no route.">
+        ZIDEKICK findet Zwifts Daten nicht.</p>
+      <p id="zwiftMissInstall" class="warnText" hidden data-t="ZIDEKICK findet Zwifts Programmordner nicht. Die Karte geht trotzdem, aber ohne Kreuzungen für die Automatik und ohne feine Landkarte.|ZIDEKICK cannot find Zwift’s program folder. The map still works, but without junctions for auto-turn and without the detailed land map.">
+        ZIDEKICK findet Zwifts Programmordner nicht.</p>
+      <dl id="zwiftFound"></dl>
+      <details id="zwiftEdit">
+        <summary data-t="Anderen Ordner angeben|Enter a different folder">Anderen Ordner angeben</summary>
+        <p class="hint" id="zwiftWhere"></p>
+        <label for="zwiftDir" data-t="Ordner|Folder">Ordner</label>
+        <div class="pathRow">
+          <input id="zwiftDir" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
+          <button type="button" class="ghost" id="zwiftPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
+        </div>
+        <button type="button" class="primary" id="zwiftSave" data-t="Prüfen und speichern|Check and save">Prüfen und speichern</button>
+        <div id="zwiftMsg" role="status" aria-live="polite"></div>
+      </details>
+    </section>
+    <section id="logBox" hidden>
+      <h3 data-t="Protokoll|Log">Protokoll</h3>
+      <p data-t="Was ZIDEKICK im Hintergrund meldet. Bei Fehlern bitte „Kopieren“ und den Text mitschicken.|What ZIDEKICK reports in the background. For bug reports please use “Copy” and send the text along.">
+        Was ZIDEKICK im Hintergrund meldet.</p>
+      <pre id="logText" tabindex="0" aria-live="off"></pre>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="ghost" id="logCopy" data-t="Kopieren|Copy">Kopieren</button>
+        <span class="hint" id="logFile" style="margin-top:0"></span>
+      </div>
+    </section>
+  </details>
+  <div class="quitRow" id="quitRow" hidden>
+    <button type="button" class="ghost danger" id="quitBtn" data-t="ZIDEKICK BEENDEN|QUIT ZIDEKICK">ZIDEKICK BEENDEN</button>
+  </div>
   <section id="quitBox" hidden>
-    <h2 data-t="ZIDEKICK beendet|ZIDEKICK stopped">ZIDEKICK beendet</h2>
+    <h3 data-t="ZIDEKICK beendet|ZIDEKICK stopped">ZIDEKICK beendet</h3>
     <p data-t="Neu starten: „ZIDEKICK starten.cmd“ doppelklicken.|To start again: double-click “ZIDEKICK starten.cmd”.">Neu starten: „ZIDEKICK starten.cmd“ doppelklicken.</p>
   </section>
 
@@ -352,14 +370,14 @@ function show(s) {
     else if (s.riding) { pill.textContent = (PAGE_SPORT === 'run' ? tx('Läuft gerade', 'Running now') : tx('Fährt gerade', 'Riding now')); pill.className = 'ok'; }
     else { pill.textContent = tx('Angemeldet', 'Signed in'); pill.className = 'ok'; }
     const signed = !!s.auth && s.mode !== 'demo';
-    $('signedIn').hidden = !signed;
     $('who').textContent = s.user ? tx('Angemeldet als ', 'Signed in as ') + s.user : tx('Angemeldet', 'Signed in');
-    $('logoutBtn').hidden = !local;
-    $('loginForm').hidden = signed || !local || s.mode === 'demo';
-    $('remoteHint').hidden = signed || local || s.mode === 'demo';
-    if (s.mode === 'demo') $('account').querySelector('h2').textContent = tx('Zwift-Konto (im Demo nicht nötig)', 'Zwift account (not needed in demo)');
+    // Anmelden steht oben, solange es fehlt; danach das Konto unter „Erweitert“ (im Demo keins von beiden)
+    $('account').hidden = !signed;
+    $('loginBox').hidden = signed || s.mode === 'demo';
+    $('loginForm').hidden = !local;
+    $('remoteHint').hidden = local;
     for (const b of document.querySelectorAll('[data-sport]')) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.sport === s.sport));
-    for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === s.lang));
+    if (s.lang) $('langSel').value = s.lang;
     for (const b of document.querySelectorAll('button[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === (s.theme || 'light')));
     if (s.hud) showHud(s.hud);
 }
@@ -476,7 +494,7 @@ for (const b of document.querySelectorAll('[data-hud]')) b.addEventListener('cli
 $('hudDraft').addEventListener('click', () => hud && saveHud({draft: !hud.draft}));
 
 for (const b of document.querySelectorAll('button[data-sport]')) b.addEventListener('click', () => post('/api/settings', {sport: b.dataset.sport}));
-for (const b of document.querySelectorAll('button[data-lang]')) b.addEventListener('click', () => post('/api/settings', {lang: b.dataset.lang}));
+$('langSel').addEventListener('change', () => post('/api/settings', {lang: $('langSel').value}));
 for (const b of document.querySelectorAll('button[data-theme]')) b.addEventListener('click', () => post('/api/settings', {theme: b.dataset.theme}));
 
 $('loginForm').addEventListener('submit', async ev => {
@@ -495,19 +513,20 @@ $('logoutBtn').addEventListener('click', async () => {
     show({...last, auth: false, user: null});
 });
 
-// --- Meine Routen: aus dem Planer, sortierbar wie dort, mit „▶ Fahren“ direkt fürs Navi ---
+// --- Meine Routen: aus dem Planer, sortier- und filterbar wie dort, mit „▶ Fahren“ direkt fürs Navi ---
 let worldNames = {};
 const compareOwn = ownSort({select: $('ownSortBy'), dirBtn: $('ownSortDir'), tx, worldName: w => String(worldNames[w] || w), onChange: () => listOwn()});
+const filterOwn = ownFilter({worldSelect: $('ownWorldBy'), lengthSelect: $('ownLengthBy'), row: $('ownFilterRow'), tx, run: PAGE_SPORT === 'run', worldName: w => String(worldNames[w] || w), onChange: () => listOwn()});
 const kmOf = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
 async function listOwn() {
     let routes;
     try { ({routes} = await (await fetch('/api/own')).json()); } catch { return; }
-    const mine = (routes || []).filter(r => (r.sport || 'ride') === PAGE_SPORT).sort(compareOwn);
+    const all = (routes || []).filter(r => (r.sport || 'ride') === PAGE_SPORT), mine = filterOwn(all).sort(compareOwn);
     const ul = $('ownList'); ul.textContent = '';
-    $('ownSortRow').hidden = mine.length < 2;
+    $('ownSortRow').hidden = all.length < 2;
     if (!mine.length) {
         const li = document.createElement('li');
-        li.textContent = tx('Noch keine gespeicherten Routen – im Routenplaner anlegen.', 'No saved routes yet – create one in the route planner.');
+        li.textContent = all.length ? tx('Keine Route passt zu den Filtern.', 'No route matches the filters.') : tx('Noch keine gespeicherten Routen – im Routenplaner anlegen.', 'No saved routes yet – create one in the route planner.');
         ul.append(li); return;
     }
     for (const r of mine) {
@@ -545,7 +564,7 @@ fetch('/api/plan/worlds').then(r => r.json()).then(r => { for (const w of r.worl
 document.addEventListener('visibilitychange', () => { if (!document.hidden) listOwn(); });
 
 // Zwift-Ordner: Fehlt etwas, steht die Karte ganz oben und das Eingabefeld ist offen; sonst steht sie
-// unten über dem Protokoll und zeigt nur, was ZIDEKICK gefunden hat. Angeben nur am Zwift-PC.
+// unter „Erweitert“ über dem Protokoll und zeigt nur, was ZIDEKICK gefunden hat. Angeben nur am Zwift-PC.
 function showZwift(z, first) {
     const box = $('zwiftBox'), noData = !z.data || !z.routes, noInst = !z.install, miss = noData || noInst;
     box.hidden = false;
@@ -554,7 +573,7 @@ function showZwift(z, first) {
     $('zwiftMissData').hidden = !noData;
     $('zwiftMissInstall').hidden = !noInst;
     // Nur beim Laden umstellen: Nach dem Speichern bleibt die Karte stehen, damit die Rückmeldung sichtbar ist
-    if (first) box.parentNode.insertBefore(box, miss ? $('account') : $('logBox'));
+    if (first) { const before = $(miss ? 'goHead' : 'logBox'); before.parentNode.insertBefore(box, before); }
     const dl = $('zwiftFound');
     dl.textContent = '';
     const row = (label, value, ok) => {
@@ -657,10 +676,12 @@ fetch('/api/status').then(r => r.json()).then(s => {
     // Adressen fürs Handy im Heimnetz: die erste als QR-Code, weitere (z. B. zweiter Netzadapter) darunter
     // http: öffnet ohne Warnung; ist das Zertifikat auf dem Gerät eingerichtet, wechselt die Karte selbst zu https
     const urls = (s.lan || []).map(ip => `http://${ip}:${s.port}`);
-    $('lanBox').hidden = !urls.length;
-    if (urls.length) {
+    // Auf dem Handy selbst (oder ohne Heimnetz) bleibt nur der Knopf „Karte öffnen“
+    if (local && urls.length) {
+        $('lanBox').hidden = $('lanHelp').hidden = false;
+        $('openMap').className = 'btn ghost';
         $('lanMain').textContent = urls[0];
-        import('/qr.js').then(q => { $('qr').innerHTML = q.qrSvg(urls[0]); }).catch(() => {});
+        import('/qr.js').then(q => { $('qr').innerHTML = q.qrSvg(urls[0]); $('qr').hidden = false; }).catch(() => {});
         if (urls.length > 1) {
             $('lanMore').hidden = false;
             $('lanMore').textContent = tx('Klappt der Code nicht, eine dieser Adressen probieren: ', 'If the code does not work, try one of these addresses: ') + urls.slice(1).join(' · ');
@@ -675,8 +696,10 @@ fetch('/api/status').then(r => r.json()).then(s => {
 // Protokoll: alle 2 s neue Zeilen holen und unten anhängen (nur scrollen, wenn man schon unten ist)
 let logSince = 0, logTimer = null;
 function startLog() {
-    $('logBox').hidden = false;
+    $('logBox').hidden = $('advBox').hidden = $('quitRow').hidden = false;
     const pre = $('logText');
+    // Zugeklappt lässt sich nicht scrollen: beim Aufklappen ans Ende springen
+    $('advBox').addEventListener('toggle', () => { if ($('advBox').open) pre.scrollTop = pre.scrollHeight; });
     const pull = async () => {
         try {
             const j = await (await fetch('/api/log?since=' + logSince)).json();
@@ -707,7 +730,7 @@ $('quitBtn').addEventListener('click', async () => {
     if (!confirm(tx('ZIDEKICK beenden? Karte und Handy-Anzeige gehen dann aus.', 'Quit ZIDEKICK? The map and phone display will stop.'))) return;
     try { await post('/api/quit'); } catch { /* beendet sich gerade */ }
     clearInterval(logTimer); es.close();
-    for (const sec of document.querySelectorAll('main > section')) sec.hidden = true;
+    for (const sec of document.querySelectorAll('main > :not(header)')) sec.hidden = true;
     $('quitBox').hidden = false;
     $('pill').textContent = tx('Beendet', 'Stopped'); $('pill').className = 'warn';
 });

@@ -62,12 +62,12 @@ im Ordner auf.
    automatisch die **Steuerung** (`http://localhost:8787/steuerung`). Klappt der Start nicht, bleibt
    das Fenster mit den letzten Protokollzeilen offen. (`npm start` startet wie bisher im Vordergrund
    mit Ausgabe im Fenster.)
-2. In der Steuerung einmal mit dem Zwift-Konto anmelden und Rad oder Laufen sowie die Sprache
-   wählen. Beenden: in der Steuerung ganz unten „BEENDEN“. Steuerung versehentlich geschlossen?
+2. In der Steuerung einmal mit dem Zwift-Konto anmelden. Die Sprache steht oben rechts, Rad oder
+   Laufen unter „Einstellungen“. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“. Steuerung versehentlich geschlossen?
    Ein erneuter Doppelklick öffnet sie wieder, ohne ZIDEKICK doppelt zu starten.
-3. Aufs Handy oder Tablet im selben WLAN: In der Steuerung unter „Aufs Handy oder Tablet“ den
-   QR-Code mit der Kamera scannen und der Anleitung daneben folgen (Zertifikat einmal einrichten,
-   damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
+3. Aufs Handy oder Tablet im selben WLAN: In der Steuerung unter „Navi öffnen“ den
+   QR-Code mit der Kamera scannen. Wer ein App-Symbol möchte, findet die Schritte dort unter
+   „Als App einrichten, Zertifikat, Code klappt nicht“. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
    Node.js im privaten Netz.
 
 ### Neue Version
@@ -85,11 +85,11 @@ Programmordner, sondern an einem festen Ort je Benutzer:
 | macOS | `~/Library/Application Support/ZIDEKICK` (ungetestet) |
 | Linux | `~/.local/share/ZIDEKICK` (ungetestet) |
 
-Der Ordner ist versteckt. In der Steuerung zeigt **„Deine Daten“** den Pfad, **„Ordner öffnen“** öffnet ihn.
+Der Ordner ist versteckt. In der Steuerung zeigt unter „Erweitert“ **„Deine Daten“** den Pfad, **„Ordner öffnen“** öffnet ihn.
 
 **Umstieg von 0.6.1 oder älter:** Dort lagen die Daten im Programmordner unter `data`. Beim ersten Start
 sucht ZIDEKICK neben dem neuen Ordner nach älteren Versionen und kopiert die zuletzt benutzten Daten; der
-alte Ordner bleibt unverändert. Liegt er woanders, in der Steuerung unter „Deine Daten“ → **„Daten aus
+alte Ordner bleibt unverändert. Liegt er woanders, in der Steuerung unter „Erweitert“ → „Deine Daten“ → **„Daten aus
 einer älteren Version übernehmen“** angeben. Das ergänzt nur, was fehlt.
 
 **Entfernen:** Programmordner und Datenordner löschen.
@@ -123,7 +123,7 @@ ZIDEKICK erkennt selbst, ob es der Daten- oder der Programmordner ist, merkt ihn
 sofort, ohne Neustart. Es geht auch der Ordner darüber (z. B. `D:\Spiele` mit `Zwift` darin),
 die Datei `Log.txt` oder die `ZwiftLauncher.exe`. Fehlt nur der Programmordner, läuft die
 Navigation trotzdem, nur ohne Kreuzungen für die Automatik und ohne feine Landkarte. Was ZIDEKICK
-gefunden hat, steht in der Steuerung unten unter „Zwift-Ordner“; dort lässt es sich auch ändern.
+gefunden hat, steht in der Steuerung unter „Erweitert“ → „Zwift-Ordner“; dort lässt es sich auch ändern.
 
 Ohne Zwift ansehen: `npm run demo` zeigt eine simulierte Fahrt auf `http://localhost:8787`.
 Eine andere Route wählt `node src/server.mjs --demo <Routen-ID>`.
@@ -157,7 +157,14 @@ Vorschlag hin.
 
 ### Steuerung
 
-Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
+Die Seite `/steuerung` am Zwift-PC hat drei Teile:
+
+- **Losfahren:** Anmeldung (solange sie fehlt), „Navi öffnen“ mit QR-Code und „Meine Routen“.
+- **Einstellungen:** Sportart, Darstellung und HUD. Die Sprache steht ganz oben rechts.
+- **Erweitert** (zugeklappt, nur am Zwift-PC): Zwift-Konto mit „Abmelden“, Deine Daten, Zwift-Ordner
+  und Protokoll. Darunter steht immer sichtbar „ZIDEKICK BEENDEN“.
+
+Auf dem Handy zeigt die Seite statt des QR-Codes nur den Knopf „Karte öffnen“. Im Einzelnen:
 
 - **Zwift-Konto:** anmelden und abmelden (nur direkt am Zwift-PC).
 - **Sportart:** Rad oder Laufen. ZIDEKICK bietet dann die passenden Routen und Straßen an
@@ -166,7 +173,7 @@ Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
   Steuerung, auch für Meldungen der Automatik. Die Übersetzungen für Französisch, Spanisch und
   Italienisch liegen in `src/lang/` (deutscher Text → Übersetzung); Verbesserungen sind willkommen.
   Fehlt dort ein Text, erscheint er auf Englisch. `node tools/texte.mjs` zeigt fehlende Einträge.
-- **Darstellung der Karte:** Hell, Dunkel oder Wie Gerät. Bei „Dunkel“ werden Kopfzeile,
+- **Kopf- und Fußleiste der Karte:** Hell, Dunkel oder Wie Gerät. Bei „Dunkel“ werden Kopfzeile,
   Höhenprofil und die Tasten auf der Karte schiefergrau wie die Werte-Leiste; die Karte selbst
   bleibt hell. „Wie Gerät“ folgt dem hellen oder dunklen Modus von Handy oder PC. Gilt für alle
   Geräte und wechselt sofort, ohne Neuladen.
@@ -180,15 +187,15 @@ Die Seite `/steuerung` am Zwift-PC bündelt die Einstellungen:
   die Kachel. Dazu wahlweise ein schmaler **Windschatten-Balken** unter der
   Leiste. Zwift liefert dafür die gesparte Leistung in Watt; der Balken rechnet das Tempo heraus, damit
   voller Windschatten auch in einer langsamen Gruppe voll angezeigt wird. Gilt für alle Geräte.
-- **Meine Routen:** die im Planer gespeicherten Strecken, sortierbar wie im Planer (die Wahl gilt
-  für beide). „▶ Fahren“ aktiviert eine Strecke direkt, ohne den Planer zu öffnen; dann die
+- **Meine Routen:** die im Planer gespeicherten Strecken, sortier- und filterbar wie im
+  Planer (die Wahl gilt für beide). „▶ Fahren“ aktiviert eine Strecke direkt, ohne den Planer zu öffnen; dann die
   Karte öffnen und zum Start (Flagge) fahren. Die gewählte Strecke ist orange („▶ Aktiv“, auch im
   Planer); nochmal tippen deaktiviert sie, dann folgt ZIDEKICK wieder der Zwift-Route. Geht auch
   während der Fahrt (Strecke in derselben Welt; die Automatik schaltet sich beim Wechsel aus).
-- **Protokoll** (ganz unten, nur am Zwift-PC): alles, was ZIDEKICK meldet, laufend aktualisiert.
+- **Protokoll** (unter „Erweitert“, nur am Zwift-PC): alles, was ZIDEKICK meldet, laufend aktualisiert.
   „Kopieren“ legt es für Fehlerberichte in die Zwischenablage. Es steht auch in
   `data/protokoll.log` (ZIDEKICK Run und andere Ports: `data/protokoll-<Port>.log`; ab 2 MB wird die
-  Datei als `.alt.log` beiseitegelegt). Daneben „BEENDEN“.
+  Datei als `.alt.log` beiseitegelegt).
 
 Die Wahl wird in `data/einstellungen.json` gespeichert und gilt beim nächsten Start wieder. Offene
 Karten auf Handy oder PC laden sich nach einem Wechsel von Sportart oder Sprache von selbst neu. Diese
@@ -197,7 +204,7 @@ automatisch; `--ohne-fenster` verhindert das. Demo-Server speichern keine Einste
 
 ### Routenplaner
 
-`http://localhost:8787/planer` (Knopf „Routenplaner“ in der Steuerung, geht auch vom Tablet):
+`http://localhost:8787/planer` (in der Steuerung bei „Meine Routen“ → „Routenplaner öffnen“, geht auch vom Tablet):
 eigene Routen per Klick planen, ähnlich wie in Komoot.
 
 - **Klick** auf eine Straße setzt einen Wegpunkt. Er rastet auf der nächsten befahrbaren Straße ein
@@ -228,7 +235,8 @@ eigene Routen per Klick planen, ähnlich wie in Komoot.
 - **Speichern** legt die Route in `data/eigene-routen.json` ab; „Meine Routen“ öffnet oder löscht
   sie. Gezeigt werden die Routen der eingestellten Sportart, sortierbar nach zuletzt gespeichert,
   Name, Länge, Höhenmetern, Steilheit (Hm/km) oder Welt; der Pfeil daneben kehrt die Reihenfolge
-  um. Die Wahl merkt sich der Browser.
+  um. Darunter lässt sich nach Welt und Länge filtern (Rad: bis 25, 25–50, 50–100, über 100 km; Laufen:
+  bis 5, 5–10, 10–20, über 20 km). Die Wahl merkt sich der Browser.
 - Längen kommen aus Zwifts Straßenkurven selbst. Im Test plant der Planer die meisten Zwift-Rundkurse
   in Watopia und Paris auf 3 % genau nach (`npm test`).
 

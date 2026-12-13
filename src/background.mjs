@@ -46,7 +46,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
         if (exited != null) break;
         if (await alive(port)) {
             child.unref();
-            console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „BEENDEN“.');
+            console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“.');
             if (showControl) openBrowser(control);
             return 0;
         }

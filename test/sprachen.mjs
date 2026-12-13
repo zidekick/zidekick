@@ -36,7 +36,7 @@ try {
         const html = await (await fetch('http://localhost:8797/steuerung')).text();
         check(html.includes('<html lang="es"'), 'Seite mit lang="es"');
         const m = html.match(/<script>window\.ZK_DICT=(.*?);<\/script>/);
-        check(!!m && JSON.parse(m[1])['Sprache'] === 'Idioma', 'Wörterbuch in der Seite', m ? m[1].slice(0, 80) : 'fehlt');
+        check(!!m && JSON.parse(m[1])['Einstellungen'] === 'Ajustes', 'Wörterbuch in der Seite', m ? m[1].slice(0, 80) : 'fehlt');
         check(!html.includes('ZK_DICT=') || html.indexOf('ZK_DICT=') < html.indexOf('<script>\n'), 'Wörterbuch vor den Skripten der Seite');
         const man = await (await fetch('http://localhost:8797/manifest.webmanifest')).json();
         check(man.lang === 'es' && /^Ciclocomputador/.test(man.description), 'App-Beschreibung auf Spanisch', man.description);

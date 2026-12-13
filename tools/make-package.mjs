@@ -158,10 +158,10 @@ So geht's los (Windows-PC, auf dem Zwift läuft):
    - Windows-Firewall fragt beim ersten Start: Zugriff für „Private Netzwerke“ erlauben.
      Sonst erreicht das Handy ZIDEKICK nicht.
    - In der Steuerung einmal mit dem Zwift-Konto anmelden.
-   - Ganz unten in der Steuerung: das Protokoll (für Fehlerberichte „Kopieren“) und
-     „BEENDEN“. Steuerung versehentlich geschlossen? Erneut doppelklicken öffnet sie wieder.
-4. Aufs Handy: In der Steuerung steht ein QR-Code. Mit der Handy-Kamera scannen und der
-   Anleitung daneben folgen (einmalige Zertifikatswarnung bestätigen).
+   - Beenden: ganz unten in der Steuerung „ZIDEKICK BEENDEN“. Für Fehlerberichte: „Erweitert“ →
+     Protokoll → „Kopieren“. Steuerung versehentlich geschlossen? Erneut doppelklicken öffnet sie wieder.
+4. Aufs Handy: In der Steuerung steht oben unter „Navi öffnen“ ein QR-Code. Das Handy ins selbe
+   WLAN bringen, den Code mit der Kamera scannen, fertig.
 
 Ohne Zwift ausprobieren: „Demo ohne Zwift.cmd“ doppelklicken.
 
@@ -170,13 +170,13 @@ ZIDEKICK führt zum Start und von dort um die Runde. Löschen geht im Planer.
 
 Nichts muss installiert werden. ZIDEKICK bringt sein eigenes Node.js mit (Ordner „node“).
 Deine Daten (Anmeldung, eigene Routen, Mitschriften) liegen getrennt davon in
-%LOCALAPPDATA%\\ZIDEKICK. Der Ordner ist versteckt; in der Steuerung zeigt „Deine Daten“ den Pfad
-und „Ordner öffnen“ öffnet ihn. Zum Entfernen den Programmordner und den Datenordner löschen.
+%LOCALAPPDATA%\\ZIDEKICK. Der Ordner ist versteckt; in der Steuerung zeigt „Erweitert“ →
+„Deine Daten“ den Pfad und „Ordner öffnen“ öffnet ihn. Zum Entfernen den Programmordner und den Datenordner löschen.
 
-Neue Version: das laufende ZIDEKICK in der Steuerung „BEENDEN“, das neue ZIP entpacken und starten.
+Neue Version: das laufende ZIDEKICK in der Steuerung beenden („ZIDEKICK BEENDEN“), das neue ZIP entpacken und starten.
 Deine Daten sind gleich wieder da. Beim Umstieg von 0.6.1 oder älter kopiert ZIDEKICK sie beim
 ersten Start aus dem alten Ordner, wenn er daneben liegt. Liegt er woanders: in der Steuerung unter
-„Deine Daten“ → „Daten aus einer älteren Version übernehmen“ angeben.
+„Erweitert“ → „Deine Daten“ → „Daten aus einer älteren Version übernehmen“ angeben.
 
 Fehler oder Ideen? Bitte mit Datum/Uhrzeit, Welt und Route melden, am besten mit einem
 Bildschirmfoto vom Handy und dem Protokoll aus der Steuerung („Kopieren“; die Datei
@@ -188,10 +188,10 @@ Mehr: README.md (deutsch) / README.en.md (English).
 
 Quick start (English): extract the ZIP, double-click “ZIDEKICK starten.cmd” once (the window closes,
 ZIDEKICK runs in the background and the control page opens in your browser), allow private networks in the firewall prompt, sign in on the control page,
-then scan the QR code with your phone. The log (“Copy” for bug reports) and “QUIT” are at
-the bottom of the control page. “Demo ohne Zwift.cmd” runs a demo.
-Updating: choose “QUIT” on the control page, extract the new ZIP and start it. Your routes, sign-in and
-settings are kept in %LOCALAPPDATA%\\ZIDEKICK (control page: “Your data”). Coming from 0.6.1 or older, they
+then scan the QR code with your phone. “QUIT ZIDEKICK” is at the bottom of the
+control page, the log (“Copy” for bug reports) under “Advanced”. “Demo ohne Zwift.cmd” runs a demo.
+Updating: choose “QUIT ZIDEKICK” on the control page, extract the new ZIP and start it. Your routes, sign-in and
+settings are kept in %LOCALAPPDATA%\\ZIDEKICK (control page: “Advanced” → “Your data”). Coming from 0.6.1 or older, they
 are copied on the first start if the old folder is next to the new one; otherwise enter it there.
 Tip: right-click the ZIP → Properties → Unblock before extracting. Not required, but it saves
 a Windows security prompt on every start. Already extracted? Choose “Run” and untick “Always

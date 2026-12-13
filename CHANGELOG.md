@@ -6,6 +6,18 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.7.1
+
+- Steuerung neu geordnet: Oben steht, was man zum Losfahren braucht (Anmeldung, QR-Code fürs Handy,
+  Meine Routen), darunter die Einstellungen. Seltenes liegt zugeklappt unter „Erweitert“: Zwift-Konto,
+  Speicherort, Zwift-Ordner und Protokoll. „ZIDEKICK BEENDEN“ bleibt immer sichtbar.
+- Steuerung: Die Sprache wählt man jetzt ganz oben rechts. Auf dem Handy steht statt des QR-Codes nur
+  der Knopf „Karte öffnen“.
+- Französisch, Spanisch, Italienisch: Die Sortierauswahl bei „Meine Routen“ ist jetzt übersetzt, bisher
+  stand sie auf Englisch.
+- Meine Routen: Im Planer und in der Steuerung lässt sich die Liste jetzt nach Welt und Länge filtern.
+  Zur Wahl steht nur, was es bei den eigenen Routen gibt, jeweils mit Anzahl.
+
 ## 0.7.0 – 2026-12-13
 
 - Anfahrt zu einer eigenen Route: Der ganze Weg bis zum Start (bis zu 10 km) steht gestrichelt auf der

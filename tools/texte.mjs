@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EXTRA_LANGS = ['fr', 'es', 'it'];
 const FILES = [
-    ...fs.readdirSync(path.join(ROOT, 'public')).filter(f => f.endsWith('.html')).map(f => 'public/' + f),
+    ...fs.readdirSync(path.join(ROOT, 'public')).filter(f => /\.(html|js)$/.test(f)).map(f => 'public/' + f),
     ...fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.mjs')).map(f => 'src/' + f),
 ];
 
