@@ -331,6 +331,7 @@ const GUIDE_START = 1000000; // Anfahrt zum Start einer eigenen Route höchstens
 const RESUME_BACK = 15000;   // eigene Route verlassen: ohne Angabe des Trackers zurück bis 150 m vor die Stelle …
 const RESUME_AHEAD = 500000; // … oder bis 5 km dahinter; sonst so weit davor oder dahinter, wie man seither gefahren ist (track.resumeRange)
 const UTURN_COST = 30000;    // Wenden zählt wie 300 m Umweg
+const WAY_LINE_STEP = 3000;  // Weg zum Start fürs Navi: alle 30 m ein Punkt
 
 function turnName(ax, az, bx, bz) {
     const cross = (ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
@@ -607,11 +608,19 @@ function guideHint(routes, route, state, track, setProfile, setWay = () => {}) {
     setWay({pieces: usedPieces.map(p => ({road: p.road, fwd: p.fwd, a: p.a, b: rtAfter(g, p.road, p.a, p.len, p.fwd), len: p.len}))});
     const path = polyline(g, usedPieces);
     try { setProfile(connectionProfile(g, route, state, path, usedPieces)); } catch (e) { console.warn('Höhenprofil Verbindung:', e.message); }
+    // Anfahrt zum Start einer eigenen Route: der ganze Weg als Linie (alle 30 m ein Punkt), damit das
+    // Navi ihn gestrichelt zeigt, sobald er berechnet ist, nicht erst kurz vor dem Start
+    let line = null;
+    if (startOnly) {
+        line = [];
+        for (let k = 0; k < path.total; k += WAY_LINE_STEP) { const q = path.at(k); line.push(Math.round(q.x), Math.round(q.z)); }
+        const e = path.at(path.total); line.push(Math.round(e.x), Math.round(e.z));
+    }
     // Abzweigung noch weit weg: nur sagen, wie weit die Route entfernt ist
     if (!path.joints.length || path.joints[0] > GUIDE_AHEAD) {
         // Auf dem Verbindungsstück zum Rundenstart: kein "Zurück zur Route", die Anfahrt zählt schon herunter
         if (track && track.transfer) return null;
-        return {kind: 'back', turn: null, in: null, back: Math.round(found.cost / 100), path: null};
+        return {kind: 'back', turn: null, in: null, back: Math.round(found.cost / 100), path: null, line};
     }
     const s = path.joints[0];
     const a = path.at(s - 2000), p = path.at(s), b = path.at(s + 2000);
@@ -624,7 +633,7 @@ function guideHint(routes, route, state, track, setProfile, setWay = () => {}) {
         turn = markerTurn(g.wr, p0.road, rtAfter(g, p0.road, p0.a, p0.len, p0.fwd), p0.fwd, p1.road, roadArc(g, p0.road).len || 1);
     }
     return {kind: 'back', turn: turn || turnName(p.x - a.x, p.z - a.z, b.x - p.x, b.z - p.z), in: Math.round(s / 100),
-        back: Math.round(found.cost / 100), path: arrow.length >= 4 ? arrow : null};
+        back: Math.round(found.cost / 100), path: arrow.length >= 4 ? arrow : null, line};
 }
 
 // Führt die Route an der aktuellen Stelle (in Fahrtrichtung) entlang?

@@ -21,9 +21,10 @@ import {fileURLToPath} from 'node:url';
 import {readPng} from './png.mjs';
 import {loadRoutes, defaultZwiftDataDir} from './routes.mjs';
 import {zwiftInstallDir} from './worldroads.mjs';
+import {standardDataDir} from './datadir.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-export const LAND_DIR = path.join(ROOT, 'data', 'land');
+export const LAND_DIR = path.join(standardDataDir(), 'land');
 const FIT_FILE = path.join(ROOT, 'src', 'landfit.json');
 const VERSION = 1;
 let MAPS = null, DEBUG = null;

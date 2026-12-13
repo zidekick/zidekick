@@ -33,6 +33,7 @@ import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
 import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
+import {standardDataDir, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
 import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
 import {portalNetwork, portalTerrain, portalLand, portalMapRot} from './portalmap.mjs';
 
@@ -55,7 +56,7 @@ function makeLand() {
     child.on('exit', code => {
         try { fs.rmSync(lock); } catch {}
         fs.closeSync(out);
-        if (code !== 0) return console.log(`  Landkarte: Erzeugen fehlgeschlagen (${path.relative(ROOT, path.join(LAND_DIR, 'erzeugen.log'))})`);
+        if (code !== 0) return console.log(`  Landkarte: Erzeugen fehlgeschlagen (${path.join(LAND_DIR, 'erzeugen.log')})`);
         resetLand(); terrains.clear(); networks.clear();
     });
     child.on('error', () => { try { fs.rmSync(lock); } catch {} });
@@ -64,16 +65,25 @@ function makeLand() {
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
 const argVal = (name, def) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
-// Datenordner (Anmeldung, eigene Routen, Mitschriften …); Tests nehmen mit --daten einen eigenen.
-const DATA = path.resolve(argVal('--daten', path.join(ROOT, 'data')));
+// Datenordner (Anmeldung, eigene Routen, Mitschriften …): fester Ort je Benutzer, damit ein Update nichts
+// verliert (siehe datadir.mjs); Tests nehmen mit --daten einen eigenen.
+const DATA_ARG = argVal('--daten', null);
+const DATA = path.resolve(DATA_ARG || standardDataDir());
 // Nur für Tests: eine Mitschrift (eine JSON-Zeile je Abfrage, {state} oder {logLine}) Schritt für Schritt
 // nachspielen, gesteuert über POST /api/nachspielen. Ohne Zwift, ohne Anmeldung, ohne Tastendruck.
 const REPLAY_FILE = argVal('--nachspielen', null);
 // Start per Doppelklick: unsichtbar im Hintergrund weiterlaufen (siehe background.mjs)
 const PORT0 = +argVal('--port', process.env.PORT || (args.includes('--laufen') ? 8788 : 8787));
-if (args.includes('--hintergrund')) process.exit(await launchInBackground({script: fileURLToPath(import.meta.url), args, port: PORT0, root: ROOT}));
+if (args.includes('--hintergrund')) process.exit(await launchInBackground({script: fileURLToPath(import.meta.url), args, port: PORT0, root: ROOT, dataDir: DATA}));
 const BACKGROUND = args.includes('--im-hintergrund');
+// Erster Start mit dem festen Ordner: Daten einer älteren Version daneben übernehmen, bevor etwas gelesen wird
+let adopted = null, adoptError = null;
+if (!DATA_ARG) try { adopted = adoptOldData(DATA); } catch (e) { adoptError = e; }
 const logBook = setupLogging(logFileFor(DATA, PORT0));
+console.log(`Datenordner: ${DATA}`);
+if (adopted) console.log(`Daten der älteren Version übernommen aus ${adopted.from} (${adopted.copied.length} Dateien).`);
+if (adopted?.failed.length) console.warn(`Nicht übernommen: ${adopted.failed.join(', ')}`);
+if (adoptError) console.warn('Daten der älteren Version nicht übernommen:', adoptError.message);
 // Einstellungen aus dem Kontrollfenster (/steuerung): Rad oder Laufen, Sprache. Bleiben gespeichert.
 const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
 // theme: Darstellung des Navis für alle Geräte – light, dark (dunkle Leisten) oder auto (wie das Gerät)
@@ -222,11 +232,36 @@ function zwiftInfo() {
     return {data: zwift.data, dataSource: zwift.dataSource, routes: db.byHash.size, log: !!zwift.data && hasLog(zwift.data),
         install: zwift.install, installSource: zwift.installSource, platform: process.platform};
 }
+// Daten einer älteren Version von Hand übernehmen (Steuerung, „Deine Daten“): ergänzt nur, Vorhandenes
+// bleibt. Gilt sofort, ohne Neustart; sonst überschriebe der Stand im Speicher das Übernommene wieder.
+function adoptFolder(input) {
+    const c = checkOldFolder(input);
+    if (!c.data || path.resolve(c.data) === DATA) return {ok: false, error: c.error === 'relativ'
+        ? tx('Bitte den vollständigen Pfad angeben, z. B. {ex}.', 'Please enter the full path, e.g. {ex}.', {ex: process.platform === 'win32' ? 'D:\\ZIDEKICK-0.6.1' : '~/Downloads/zidekick-main'})
+        : c.error === 'fehlt' ? tx('Diesen Ordner gibt es nicht: {dir}', 'This folder does not exist: {dir}', {dir: c.dir})
+        : tx('In {dir} liegen keine Daten einer älteren ZIDEKICK-Version.', 'There is no data of an older ZIDEKICK version in {dir}.', {dir: c.dir})};
+    const hadSettings = fs.existsSync(SETTINGS_FILE);
+    const r = mergeOldData(c.data, DATA);
+    own.list = new OwnRoutes(own.file, path.join(SEED, 'eigene-routen.json')).list;
+    Object.assign(learner, new SegmentLearner(learner.file, path.join(SEED, 'wertungen.json')));
+    Object.assign(starts, new LearnedStarts(starts.file, path.join(SEED, 'startpunkte.json')));
+    for (const [w, routes] of db.byWorld) mapSegments(routes, learner.byWorld()[w]);
+    segVer++;
+    if (!api.loggedIn) Object.assign(api, new ZwiftAPI(api.tokenFile));
+    if (!hadSettings) try {
+        const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+        Object.assign(settings, {zwiftData: s.zwiftData ?? settings.zwiftData, zwiftInstall: s.zwiftInstall ?? settings.zwiftInstall});
+        applySettings(s);
+    } catch { /* keine Einstellungen übernommen */ }
+    console.log(`Daten übernommen aus ${r.from}: ${r.routes} Routen, ${r.copied.length} Dateien.`);
+    if (r.failed.length) console.warn(`Nicht übernommen: ${r.failed.join(', ')}`);
+    return {ok: true, routes: r.routes, signedIn: api.loggedIn, failed: r.failed};
+}
 // Windows: Ordner im gewohnten Auswahlfenster wählen (öffnet sich am Zwift-PC, nur von dort aus)
-function pickFolder() {
+function pickFolder(title = 'Zwift') {
     if (process.platform !== 'win32') return Promise.resolve(null);
     const ps = `Add-Type -AssemblyName System.Windows.Forms; $o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};
-$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Zwift'; $d.ShowNewFolderButton = $false;
+$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = '${title}'; $d.ShowNewFolderButton = $false;
 if ($d.ShowDialog($o) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $d.SelectedPath }`;
     return new Promise(resolve => {
         let out = '';
@@ -950,7 +985,7 @@ const handler = async (req, res) => {
         if (p === '/api/log') {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
             const since = +(new URL(req.url, 'http://x').searchParams.get('since')) || 0;
-            return sendJSON(res, 200, {lines: logBook.lines(since), file: path.relative(ROOT, logBook.file)});
+            return sendJSON(res, 200, {lines: logBook.lines(since), file: logBook.file});
         }
         if (p === '/api/quit' && req.method === 'POST') {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
@@ -969,6 +1004,24 @@ const handler = async (req, res) => {
         if (p === '/api/zwift-ordner/waehlen' && req.method === 'POST') {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
             return sendJSON(res, 200, {dir: await pickFolder()});
+        }
+        // Eigene Daten: Speicherort anzeigen, im Dateimanager öffnen, Daten einer älteren Version nachreichen
+        if (p.startsWith('/api/datenordner')) {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            if (p === '/api/datenordner' && req.method === 'GET') return sendJSON(res, 200, {dir: DATA, adopted: adoptedFrom(DATA), platform: process.platform});
+            if (p === '/api/datenordner/oeffnen' && req.method === 'POST') {
+                const [cmd, a] = openCommand(DATA);
+                const ok = await new Promise(done => {
+                    const c = spawn(cmd, a, {detached: true, stdio: 'ignore'});
+                    c.on('error', () => done(false)); c.on('spawn', () => { c.unref(); done(true); });
+                });
+                return sendJSON(res, ok ? 200 : 500, {ok});
+            }
+            if (p === '/api/datenordner/waehlen' && req.method === 'POST') return sendJSON(res, 200, {dir: await pickFolder('ZIDEKICK')});
+            if (p === '/api/datenordner/uebernehmen' && req.method === 'POST' && !DEMO) {
+                const r = adoptFolder((await readBody(req)).dir);
+                return sendJSON(res, r.ok ? 200 : 400, r);
+            }
         }
         if (p === '/api/logout' && req.method === 'POST') {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});

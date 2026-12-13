@@ -6,6 +6,21 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.7.0
+
+- Anfahrt zu einer eigenen Route: Der ganze Weg bis zum Start (bis zu 10 km) steht gestrichelt auf der
+  Karte, sobald das Navi ihn berechnet hat. Bisher kam die gestrichelte Linie erst auf den letzten
+  2–3 km, davor höchstens eine Luftlinie zum Start.
+- Automatik: Geht das Abbiegefenster gleich nach einem Straßenwechsel auf, erkennt sie den Weg der Route
+  jetzt auch dort. Bisher meldete sie „Weg der Route an dieser Kreuzung unklar“ und drückte nicht
+  (gesehen in Watopia an zwei Kreuzungen vor dem Epic KOM).
+- Neu: Updates behalten die eigenen Daten. Routen, Anmeldung, Einstellungen, Zertifikat und Gelerntes
+  liegen jetzt an einem festen Ort je Benutzer (Windows: `%LOCALAPPDATA%\ZIDEKICK`, macOS:
+  `~/Library/Application Support/ZIDEKICK`) statt im Programmordner. Beim ersten Start kopiert ZIDEKICK
+  sie aus einer älteren Version, die daneben liegt; der alte Ordner bleibt unverändert.
+- Neu in der Steuerung: „Deine Daten“ zeigt den Speicherort, öffnet den Ordner und übernimmt auf Wunsch
+  Daten aus einer älteren Version, die woanders liegt.
+
 ## 0.6.1 – 2026-12-11
 
 - Navi: Die Kopfzeile mit gefahrenen und offenen Kilometern bleibt auf dem Handy einzeilig. Reicht der

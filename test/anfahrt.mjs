@@ -53,7 +53,20 @@ try {
         const tr = r.status.track;
         if (tr?.u != null && !tr.offRoute) { lock = {d: rows[i].state.distance, u: tr.u}; break; }
         // erst nach dem Wenden: davor führt der Weg über die verpasste Kreuzung
-        if (r.status.ahead && rows[i].t >= Date.parse('2026-11-23T09:00:15Z')) seen.push({d: rows[i].state.distance, join: r.status.ahead.join, t: rows[i].t});
+        if (r.status.ahead && rows[i].t >= Date.parse('2026-11-23T09:00:15Z')) seen.push({d: rows[i].state.distance, join: r.status.ahead.join, t: rows[i].t,
+            line: r.status.guide?.line || null, x: rows[i].state.x, z: rows[i].state.z});
+    }
+    // Der ganze Weg zum Start steht gestrichelt auf der Karte, nicht erst die letzten 2 km (11.12.2026)
+    const lined = seen.filter(s => s.line && s.line.length >= 4);
+    check(lined.length === seen.length && seen.length > 0, 'ganzer Weg zur Route als Linie fürs Navi', `${lined.length} von ${seen.length}`);
+    if (lined.length) {
+        const lineLen = l => { let s = 0; for (let k = 2; k < l.length; k += 2) s += Math.hypot(l[k] - l[k - 2], l[k + 1] - l[k - 1]); return s; };
+        const bad = lined.find(s => Math.hypot(s.line[0] - s.x, s.line[1] - s.z) > 5000
+            || Math.abs(lineLen(s.line) - s.join) > Math.max(5000, s.join * 0.05));
+        const ends = lined.map(s => s.line.slice(-2));
+        const drift = Math.max(...ends.map(e => Math.hypot(e[0] - ends[0][0], e[1] - ends[0][1])));
+        check(!bad && drift < 5000, 'Linie beginnt beim Fahrer, endet am Start und ist so lang wie der Weg',
+            bad ? `Abstand ${m(Math.hypot(bad.line[0] - bad.x, bad.line[1] - bad.z))}, Linie ${m(lineLen(bad.line))}, Weg ${m(bad.join)}` : `Ende wandert ${m(drift)}`);
     }
     check(lock != null, 'am Start eingerastet');
     check(seen.length > 50, 'Weg zur Route während der Anfahrt angezeigt', String(seen.length));

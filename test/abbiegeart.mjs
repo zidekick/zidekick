@@ -3,9 +3,13 @@
 // Frankreich (Abzweigung Ventoux Summit / Balloon Field) ging die Route geradeaus weiter, Zwift bot
 // ['left_turn', 'straight'] an, das Navi drückte aber ← und Zwift bog nach Balloon Field ab.
 // Aufruf: node test/abbiegeart.mjs
+import fs from 'node:fs';
+import path from 'node:path';
 import {worldRoads, setRunning} from '../src/worldroads.mjs';
-import {decideWay, byKind, junctionAt} from '../src/autosteer.mjs';
-import {checker} from './replay.mjs';
+import {decideTurn, decideWay, byKind, junctionAt} from '../src/autosteer.mjs';
+import {loadRoutes} from '../src/routes.mjs';
+import {ownToRoute} from '../src/planner.mjs';
+import {ROOT, checker} from './replay.mjs';
 
 const {check, report} = checker('Abbiegeart');
 const wr = worldRoads(10);
@@ -54,5 +58,16 @@ for (const [st, name] of RUNWAYS) {
 setRunning(false);
 // Echte Rad-Abzweigung daneben bleibt (KOM / KOM Bypass)
 check(junctionAt(w1, {roadId: 0, roadTime: 0.13, forward: true})?.zt.length === 2, 'Rad: Fenster an KOM / KOM Bypass');
+
+// Gleich nach einem Straßenwechsel hängt die Lage auf der Route noch ein, zwei Messungen auf der alten
+// Straße, Zwifts Fenster ist aber schon offen. Die Automatik meldete dann „Weg der Route unklar“ und
+// drückte nicht (Fahrt auf „Cruising“ vom 13.12.2026, zwei Kreuzungen nacheinander vor dem Epic KOM).
+const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'daten', 'strassenwechsel-cruising.json'), 'utf8'));
+const cruising = ownToRoute(loadRoutes().byWorld.get(fx.route.world), fx.route);
+for (const [road, key, want] of [[78, 'left', 'links'], [81, 'right', 'geradeaus']]) {
+    const ds = fx.rows.filter(r => r.state.roadId === road).map(r => decideTurn(w1, cruising, r.state, r.track, r.zt));
+    check(ds.length > 1 && ds.every(d => d.key === key && d.want === want),
+        `nach dem Wechsel auf Straße ${road}: ${want}, schon ab der ersten Messung`, JSON.stringify(ds));
+}
 
 report();

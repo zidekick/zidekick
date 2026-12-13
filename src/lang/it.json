@@ -352,5 +352,19 @@
  "Hm": "m disl.",
  "Statt {name} anzeigen:": "Mostra al posto di {name}:",
  "Alle Werte stehen schon in der Leiste.": "Tutti i valori sono già visualizzati.",
- "lange drücken: anderer Wert": "pressione lunga: altro valore"
+ "lange drücken: anderer Wert": "pressione lunga: altro valore",
+ "Deine Daten": "I tuoi dati",
+ "Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.": "I tuoi percorsi, l’accesso, le impostazioni e i registri delle uscite sono in questa cartella. Resta invariata a ogni nuova versione.",
+ "Ordner öffnen": "Apri la cartella",
+ "Daten aus einer älteren Version übernehmen": "Importa i dati da una versione precedente",
+ "Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.": "Indica la vecchia cartella di ZIDEKICK. Viene copiato ciò che manca qui; i dati presenti e la vecchia cartella restano invariati.",
+ "Daten übernehmen": "Importa i dati",
+ "Übernommen am {date} aus {dir}": "Importati il {date} da {dir}",
+ "Übernehme …": "Importazione …",
+ "Übernehmen fehlgeschlagen": "Importazione non riuscita",
+ "Nicht alles ließ sich kopieren: {list}": "Non è stato possibile copiare tutto: {list}",
+ "Übernommen. Neue eigene Routen: {n}.": "Fatto. Nuovi percorsi personali: {n}.",
+ "Der Ordner ist auf dem PC geöffnet (evtl. hinter dem Browser).": "La cartella è aperta sul PC (forse dietro il browser).",
+ "Der Ordner ließ sich nicht öffnen. Bitte den Pfad kopieren.": "Impossibile aprire la cartella. Copia il percorso.",
+ "In {dir} liegen keine Daten einer älteren ZIDEKICK-Version.": "In {dir} non ci sono dati di una versione precedente di ZIDEKICK."
 }

@@ -352,5 +352,19 @@
  "Hm": "m D+",
  "Statt {name} anzeigen:": "Afficher à la place de {name} :",
  "Alle Werte stehen schon in der Leiste.": "Toutes les valeurs sont déjà affichées.",
- "lange drücken: anderer Wert": "appui long : autre valeur"
+ "lange drücken: anderer Wert": "appui long : autre valeur",
+ "Deine Daten": "Vos données",
+ "Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.": "Vos parcours, la connexion, les réglages et les journaux de sortie se trouvent dans ce dossier. Il est conservé à chaque nouvelle version.",
+ "Ordner öffnen": "Ouvrir le dossier",
+ "Daten aus einer älteren Version übernehmen": "Reprendre les données d’une ancienne version",
+ "Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.": "Indiquez l’ancien dossier ZIDEKICK. Ce qui manque ici est copié ; les données présentes et l’ancien dossier restent inchangés.",
+ "Daten übernehmen": "Reprendre les données",
+ "Übernommen am {date} aus {dir}": "Données reprises le {date} depuis {dir}",
+ "Übernehme …": "Reprise en cours …",
+ "Übernehmen fehlgeschlagen": "Échec de la reprise des données",
+ "Nicht alles ließ sich kopieren: {list}": "Tout n’a pas pu être copié : {list}",
+ "Übernommen. Neue eigene Routen: {n}.": "Terminé. Nouveaux parcours personnels : {n}.",
+ "Der Ordner ist auf dem PC geöffnet (evtl. hinter dem Browser).": "Le dossier est ouvert sur le PC (peut-être derrière le navigateur).",
+ "Der Ordner ließ sich nicht öffnen. Bitte den Pfad kopieren.": "Impossible d’ouvrir le dossier. Veuillez copier le chemin.",
+ "In {dir} liegen keine Daten einer älteren ZIDEKICK-Version.": "{dir} ne contient aucune donnée d’une ancienne version de ZIDEKICK."
 }

@@ -938,6 +938,12 @@ function drawMap(pos) {
     ctx.strokeStyle = C.todo; ctx.lineWidth = lw;
     strokeRange(ctx, T, lap, 0, L);
     let flag = {x: lap.x[0], z: lap.z[0]};
+    // Weg zum Start einer eigenen Route, sobald der Server ihn berechnet hat (bis zu 10 km)
+    const wayLine = st && st.riding && st.guide && st.guide.line && st.guide.line.length >= 4 ? st.guide.line : null;
+    if (wayLine) {
+        const wp = []; for (let i = 0; i < wayLine.length; i += 2) wp.push(T(wayLine[i], wayLine[i + 1]));
+        dashed(() => { ctx.beginPath(); wp.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); });
+    }
     if (s.inLeadin) {
         // Anfahrt gestrichelt: der Weg bis zum Start der Route
         if (s.onLead && route.leadin) {
@@ -950,7 +956,7 @@ function drawMap(pos) {
             strokeRange(ctx, T, route.leadin, s.leadPos, L0); ctx.setLineDash([]);
         } else if (s.lapPos != null && s.leadinLeft > 0) {
             dashed(() => arc(s.lapPos, s.leadinLeft));
-        } else if (pos) {
+        } else if (pos && !wayLine) {
             // Anfahrt liegt nicht in den Routendaten: Luftlinie zum Start als Richtungshinweis
             ctx.strokeStyle = C.todo; ctx.lineWidth = Math.max(2, lw * 0.5); ctx.setLineDash([lw * 0.2, lw * 1.5]);
             ctx.beginPath(); ctx.moveTo(...T(pos.x, pos.z)); ctx.lineTo(...T(flag.x, flag.z)); ctx.stroke(); ctx.setLineDash([]);

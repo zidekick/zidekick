@@ -69,6 +69,33 @@ in the folder.
    the screen stays awake, optionally “Add to Home screen”). On first start the Windows firewall asks to allow
    Node.js on the private network.
 
+### Updating
+
+1. Close the running ZIDEKICK with “QUIT” in the control panel. Otherwise the double-click only opens
+   the old version that is still running in the background.
+2. Extract the new ZIP and double-click `ZIDEKICK starten.cmd` there.
+
+Your own routes, sign-in, settings and learned data are back right away, because they are not in the
+program folder but in a fixed place per user:
+
+| System | Data folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\ZIDEKICK` |
+| macOS | `~/Library/Application Support/ZIDEKICK` (untested) |
+| Linux | `~/.local/share/ZIDEKICK` (untested) |
+
+The folder is hidden. In the control panel, **“Your data”** shows the path and **“Open folder”** opens it.
+
+**Coming from 0.6.1 or older:** there the data was in `data` inside the program folder. On the first start
+ZIDEKICK looks for older versions next to the new folder and copies the most recently used data; the old
+folder stays unchanged. If it is somewhere else, enter it in the control panel under “Your data” →
+**“Take over data from an older version”**. This only adds what is missing.
+
+**Removing:** delete the program folder and the data folder.
+
+In a Git checkout (folder with `.git`) the data stays in `data/` next to the program, and `--daten <folder>`
+sets a different folder for one start. Wherever this page says `data/…`, it means that data folder.
+
 ### Windows warning on first start
 
 ZIDEKICK is not signed by Microsoft. If the ZIP file was not [unblocked](#download) before
@@ -509,6 +536,8 @@ unofficial API is at your own risk.
 
 ## Sign-in and stored data
 
+`data/` here means the [data folder](#updating).
+
 - The password is only passed on to Zwift for signing in and is not stored anywhere.
 - `data/token.json` holds a refresh token so you do not have to sign in on every start. Deleting
   the file signs you out.
@@ -524,6 +553,7 @@ unofficial API is at your own risk.
 |---|---|
 | `--port 8787` | Server port (ZIDEKICK Run: 8788) |
 | `--laufen` | start straight in running mode, default port then 8788 (see “Running”) |
+| `--daten <folder>` | data folder for this start (otherwise the [fixed place](#updating)) |
 | `--ohne-fenster` | do not open the control panel in the browser on start |
 | `--poll 2000` | interval of position requests in milliseconds (at least 1000; below 2000 Zwift blocks temporarily) |
 | `--demo [route ID]` | simulated ride, without Zwift and without signing in |

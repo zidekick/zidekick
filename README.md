@@ -70,6 +70,33 @@ im Ordner auf.
    damit der Bildschirm wach bleibt, optional „Zum Startbildschirm hinzufügen“). Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
    Node.js im privaten Netz.
 
+### Neue Version
+
+1. Das laufende ZIDEKICK in der Steuerung mit „BEENDEN“ schließen. Sonst öffnet der Doppelklick nur
+   die alte Version, die noch im Hintergrund läuft.
+2. Das neue ZIP entpacken und dort `ZIDEKICK starten.cmd` doppelklicken.
+
+Eigene Routen, Anmeldung, Einstellungen und Gelerntes sind gleich wieder da, denn sie liegen nicht im
+Programmordner, sondern an einem festen Ort je Benutzer:
+
+| System | Datenordner |
+|---|---|
+| Windows | `%LOCALAPPDATA%\ZIDEKICK` |
+| macOS | `~/Library/Application Support/ZIDEKICK` (ungetestet) |
+| Linux | `~/.local/share/ZIDEKICK` (ungetestet) |
+
+Der Ordner ist versteckt. In der Steuerung zeigt **„Deine Daten“** den Pfad, **„Ordner öffnen“** öffnet ihn.
+
+**Umstieg von 0.6.1 oder älter:** Dort lagen die Daten im Programmordner unter `data`. Beim ersten Start
+sucht ZIDEKICK neben dem neuen Ordner nach älteren Versionen und kopiert die zuletzt benutzten Daten; der
+alte Ordner bleibt unverändert. Liegt er woanders, in der Steuerung unter „Deine Daten“ → **„Daten aus
+einer älteren Version übernehmen“** angeben. Das ergänzt nur, was fehlt.
+
+**Entfernen:** Programmordner und Datenordner löschen.
+
+Im Git-Checkout (Ordner mit `.git`) bleibt es bei `data/` neben dem Programm, und `--daten <Ordner>` gibt
+für einen Start einen anderen Ordner vor. Wo hier `data/…` steht, ist der jeweilige Datenordner gemeint.
+
 ### Windows-Warnung beim ersten Start
 
 ZIDEKICK ist nicht von Microsoft signiert. Wurde die ZIP-Datei vor dem Entpacken nicht
@@ -527,6 +554,8 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
 
 ## Anmeldung und gespeicherte Daten
 
+`data/` steht hier für den [Datenordner](#neue-version).
+
 - Das Passwort wird nur für die Anmeldung an Zwift weitergereicht und nirgends gespeichert.
 - In `data/token.json` liegt ein Erneuerungs-Token, damit man sich nicht bei jedem Start neu
   anmelden muss. Die Datei löschen meldet ab.
@@ -542,6 +571,7 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
 |---|---|
 | `--port 8787` | Port des Servers (ZIDEKICK Run: 8788) |
 | `--laufen` | gleich im Laufmodus starten, Standard-Port dann 8788 (siehe „Laufen“) |
+| `--daten <Ordner>` | Datenordner für diesen Start (sonst der [feste Ort](#neue-version)) |
 | `--ohne-fenster` | Steuerung beim Start nicht automatisch im Browser öffnen |
 | `--poll 2000` | Abstand der Positionsabfragen in Millisekunden (mindestens 1000; unter 2000 sperrt Zwift zeitweise) |
 | `--demo [Routen-ID]` | simulierte Fahrt, ohne Zwift und ohne Anmeldung |

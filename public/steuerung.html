@@ -87,6 +87,10 @@
   #ownList button { padding: 8px 14px; }
   #ownList .goOn { margin-top: 0; }
   .danger { color: var(--kom); border-color: color-mix(in srgb, var(--kom) 45%, var(--line)); }
+  /* Deine Daten: Speicherort; Eingabe wie beim Zwift-Ordner */
+  #dataRow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #dataDir { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+  #dataRow button { margin-top: 0; }
   /* Zwift-Ordner */
   #zwiftBox.missing { border-color: var(--todo); }
   section > p.warnText { color: var(--text); }
@@ -95,13 +99,13 @@
   #zwiftFound dt { color: var(--muted); }
   #zwiftFound dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   #zwiftFound .no { color: var(--kom); }
-  #zwiftEdit { margin-top: 12px; font-size: .9rem; }
-  #zwiftEdit summary { cursor: pointer; color: var(--done); }
-  #zwiftEdit[open] summary { margin-bottom: 4px; }
+  #zwiftEdit, #dataEdit { margin-top: 12px; font-size: .9rem; }
+  #zwiftEdit summary, #dataEdit summary { cursor: pointer; color: var(--done); }
+  #zwiftEdit[open] summary, #dataEdit[open] summary { margin-bottom: 4px; }
   .pathRow { display: flex; gap: 8px; flex-wrap: wrap; }
   .pathRow input { flex: 1 1 260px; min-width: 0; }
-  #zwiftMsg { font-size: .85rem; min-height: 1.2em; margin-top: 8px; overflow-wrap: anywhere; }
-  #zwiftMsg.bad { color: var(--kom); } #zwiftMsg.good { color: var(--ok); }
+  #zwiftMsg, #dataMsg { font-size: .85rem; min-height: 1.2em; margin-top: 8px; overflow-wrap: anywhere; }
+  #zwiftMsg.bad, #dataMsg.bad { color: var(--kom); } #zwiftMsg.good, #dataMsg.good { color: var(--ok); }
 </style>
 </head>
 <body>
@@ -267,6 +271,30 @@
       <p><a href="/zertifikat" data-t="Zur Einrichtung des Zertifikats|To the certificate setup">Zur Einrichtung des Zertifikats</a></p>
     </details>
     <div id="lanMore" class="hint" hidden></div>
+  </section>
+
+  <!-- Deine Daten: wo sie liegen (der Ordner ist versteckt), alte Version nachreichen; nur am Zwift-PC -->
+  <section id="dataBox" hidden>
+    <h2 data-t="Deine Daten|Your data">Deine Daten</h2>
+    <p data-t="Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.|Your routes, sign-in, settings and ride logs are in this folder. It is kept with every new version.">
+      Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner.</p>
+    <div id="dataRow">
+      <code id="dataDir"></code>
+      <button type="button" class="ghost" id="dataOpen" data-t="Ordner öffnen|Open folder">Ordner öffnen</button>
+    </div>
+    <p class="hint" id="dataFrom" hidden></p>
+    <details id="dataEdit">
+      <summary data-t="Daten aus einer älteren Version übernehmen|Take over data from an older version">Daten aus einer älteren Version übernehmen</summary>
+      <p class="hint" data-t="Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.|Enter the old ZIDEKICK folder. Whatever is missing here is copied; existing data and the old folder stay unchanged.">
+        Den alten ZIDEKICK-Ordner angeben.</p>
+      <label for="dataOld" data-t="Ordner|Folder">Ordner</label>
+      <div class="pathRow">
+        <input id="dataOld" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off">
+        <button type="button" class="ghost" id="dataPick" hidden data-t="Ordner auswählen…|Choose folder…">Ordner auswählen…</button>
+      </div>
+      <button type="button" class="primary" id="dataTake" data-t="Daten übernehmen|Take over data">Daten übernehmen</button>
+    </details>
+    <div id="dataMsg" role="status" aria-live="polite"></div>
   </section>
 
   <!-- Protokoll und Beenden: nur am Zwift-PC; das Navi läuft ohne eigenes Fenster -->
@@ -577,10 +605,55 @@ $('zwiftPick').addEventListener('click', async () => {
     if (j.dir) { $('zwiftDir').value = j.dir; saveZwift(); } else zwiftMsg('');
 });
 
+// Deine Daten: Speicherort zeigen und öffnen, Daten einer älteren Version nachreichen (nur am Zwift-PC)
+async function loadData(s) {
+    if (!local) return;
+    try {
+        const j = await (await fetch('/api/datenordner')).json();
+        if (!j.dir) return;
+        $('dataBox').hidden = false;
+        $('dataDir').textContent = j.dir;
+        $('dataEdit').hidden = s.mode === 'demo';
+        $('dataPick').hidden = j.platform !== 'win32';
+        $('dataOld').placeholder = j.platform === 'win32' ? String.raw`D:\ZIDEKICK-0.6.1` : '~/Downloads/zidekick-main';
+        $('dataFrom').hidden = !j.adopted;
+        if (j.adopted) $('dataFrom').textContent = tx('Übernommen am {date} aus {dir}', 'Taken over on {date} from {dir}', {date: new Date(j.adopted.at).toLocaleDateString(LOC), dir: j.adopted.from});
+    } catch { /* Navi gerade nicht erreichbar */ }
+}
+function dataMsg(text, good) { const m = $('dataMsg'); m.textContent = text; m.className = good ? 'good' : 'bad'; }
+async function takeData() {
+    const dir = $('dataOld').value.trim();
+    if (!dir) return dataMsg(tx('Bitte einen Ordner angeben.', 'Please enter a folder.'));
+    $('dataTake').disabled = true;
+    dataMsg(tx('Übernehme …', 'Taking over …'), true);
+    const {ok, j} = await post('/api/datenordner/uebernehmen', {dir}).catch(() => ({ok: false, j: {}}));
+    $('dataTake').disabled = false;
+    if (!ok) return dataMsg(j.error || tx('Übernehmen fehlgeschlagen', 'Could not take over the data'));
+    if (j.failed.length) return dataMsg(tx('Nicht alles ließ sich kopieren: {list}', 'Not everything could be copied: {list}', {list: j.failed.join(', ')}));
+    dataMsg(tx('Übernommen. Neue eigene Routen: {n}.', 'Done. New own routes: {n}.', {n: j.routes}), true);
+    $('dataOld').value = '';
+    setTimeout(() => location.reload(), 2500); // Sprache, Anmeldung und Darstellung neu zeigen
+}
+$('dataTake').addEventListener('click', takeData);
+$('dataOld').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); takeData(); } });
+$('dataOpen').addEventListener('click', async () => {
+    const {ok} = await post('/api/datenordner/oeffnen').catch(() => ({ok: false}));
+    if (ok) dataMsg(tx('Der Ordner ist auf dem PC geöffnet (evtl. hinter dem Browser).', 'The folder is open on the PC (maybe behind the browser).'), true);
+    else dataMsg(tx('Der Ordner ließ sich nicht öffnen. Bitte den Pfad kopieren.', 'Could not open the folder. Please copy the path.'));
+});
+$('dataPick').addEventListener('click', async () => {
+    $('dataPick').disabled = true;
+    dataMsg(tx('Das Auswahlfenster ist auf dem PC geöffnet (evtl. hinter dem Browser).', 'The folder dialog is open on the PC (maybe behind the browser).'), true);
+    const {j} = await post('/api/datenordner/waehlen').catch(() => ({j: {}}));
+    $('dataPick').disabled = false;
+    if (j.dir) { $('dataOld').value = j.dir; takeData(); } else dataMsg('');
+});
+
 let last = {};
 fetch('/api/status').then(r => r.json()).then(s => {
     local = !!s.local; last = s; show(s);
     loadZwift(s);
+    loadData(s);
     // Adressen fürs Handy im Heimnetz: die erste als QR-Code, weitere (z. B. zweiter Netzadapter) darunter
     // http: öffnet ohne Warnung; ist das Zertifikat auf dem Gerät eingerichtet, wechselt die Karte selbst zu https
     const urls = (s.lan || []).map(ip => `http://${ip}:${s.port}`);

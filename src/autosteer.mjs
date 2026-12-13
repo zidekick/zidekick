@@ -17,6 +17,7 @@ import {tx, word} from './i18n.mjs';
 
 const mod1 = v => ((v % 1) + 1) % 1;
 const LOOK = 60000;          // Kreuzung höchstens 600 m voraus suchen
+const LAG = 15000;           // so weit (150 m) darf die Lage auf der Route hinter der eigenen Straße herhängen
 const TURN_WORD = {left_turn: 'links', straight: 'geradeaus', right_turn: 'rechts'};
 const KIND_ZT = {263: 'left_turn', 265: 'straight', 262: 'right_turn'}; // Zwifts Abbiegeart in road.xml
 
@@ -100,7 +101,15 @@ export function decideTurn(wr, route, state, track, zt) {
     const k = findMarker(wr, state);
     if (!k) return {key: null, reason: tx('Kreuzung nicht in Zwifts Tabelle gefunden – bitte selbst wählen.', 'Junction not found in Zwift’s table – please choose yourself.')};
     // Welche Möglichkeit nimmt die Navi-Route?
-    const pts = routeAhead(route, track, k.dist + 30000);
+    let pts = routeAhead(route, track, k.dist + 30000 + LAG);
+    // Gleich nach einem Straßenwechsel hängt die Lage auf der Route noch auf der alten Straße: ab der
+    // Stelle schauen, an der die Route die eigene Straße nahe der eigenen Position erreicht (Fahrt vom
+    // 13.12.2026, zwei Kreuzungen vor dem Epic KOM „unklar“).
+    if (pts[0].road !== k.m.road) {
+        const rt = mod1(state.roadTime);
+        const j = pts.findIndex((p, i) => i * 500 <= LAG && p.road === k.m.road && Math.min(mod1(p.t - rt), mod1(rt - p.t)) * k.L < LAG);
+        if (j > 0) pts = pts.slice(j);
+    }
     let opt = null;
     // Hat die Route die Entscheidungsstelle schon überquert? Erst danach zählen Punkte auf derselben
     // Straße als „weiter auf der Straße“. Sonst lägen auf einer kurzen Ringstraße (Kreisverkehr bei

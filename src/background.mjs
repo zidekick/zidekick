@@ -7,7 +7,7 @@
 // bleibt das Fenster mit den letzten Zeilen des Protokolls offen.
 //
 // Was der Server meldet (console.log/warn/error), landet zusätzlich in einer Protokolldatei unter
-// data/ und in einem Puffer, den die Steuerung am Zwift-PC anzeigt.
+// dem Datenordner (siehe datadir.mjs) und in einem Puffer, den die Steuerung am Zwift-PC anzeigt.
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
@@ -28,7 +28,7 @@ async function alive(port) {
 }
 
 // Gibt den Exit-Code zurück: 0 = Navi läuft (Fenster darf zugehen), 1 = Fehler (Fenster bleibt offen)
-export async function launchInBackground({script, args, port, root}) {
+export async function launchInBackground({script, args, port, root, dataDir}) {
     const control = `http://localhost:${port}/steuerung`;
     const showControl = !args.includes('--ohne-fenster');
     if (await alive(port)) {
@@ -54,7 +54,7 @@ export async function launchInBackground({script, args, port, root}) {
     console.log('');
     console.log(exited != null ? 'ZIDEKICK hat sich beim Start beendet.' : 'ZIDEKICK antwortet nicht.');
     try {
-        const lines = fs.readFileSync(logFileFor(path.join(root, 'data'), port), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
+        const lines = fs.readFileSync(logFileFor(dataDir, port), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
         console.log('Letzte Zeilen aus dem Protokoll:');
         for (const l of lines) console.log('  ' + l);
     } catch { /* kein Protokoll */ }

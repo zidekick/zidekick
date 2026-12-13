@@ -6,15 +6,14 @@
 //   - Kreuzungen (INTERSECTIONMARKER): je Straße und Fahrtrichtung die Abzweigungen, die Zwift an
 //     dieser Stelle anbietet, mit Zielstraße, Richtung auf der Zielstraße und Stelle des Wechsels.
 // Damit kennt das Navi auch Straßen und Abzweigungen, über die keine Route führt.
-// Das Ergebnis wird je Welt in data/roads/ zwischengespeichert (neu, wenn Zwift die Datei ändert).
+// Das Ergebnis wird je Welt im Datenordner unter roads/ zwischengespeichert (neu, wenn Zwift die Datei ändert).
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {readWadFile} from './wad.mjs';
 import {findInstallDir} from './zwiftpaths.mjs';
+import {standardDataDir} from './datadir.mjs';
 
-const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const CACHE = path.join(ROOT, 'data', 'roads');
+const CACHE = path.join(standardDataDir(), 'roads');
 const VERSION = 5; // 4: Abbiegeart (kind) auch in den Kreuzungsmarken; 5: Bezier-Straßen
 
 // Zwifts Programmordner. Der Server legt ihn mit setZwiftInstall fest (Startoption, gespeicherter

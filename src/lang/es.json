@@ -352,5 +352,19 @@
  "Hm": "m desnivel",
  "Statt {name} anzeigen:": "Mostrar en lugar de {name}:",
  "Alle Werte stehen schon in der Leiste.": "Todos los valores ya se muestran.",
- "lange drücken: anderer Wert": "pulsación larga: otro valor"
+ "lange drücken: anderer Wert": "pulsación larga: otro valor",
+ "Deine Daten": "Tus datos",
+ "Eigene Routen, Anmeldung, Einstellungen und Mitschriften liegen in diesem Ordner. Er bleibt bei jeder neuen Version erhalten.": "Tus rutas, la sesión, los ajustes y los registros de las salidas están en esta carpeta. Se conserva con cada versión nueva.",
+ "Ordner öffnen": "Abrir la carpeta",
+ "Daten aus einer älteren Version übernehmen": "Importar datos de una versión anterior",
+ "Den alten ZIDEKICK-Ordner angeben. Was hier fehlt, wird kopiert; Vorhandenes und der alte Ordner bleiben unverändert.": "Indica la carpeta antigua de ZIDEKICK. Se copia lo que falte aquí; los datos existentes y la carpeta antigua no cambian.",
+ "Daten übernehmen": "Importar datos",
+ "Übernommen am {date} aus {dir}": "Importados el {date} desde {dir}",
+ "Übernehme …": "Importando …",
+ "Übernehmen fehlgeschlagen": "No se pudieron importar los datos",
+ "Nicht alles ließ sich kopieren: {list}": "No se pudo copiar todo: {list}",
+ "Übernommen. Neue eigene Routen: {n}.": "Listo. Rutas propias nuevas: {n}.",
+ "Der Ordner ist auf dem PC geöffnet (evtl. hinter dem Browser).": "La carpeta está abierta en el PC (quizá detrás del navegador).",
+ "Der Ordner ließ sich nicht öffnen. Bitte den Pfad kopieren.": "No se pudo abrir la carpeta. Copia la ruta.",
+ "In {dir} liegen keine Daten einer älteren ZIDEKICK-Version.": "En {dir} no hay datos de una versión anterior de ZIDEKICK."
 }
