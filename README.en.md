@@ -12,7 +12,8 @@ arrow keys on the Zwift PC to turn and to make a U-turn (see below; can be switc
 ## Everything stays with you
 
 - ZIDEKICK runs entirely locally on your computer and in your home network.
-- No server of our own, no cloud, no tracking.
+- No server on the internet, no cloud, no tracking. The small server for the map on your phone
+  only runs in your home network.
 - The only outside connection is to your own Zwift account.
 - Zwift's files stay untouched: ZIDEKICK only reads them.
 

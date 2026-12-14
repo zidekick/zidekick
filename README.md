@@ -12,7 +12,8 @@ am Zwift-PC die Pfeiltasten zum Abbiegen und Wenden (siehe unten; abschaltbar).
 ## Alles bleibt bei dir
 
 - ZIDEKICK läuft komplett lokal auf deinem Rechner und in deinem Heimnetz.
-- Kein eigener Server, keine Cloud, kein Tracking.
+- Kein Server im Internet, keine Cloud, kein Tracking. Der kleine Server für die Karte auf dem Handy
+  läuft nur in deinem Heimnetz.
 - Die einzige Verbindung nach außen ist die zu deinem eigenen Zwift-Konto.
 - Zwifts Dateien bleiben unberührt: ZIDEKICK liest sie nur.
 
