@@ -60,7 +60,8 @@ function portalName(id, row) {
 }
 
 // Zu welcher Route gehört eine Zeile? group null: zählt nie (Zufahrt zum Portal, Abfahrt, ohne Route).
-// Eigene Route: Kennung aus der Zeile (ownId, seit der Datenseite mitgeschrieben) geht vor dem Namen;
+// Eigene Route: Kennung aus der Zeile (ownId, seit der Datenseite mitgeschrieben) geht vor dem Namen,
+// nach dem Namen nur bei alten Zeilen (ohne athlete, das jede neue Zeile trägt);
 // Name immer der aktuelle aus eigene-routen.json, bei gelöschter Route der aus der Zeile.
 // seenAs: Name zur Fahrtzeit (für spätere Neubauten nach Umbenennen, siehe ownRoutesWithArchive).
 function classify(row, ownByName, ownById) {
@@ -76,7 +77,8 @@ function classify(row, ownByName, ownById) {
     }
     if (!name) return {seg: '', group: null};
     if (name.startsWith(PORTAL_PREFIX)) return {seg: `name:${name}`, group: null};
-    const own = ownByName.get(name);
+    // Name nur bei alten Zeilen (vor der Datenseite, ohne athlete): neue tragen ownId, wenn es eine eigene Route ist
+    const own = 'athlete' in row ? null : ownByName.get(name);
     if (own) return {seg: `own:${own.id}`, group: 'own', routeKey: `own:${own.id}`, name: ownById.get(String(own.id))?.name ?? own.name, seenAs: name};
     return {seg: `zwift:${name}`, group: 'zwift', routeKey: `zwift:${name}`, name};
 }

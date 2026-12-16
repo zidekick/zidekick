@@ -148,6 +148,15 @@ try {
     a = find(rows('Lightning', 1, {L: 518286}));
     check(a.length === 1 && a[0].group === 'own' && a[0].routeKey === 'own:dd44', 'gleichnamige Zwift-Route: eigene Route geht vor', brief(a));
 
+    // Neue Zeilen (mit athlete) ohne ownId: Zwift-Route, auch wenn eine eigene Route (oder ein Platzhalter
+    // einer gelöschten) so heißt; nur alte Zeilen werden über den Namen zugeordnet
+    startAt(T0);
+    a = find(rows('Lightning', 1, {L: 518286}).map(x => ({...x, athlete: {ftp: null, kg: null}})));
+    check(a.length === 1 && a[0].group === 'zwift' && a[0].routeKey === 'zwift:Lightning', 'neue Zeile ohne ownId, Name einer eigenen Route: Zwift-Route', brief(a) + ' ' + a[0]?.routeKey);
+    startAt(T0);
+    a = findAttempts(rows('Weg damit', 1).map(x => ({...x, athlete: {ftp: 250, kg: 75}})), {ownRoutes: [...OWN, {id: 'zz99', name: 'Weg damit'}]});
+    check(a.length === 1 && a[0].group === 'zwift', 'neue Zeile, Name eines Platzhalters (gelöschte Route): Zwift-Route', brief(a));
+
     // Über Mitternacht
     startAt(new Date(2026, 10, 20, 23, 50, 0).getTime());
     a = find(rows('Quick', 1));

@@ -103,7 +103,7 @@ try {
     // --- neue Sitzung angehängt (1 h später): mit athlete, Gang und Wertung; FIT deckt sie nicht ab ---
     let segStart = null;
     const s2 = rows('Quick', 1, {gap: 60 * MIN, extra: t => {
-        const x = {athlete: {ftp: 300, kg: 70}, gear: 11};
+        const x = {athlete: {ftp: 300, kg: 70}, gear: 11, ownId: 'aa11'};
         if (segStart == null) segStart = t;
         if (t === segStart + 60000) x.seg = [{t, name: 'Sprint', phase: 'start'}];
         if (t === segStart + 120000) x.seg = [{t, name: 'Sprint', phase: 'finish', seconds: 60, watts: 250}];
@@ -119,6 +119,7 @@ try {
     list = listRecords(data);
     const r3 = readRecord(data, list[2]?.id);
     check(r3?.source === 'mitschrift', 'FIT einer anderen Zeit: Quelle Mitschrift', r3?.source);
+    check(r3?.routeKey === 'own:aa11', 'neue Zeilen mit ownId: eigene Route', r3?.routeKey);
     check(r3?.stats?.maxW === 200 && near(r3?.avg?.w, 200, 1), 'Werte aus der Mitschrift', JSON.stringify({max: r3?.stats?.maxW, avg: r3?.avg}));
     check(r3?.avg?.h === 140 && r3?.avg?.c === 85 && near(r3?.avg?.v, 30, 0.5), 'Ø Puls, Kadenz, Tempo aus der Mitschrift', JSON.stringify(r3?.avg));
     check(r3?.ftp === 300 && r3?.kg === 70 && r3?.ftpFrom === 'fahrt', 'athlete der Fahrt: FTP 300, 70 kg, aus der Fahrt', JSON.stringify({ftp: r3?.ftp, kg: r3?.kg, from: r3?.ftpFrom}));
