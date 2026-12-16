@@ -41,6 +41,18 @@ log2.on('segment', e => ev2.push(e));
 log2._line('Got Notable Moment: NEW PR!');
 check(ev2.length === 0, 'Bestzeit ohne Ziel ignoriert');
 
+// Rundenbogen ohne Messung, danach eine Wertung ohne Namen (Folge aus einem echten Zwift-Log):
+// der alte Name darf nicht an der namenlosen Messung hängen bleiben
+const log3 = new ZwiftLog(os.tmpdir()), ev3 = [], tm3 = [];
+log3.on('segment', e => ev3.push({...e}));
+log3.on('timing', t => tm3.push(t));
+for (const l of ['[11:01:00] TimingArch: hit finish line for Flatland Loop',
+    '[11:01:00] TimingArch: crossed arch start line ',
+    '[11:01:04] TimingArch: hit finish line for ',
+    '[11:01:04] TIMING ARCH: Player (male) passed finish line of segment 1063651090 at time 383399182.84 in 4.00 seconds (avg watts 167.61).']) log3._line(l);
+check(!ev3.some(e => e.name === 'Flatland Loop') && ev3.every(e => e.name), 'namenlose Wertung: kein alter Name in segment', JSON.stringify(ev3));
+check(tm3.length === 1 && tm3[0].name == null && tm3[0].seconds === 4, 'namenlose Wertung: timing ohne Namen', JSON.stringify(tm3));
+
 // 2. Fingerabdruck der Wegpunkte
 const wp = [{road: 5, rt: 0.1, x: 12310, z: -67890}, {road: 7, rt: 0.5, x: 99000, z: 1000}];
 const v1 = routeVersion(wp);

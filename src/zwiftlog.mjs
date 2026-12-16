@@ -52,8 +52,10 @@ export class ZwiftLog extends EventEmitter {
         if (line.includes('[Route] Route complete')) { this.completed++; return; }
         // Zwift nennt die Wertung beim Zieldurchlauf beim Namen ("hit finish line for Aqueduc KOM"),
         // eine Zeile später folgt die Messung mit der Kennung
-        m = line.match(/TimingArch: hit finish line for (.+?)\s*$/);
-        if (m) { this.finishName = m[1]; return; }
+        // Auch ohne Namen ("hit finish line for "): sonst bliebe der Name eines Rundenbogens ohne Messung
+        // stehen und hinge an der nächsten, namenlosen Wertung
+        m = line.match(/TimingArch: hit finish line for (.*?)\s*$/);
+        if (m) { this.finishName = m[1] || null; return; }
         m = line.match(TIMING);
         if (m) {
             const name = this.finishName || null;
