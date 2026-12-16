@@ -1229,7 +1229,7 @@ const handler = async (req, res) => {
             return sendJSON(res, 200, {ok: true, sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud});
         }
         const page = p === '/' ? 'index.html' : p === '/steuerung' || p === '/control' ? 'steuerung.html'
-            : p === '/planer' || p === '/planner' ? 'planer.html' : p === '/zertifikat' || p === '/certificate' ? 'zertifikat.html' : path.normalize(p).replace(/^([/\\])+/, '');
+            : p === '/planer' || p === '/planner' ? 'planer.html' : p === '/daten' || p === '/data' ? 'daten.html' : p === '/zertifikat' || p === '/certificate' ? 'zertifikat.html' : path.normalize(p).replace(/^([/\\])+/, '');
         const file = path.join(ROOT, 'public', page);
         if (!file.startsWith(path.join(ROOT, 'public')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
             res.writeHead(404); res.end('Nicht gefunden'); return;

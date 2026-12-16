@@ -123,6 +123,24 @@ try {
     check(!d.routes?.some(x => x.routeKey === 'zwift:Quick' || x.routeKey === 'zwift:Lightning') && d.routes?.length === 3, 'nach Neubau: keine Abspaltung als Zwift-Route', JSON.stringify(d.routes?.map(x => x.routeKey)));
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
     check(r.code === 200 && r.body.rides?.length === 2 && r.body.rides[0].ftp === 310, 'nach Neubau: Fahrten der gelöschten Route mit neuer Vorgabe', `${r.code} ${r.body.rides?.[0]?.ftp}`);
+
+    // Seite /daten (und /data): ausgeliefert, Skript fehlerfrei lesbar, verlinkt aus Anzeige und Steuerung
+    for (const page of ['/daten', '/data']) {
+        const res = await fetch(base + page);
+        const html = await res.text();
+        check(res.status === 200 && /text\/html/.test(res.headers.get('content-type') || ''), `${page}: Seite ausgeliefert`, String(res.status));
+        check(html.includes('id="rides"') && html.includes('id="tabs"') && html.includes("'/api/daten'"), `${page}: Datenseite mit Fahrten, Reitern und Schnittstelle`);
+    }
+    {
+        const html = await (await fetch(base + '/daten')).text();
+        const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+        let syntax = null;
+        try { for (const s of scripts) new Function(s); } catch (e) { syntax = e.message; }
+        check(scripts.length > 0 && !syntax, 'Skript der Datenseite ohne Syntaxfehler', syntax || '');
+        const index = await (await fetch(base + '/')).text(), ctl = await (await fetch(base + '/steuerung')).text();
+        check(/<a href="\/daten"[^>]*>Daten<\/a>/.test(index), 'Menü der Anzeige verlinkt die Datenseite');
+        check(ctl.includes('href="/daten"') && ctl.includes('Daten öffnen ›'), 'Steuerung verlinkt die Datenseite');
+    }
 } catch (e) {
     abort(e);
 } finally {

@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>ZIDEKICK</title>
+<link rel="icon" href="/icon-192.png">
+<!-- Datenseite: alle abgeschlossenen Fahrten je Route, Vergleich der Fahrten (Vorlage: Entwurf B13).
+     Liest nur /api/daten… (Fahrtenarchiv); an Zwift oder ins Netz geht nichts. -->
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e3e6eb; --a:#f26b1d; --b:#2563eb; --good:#16a34a; --bad:#dc2626; --focus:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  button, input { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  [hidden] { display:none !important; }
+  header.top { padding:14px 28px 0; display:flex; align-items:baseline; gap:8px 16px; flex-wrap:wrap; }
+  header.top h1 { font-size:20px; margin:0; }
+  header.top .status { color:var(--mute); font-size:13px; }
+  .frame { margin:12px 28px 28px; background:var(--card); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:250px 1fr; min-height:640px; overflow:hidden; }
+  /* Routenliste links */
+  .side { border-right:1px solid var(--line); padding:14px; background:#fbfbfc; overflow:auto; max-height:900px; }
+  .side h2 { margin:14px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); }
+  .side h2:first-child { margin-top:0; }
+  .route { padding:6px 9px; border-radius:7px; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
+  a.route:hover { background:#f1f3f6; }
+  .route[aria-current="page"] { background:#fff1e8; font-weight:600; }
+  .route small { color:var(--mute); font-weight:400; white-space:nowrap; }
+  .route.gone .nm { color:var(--mute); }
+  .tag { font-size:11px; font-weight:400; color:var(--mute); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:4px; white-space:nowrap; }
+  .totals { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:0 9px; font-size:13px; }
+  .totals span { color:var(--mute); }
+  .totals b { font-weight:600; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .totring { display:flex; align-items:center; gap:10px; padding:6px 9px; font-size:12px; color:var(--mute); }
+  /* Hauptbereich */
+  .main { padding:16px 20px; min-width:0; }
+  .msg { color:var(--mute); padding:30px 4px; }
+  .msg.err { color:var(--bad); }
+  .title { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
+  .title h2 { margin:0 8px 0 0; font-size:18px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:#fff; white-space:nowrap; }
+  button.chip { cursor:pointer; }
+  button.chip:hover { border-color:#b9bec7; background:#f8f9fb; }
+  .chip.ride[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
+  .chip.ride[aria-pressed="true"] { border-color:#b9bec7; }
+  .chip.old, .chip.old:hover { cursor:not-allowed; opacity:.5; background:#fff; border-color:var(--line); color:var(--mute); }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
+  #rides { display:flex; flex-wrap:wrap; gap:6px; }
+  .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--mute); margin-bottom:6px; }
+  .ftpRow form { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
+  .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:#fff; }
+  .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:12px; }
+  .ftpRow button.small:hover { background:#f1f3f6; }
+  .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--mute); font-size:14px; line-height:1; border-radius:50%; }
+  .info:hover, .info[aria-expanded="true"] { color:var(--ink); }
+  .pop { background:#f6f7f9; border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--ink); margin:4px 0 8px; max-width:780px; }
+  .pop p { margin:0 0 4px; } .pop p:last-child { margin:0; }
+  #olderMsg.err { color:var(--bad); }
+  /* Werte im Strava-Stil, ohne Kacheln */
+  .stats { display:flex; gap:16px; align-items:center; margin:4px 0 14px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .statmain { flex:1; min-width:0; }
+  .row1, .row2 { display:flex; flex-wrap:wrap; gap:6px 30px; }
+  .row2 { margin-top:10px; padding:8px 12px; background:#f6f7f9; border-radius:8px; gap:6px 24px; }
+  .st .v { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .st .v u { text-decoration:none; font-size:13px; }
+  .st .l { color:var(--mute); font-size:12px; white-space:nowrap; }
+  .st .l em { font-style:normal; color:#8a919c; }
+  .st .c { font-size:12px; white-space:nowrap; }
+  .row2 .st .v { font-size:18px; }
+  .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
+  .st .v.none { font-size:13px; color:var(--mute); line-height:2.2; }
+  .row2 .st .v.none { line-height:1.7; }
+  /* Zonen: Ringe und Legende */
+  .zonesbox { flex:0 0 auto; padding:4px 10px; display:flex; gap:12px; align-items:center; }
+  .rings { display:flex; gap:6px; }
+  .ring { text-align:center; font-size:11px; color:var(--mute); line-height:1.1; }
+  .ring svg { display:block; }
+  .legend { font-size:12px; display:grid; grid-template-columns:repeat(2, auto); gap:2px 6px; }
+  .zrow { display:grid; grid-template-columns:4.2em repeat(var(--n, 1), 3.2em); align-items:center; text-align:right; border:0; background:none; padding:1px 4px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .zrow > span:first-child { text-align:left; }
+  .zrow:hover, .zrow.hi { background:#f1f3f6; }
+  .zrow[aria-pressed="true"] { font-weight:700; background:#eef0f4; }
+  .zrow b { font-weight:600; }
+  .sw { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:-1px; }
+  /* Profil und Tabelle */
+  .grid2 { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:16px; align-items:start; }
+  .tabs { display:flex; gap:4px; margin:0 0 6px; flex-wrap:wrap; }
+  .tab { padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:#fff; font-size:13px; cursor:pointer; }
+  .tab:hover { background:#f1f3f6; }
+  .tab[aria-selected="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:#fff; }
+  #big { position:relative; border-radius:8px; }
+  #big svg { display:block; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  #tip { position:absolute; pointer-events:none; background:#1d2330ee; color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; display:none; white-space:nowrap; z-index:2; }
+  svg text { font-size:11px; fill:var(--mute); }
+  .note { color:var(--mute); font-size:12px; margin:6px 0 0; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:4px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { position:sticky; top:0; background:#fff; color:var(--mute); font-weight:600; font-size:12px; vertical-align:bottom; }
+  th small { display:block; font-weight:400; font-size:11px; }
+  td:first-child, th:first-child { text-align:left; }
+  th.sel, td.sel { background:#f1f3f6; font-weight:600; }
+  tr.hl td { background:#fff1e8; }
+  td small { font-size:11px; }
+  .tablebox { max-height:520px; overflow:auto; position:relative; border:1px solid var(--line); border-radius:8px; }
+  .faster { color:var(--good); } .slower { color:var(--bad); }
+  .segs { margin-top:12px; }
+  .segs h3 { font-size:13px; margin:0 0 4px; }
+  .segs table { border:1px solid var(--line); border-radius:8px; }
+  .segs th { position:static; }
+  @media (max-width: 1350px) {
+    .grid2 { grid-template-columns:1fr; }
+    .tablebox { max-height:420px; }
+  }
+  @media (max-width: 1100px) {
+    .frame { grid-template-columns:1fr; margin:12px 12px 20px; }
+    header.top { padding:14px 12px 0; }
+    .side { border-right:0; border-bottom:1px solid var(--line); max-height:220px; }
+    .stats { flex-wrap:wrap; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span>ZIDEKICK</span> · <span data-t="Daten|Data">Daten</span></h1>
+  <span class="status" id="status" role="status"></span>
+</header>
+
+<div class="frame">
+  <nav class="side" id="side" aria-label="Routen" data-tt="Routen|Routes"></nav>
+  <main class="main">
+    <div class="msg" id="msg"></div>
+    <div id="view" hidden>
+      <div class="title">
+        <h2 id="rname"></h2>
+        <div id="rides" role="group" aria-label="Fahrten"></div>
+      </div>
+      <div class="ftpRow">
+        <span><span id="ftpShown"></span> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
+        <form id="older">
+          <label for="ftp" data-t="Für ältere Fahrten: FTP|For older rides: FTP">Für ältere Fahrten: FTP</label>
+          <input id="ftp" type="number" min="50" max="1000" step="1" inputmode="numeric"> W ·
+          <label for="kg" data-t="Gewicht|Weight">Gewicht</label>
+          <input id="kg" type="number" min="30" max="200" step="0.1" inputmode="decimal"> kg
+          <button type="submit" class="small" data-t="Übernehmen|Apply">Übernehmen</button>
+          <span id="olderMsg" role="status"></span>
+        </form>
+      </div>
+      <div class="pop" id="ftpInfo" hidden></div>
+      <div class="stats">
+        <div class="statmain"><div class="row1" id="kpi1"></div><div class="row2" id="kpi2"></div></div>
+        <div class="zonesbox" id="zonesbox"><div class="rings" id="rings"></div><div class="legend" id="legend" role="group" aria-label="Leistungszonen"></div></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="tabs" id="tabs" role="tablist" aria-label="Wert im Profil"></div>
+          <div id="big" tabindex="0" role="group" aria-roledescription="Höhenprofil" aria-label="Höhenprofil: Pfeiltasten bewegen die Markierung kilometerweise"><div id="tip"></div></div>
+          <p class="note" id="bandNote"></p>
+          <div class="segs" id="segs" hidden></div>
+        </div>
+        <div class="tablebox" id="table" tabindex="0" role="region" aria-label="Werte je Kilometer"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Sprache (in der Steuerung gewählt, vom Server in <html lang> eingetragen). Deutsch und Englisch
+// stehen im Code: tx(de, en, {platzhalter}). Weitere Sprachen liefert der Server als
+// Wörterbuch ZK_DICT (Schlüssel: der deutsche Text); fehlt ein Eintrag, gilt Englisch.
+const LANG = document.documentElement.lang || 'de', EN = LANG === 'en', DICT = window.ZK_DICT || {};
+const LOC = {de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT'}[LANG] || 'de-DE';
+const tx = (de, en, v) => {
+    const s = LANG === 'de' ? de : EN ? en : (DICT[de] ?? en);
+    return v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s;
+};
+for (const el of document.querySelectorAll('[data-t]')) { const [de, en] = el.dataset.t.split('|'); el.textContent = tx(de, en); }
+for (const el of document.querySelectorAll('[data-tt]')) { const [de, en] = el.dataset.tt.split('|'); el.setAttribute('aria-label', tx(de, en)); }
+document.title = tx('Daten', 'Data') + ' – ' + document.title;
+$('rides').setAttribute('aria-label', tx('Fahrten', 'Rides'));
+$('ftpInfoBtn').setAttribute('aria-label', tx('Woher FTP und Gewicht stammen', 'Where FTP and weight come from'));
+$('legend').setAttribute('aria-label', tx('Leistungszonen', 'Power zones'));
+$('tabs').setAttribute('aria-label', tx('Wert im Profil', 'Value in the profile'));
+$('big').setAttribute('aria-roledescription', tx('Höhenprofil', 'Elevation profile'));
+$('big').setAttribute('aria-label', tx('Höhenprofil: Pfeiltasten bewegen die Markierung kilometerweise', 'Elevation profile: arrow keys move the marker by kilometre'));
+$('table').setAttribute('aria-label', tx('Werte je Kilometer', 'Values per kilometre'));
+
+// --- Zahlen, Daten, Zonen ---
+const NB = ' '; // geschütztes Leerzeichen zwischen Zahl und Einheit
+const nf0 = new Intl.NumberFormat(LOC, {maximumFractionDigits: 0});
+const nf1 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const nf2 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const nfKg = new Intl.NumberFormat(LOC, {maximumFractionDigits: 1});
+const df = new Intl.DateTimeFormat(LOC, {day: 'numeric', month: 'numeric'});
+const dfLong = new Intl.DateTimeFormat(LOC, {weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmt = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const RPM = tx('U/min', 'rpm');
+// Zonen wie in der Anzeige (ZONES in index.html): Grenzen in % FTP, Zwifts Farben
+const ZONES = [[60, '#7f7f7f', tx('Z1 Erholung', 'Z1 Recovery')], [76, '#338cff', tx('Z2 Grundlage', 'Z2 Endurance')], [90, '#59bf59', tx('Z3 Tempo', 'Z3 Tempo')],
+    [105, '#ffcc3f', tx('Z4 Schwelle', 'Z4 Threshold')], [119, '#ff6639', tx('Z5 VO2max', 'Z5 VO2max')], [Infinity, '#ff3434', tx('Z6 Anaerob', 'Z6 Anaerobic')]];
+const zoneIx = (w, ftp) => ZONES.findIndex(([lim]) => w / ftp * 100 < lim);
+// Wert im Profil: Bezeichnung, Einheit, Format
+const METRICS = {v: [tx('Tempo', 'Speed'), 'km/h', nf1], w: [tx('Watt', 'Power'), 'W', nf0], h: [tx('Puls', 'Heart rate'), 'bpm', nf0],
+    c: [tx('Kadenz', 'Cadence'), RPM, nf0], g: [tx('Gang', 'Gear'), '', nf0]};
+// Farben der Fahrten: neueste orange, Vergleich blau, weitere danach; frühere Versionen grau
+const PALETTE = ['#f26b1d', '#2563eb', '#0d9488', '#9333ea', '#b45309', '#db2777', '#15803d', '#475569'];
+const GREY = '#9aa1ad';
+
+// --- Zustand ---
+let overview = null, route = null, rides = [], sel = [], metric = 'v', hoverZone = null, pinZone = null, curKm = null;
+let pollTimer = null, wasRunning = false, olderDirty = false;
+const colorOf = R => R?._color ?? GREY;
+const day = R => df.format(new Date(R.start));
+const byId = id => rides.find(r => r.id === id);
+const comparable = R => R && R.version === route?.current;
+// Fehlt ein Wert über die ganze Fahrt (kein Pulsgurt, kein Leistungsmesser), ist das „keine Daten“; 0 W ist ein echter Wert
+const hasK = (R, k) => !!R && (k === 'g' ? R.km.some(e => e.g != null) : R.avg?.[k] != null);
+const kmVal = (R, k, i) => (hasK(R, k) ? R.km[i]?.[k] ?? null : null);
+const num = (R, k, i) => { const v = kmVal(R, k, i); return v == null ? '–' : METRICS[k][2].format(v); };
+const wkg = (R, w) => (R?.kg > 0 && w != null ? nf1.format(w / R.kg) + NB + 'W/kg' : '');
+const main = () => byId(sel[0]), second = () => byId(sel[1]) || null;
+const shown = () => sel.map(byId).filter(Boolean);
+
+// --- Adresse: route, fahrten, wert ---
+function readUrl() {
+    const q = new URLSearchParams(location.search);
+    return {route: q.get('route'), rides: (q.get('fahrten') || '').split(',').filter(Boolean), metric: q.get('wert')};
+}
+function writeUrl(push) {
+    if (!route) return;
+    const q = new URLSearchParams({route: route.key});
+    if (sel.length) q.set('fahrten', sel.join(','));
+    q.set('wert', metric);
+    const url = '?' + q.toString();
+    if (url !== location.search) history[push ? 'pushState' : 'replaceState'](null, '', url);
+}
+
+// --- Routenliste und Gesamtwerte ---
+function ringSvg(secs, size, hi = null) {
+    const tot = secs.reduce((a, b) => a + b, 0), r = size / 2 - 7, c = 2 * Math.PI * r, mid = size / 2;
+    if (!tot) return emptyRing(size, tx('keine', 'none'));
+    let off = 0, s = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><g transform="rotate(-90 ${mid} ${mid})">`;
+    secs.forEach((v, i) => {
+        const len = v / tot * c;
+        s += `<circle cx="${mid}" cy="${mid}" r="${r}" fill="none" stroke="${ZONES[i][1]}" stroke-width="${hi === i ? 12 : 8}" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" opacity="${hi == null || hi === i ? 1 : .25}" data-z="${i}"/>`;
+        off += len;
+    });
+    const top = hi ?? secs.indexOf(Math.max(...secs));
+    return s + `</g><text x="50%" y="47%" text-anchor="middle" style="font-size:12px;fill:${ZONES[top][1]};font-weight:700">${nf0.format(Math.round(secs[top] / tot * 100))}${NB}%</text><text x="50%" y="62%" text-anchor="middle">Z${top + 1}</text></svg>`;
+}
+const emptyRing = (size, text) => `<svg width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 7}" fill="none" stroke="#e3e6eb" stroke-width="8" stroke-dasharray="4 4"/><text x="50%" y="54%" text-anchor="middle">${esc(text)}</text></svg>`;
+
+function drawSide() {
+    const d = overview, cur = route?.key ?? readUrl().route;
+    if (!d) return;
+    const groups = [['own', tx('Eigene Routen', 'Own routes')], ['zwift', tx('Zwift-Routen', 'Zwift routes')], ['portal', 'Climb Portal']];
+    let h = '';
+    for (const [g, title] of groups) {
+        // gelöschte eigene Routen am Ende ihrer Gruppe
+        const list = d.routes.filter(r => r.group === g).sort((a, b) => a.deleted - b.deleted);
+        if (!list.length) continue;
+        h += `<h2>${esc(title)}</h2>`;
+        for (const r of list) {
+            let count = nf0.format(r.attempts);
+            if (r.laps > 1) count += ' · ' + tx('{n} Runden', '{n} laps', {n: r.laps});
+            if (r.nearly) count += ' · ' + tx('fast vollst.', 'nearly compl.');
+            h += `<a class="route${r.deleted ? ' gone' : ''}" href="?route=${encodeURIComponent(r.routeKey)}" data-key="${esc(r.routeKey)}"${r.routeKey === cur ? ' aria-current="page"' : ''}`
+                + ` title="${esc(tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
+        }
+    }
+    const t = d.totals;
+    if (d.routes.length) {
+        h += `<h2>${esc(tx('Gesamt', 'Total'))}</h2><div class="totals">`
+            + `<span>${esc(tx('Fahrzeit', 'Riding time'))}</span><b>${fmt(t.time)}${NB}h</b>`
+            + `<span>${esc(tx('Strecke', 'Distance'))}</span><b>${nf0.format(t.dist / 1000)}${NB}km</b>`
+            + `<span>${esc(tx('Höhenmeter', 'Elevation'))}</span><b>${nf0.format(t.ascent)}${NB}m</b></div>`;
+        const zt = t.zones.reduce((a, b) => a + b, 0);
+        h += `<div class="totring" title="${esc(ZONES.map((z, i) => z[2] + ': ' + nf0.format(Math.round(t.zones[i] / 60)) + NB + 'min').join('\n'))}">`
+            + (zt ? ringSvg(t.zones, 56) : emptyRing(56, '–')) + `<span>${esc(zt ? tx('Zeit in Zonen', 'Time in zones') : tx('Zeit in Zonen: FTP fehlt', 'Time in zones: FTP missing'))}</span></div>`;
+    }
+    $('side').innerHTML = h;
+}
+$('side').addEventListener('click', e => {
+    const a = e.target.closest('a.route');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // neuer Tab wie gewohnt
+    e.preventDefault();
+    if (a.dataset.key !== route?.key) loadRoute(a.dataset.key, {push: true});
+});
+
+// --- Daten laden ---
+function setStatus(text) { $('status').textContent = text || ''; }
+function showMsg(text, err) { $('msg').textContent = text || ''; $('msg').className = 'msg' + (err ? ' err' : ''); $('msg').hidden = !text; }
+async function getJSON(url) { const r = await fetch(url, {cache: 'no-store'}); let b = null; try { b = await r.json(); } catch {} return {ok: r.ok, status: r.status, body: b}; }
+
+async function loadOverview() {
+    clearTimeout(pollTimer);
+    let r;
+    try { r = await getJSON('/api/daten'); } catch { r = {ok: false}; }
+    if (!r.ok || !r.body) {
+        setStatus(tx('ZIDEKICK antwortet nicht – läuft es noch?', 'ZIDEKICK is not responding – is it still running?'));
+        pollTimer = setTimeout(loadOverview, 5000);
+        return;
+    }
+    overview = r.body;
+    fillOlder();
+    drawSide();
+    if (overview.running) {
+        setStatus(tx('Fahrten werden eingelesen …', 'Reading rides …'));
+        wasRunning = true;
+        pollTimer = setTimeout(loadOverview, 2000);
+    } else setStatus('');
+    if (!overview.routes.length) {
+        $('view').hidden = true;
+        showMsg(overview.running ? tx('Fahrten werden eingelesen …', 'Reading rides …')
+            : tx('Noch keine abgeschlossenen Fahrten. Nach der ersten vollen Runde einer Route erscheint sie hier.', 'No completed rides yet. A route appears here after its first full lap.'));
+        return;
+    }
+    // Nach dem Einlesen (oder Neuberechnen) die gezeigte Route frisch holen
+    if (!route || (wasRunning && !overview.running)) {
+        const want = route?.key ?? readUrl().route;
+        const key = overview.routes.some(x => x.routeKey === want) ? want : overview.routes[0].routeKey;
+        if (!overview.running) wasRunning = false;
+        await loadRoute(key, {initial: !route, keep: !!route});
+    }
+}
+
+async function loadRoute(key, {push = false, initial = false, keep = false} = {}) {
+    let r;
+    try { r = await getJSON('/api/daten/route?key=' + encodeURIComponent(key)); } catch { r = {ok: false}; }
+    if (!r.ok || !r.body?.rides) {
+        $('view').hidden = true;
+        showMsg(r.body?.error || tx('Route nicht gefunden.', 'Route not found.'), true);
+        return;
+    }
+    const prevSel = keep ? sel.slice() : null;
+    route = {...r.body, key};
+    // neueste zuerst; Fahrten früherer Versionen hinten
+    rides = route.rides.slice().sort((a, b) => comparable(b) - comparable(a) || b.start - a.start);
+    const ok = rides.filter(comparable);
+    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine)
+    const newest = ok[0], others = ok.filter(x => x !== newest), full = others.filter(x => !x.nearly);
+    const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
+    const def = [newest, fastest].filter(Boolean);
+    let ci = 2;
+    for (const x of rides) x._color = !comparable(x) ? GREY : x === def[0] ? PALETTE[0] : x === def[1] ? PALETTE[1] : PALETTE[ci++ % PALETTE.length] ;
+    const url = readUrl();
+    const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
+    sel = [...new Set(want)].filter(id => comparable(byId(id)));
+    if (!sel.length) sel = def.map(x => x.id);
+    if (initial && url.metric && METRICS[url.metric]) metric = url.metric;
+    if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
+    pinZone = hoverZone = null; curKm = null;
+    showMsg('');
+    $('view').hidden = false;
+    drawSide();
+    render();
+    writeUrl(push);
+}
+window.addEventListener('popstate', () => {
+    const u = readUrl();
+    if (u.route && u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
+    if (!route) return;
+    const s = u.rides.filter(id => comparable(byId(id)));
+    if (s.length) sel = s;
+    if (u.metric && METRICS[u.metric]) metric = u.metric;
+    render();
+});
+
+// --- FTP und Gewicht für ältere Fahrten ---
+function fillOlder() {
+    if (olderDirty || document.activeElement === $('ftp') || document.activeElement === $('kg')) return;
+    $('ftp').value = overview?.olderRides?.ftp ?? '';
+    $('kg').value = overview?.olderRides?.kg ?? '';
+}
+$('ftp').addEventListener('input', () => { olderDirty = true; });
+$('kg').addEventListener('input', () => { olderDirty = true; });
+$('older').addEventListener('submit', async e => {
+    e.preventDefault();
+    const m = $('olderMsg');
+    m.className = ''; m.textContent = '';
+    let r;
+    try {
+        const res = await fetch('/api/daten/aeltere', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ftp: $('ftp').value.trim(), kg: $('kg').value.trim()})});
+        r = {ok: res.ok, body: await res.json().catch(() => null)};
+    } catch { r = {ok: false, body: null}; }
+    if (!r.ok) { m.className = 'err'; m.textContent = r.body?.error || tx('Nicht gespeichert.', 'Not saved.'); return; }
+    olderDirty = false;
+    m.textContent = tx('Gespeichert, Werte werden neu berechnet …', 'Saved, recalculating …');
+    setTimeout(() => { if (m.textContent && !m.className) m.textContent = ''; }, 6000);
+    wasRunning = true;
+    loadOverview();
+});
+
+// --- Kopf: Fahrt-Knöpfe, FTP/Gewicht ---
+function rideLabel(R) {
+    let s = day(R);
+    if (R.laps > 1) s += ' ' + tx('R{n}', 'L{n}', {n: R.lap});
+    return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '');
+}
+function drawRides() {
+    const entry = overview?.routes.find(x => x.routeKey === route.key);
+    $('rname').innerHTML = esc(route.name) + (entry?.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : '');
+    $('rides').innerHTML = rides.map(R => {
+        const when = dfLong.format(new Date(R.start));
+        if (!comparable(R)) {
+            const t = tx('Frühere Version der Route ({km}): nicht vergleichbar', 'Earlier version of the route ({km}): not comparable', {km: nf1.format(R.dist / 1000) + NB + 'km'});
+            return `<button type="button" class="chip ride old" aria-disabled="true" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${esc(day(R))} · ${esc(tx('frühere Version', 'earlier version'))}</button>`;
+        }
+        let t = when;
+        if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
+        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"><span class="dot" style="background:${R._color}"></span>${esc(rideLabel(R))}</button>`;
+    }).join('');
+    // FTP und Gewicht der gezeigten Fahrten (Haupt- und Vergleichsfahrt)
+    const M = main(), C = second();
+    const fk = R => 'FTP ' + (R.ftp > 0 ? nf0.format(R.ftp) + NB + 'W' : '–') + ' · ' + (R.kg > 0 ? nfKg.format(R.kg) + NB + 'kg' : '–');
+    let s = fk(M);
+    if (C && (C.ftp !== M.ftp || C.kg !== M.kg)) s = day(M) + ': ' + s + ' · ' + day(C) + ': ' + fk(C);
+    $('ftpShown').textContent = s;
+    const lines = [M, C].filter(Boolean).map(R => esc(day(R) + ': ' + (R.ftpFrom === 'fahrt'
+        ? tx('FTP und Gewicht aus dem Zwift-Profil zur Zeit der Fahrt.', 'FTP and weight from the Zwift profile at the time of the ride.')
+        : tx('Fahrt ohne gespeicherte Werte: FTP und Gewicht aus den Feldern „für ältere Fahrten“.', 'Ride without stored values: FTP and weight from the fields “for older rides”.'))));
+    lines.push(esc(tx('Fahrten aus der Zeit, bevor ZIDEKICK FTP und Gewicht mitschrieb, haben keine eigenen Werte; für sie gelten die Felder. Ändern rechnet W/kg, IF und Zonen dieser Fahrten neu. Neuere Fahrten nehmen die Werte aus deinem Zwift-Profil.',
+        'Rides from before ZIDEKICK recorded FTP and weight have no values of their own; the fields apply to them. Changing them recalculates W/kg, IF and zones of these rides. Newer rides use the values from your Zwift profile.')));
+    $('ftpInfo').innerHTML = lines.map(l => `<p>${l}</p>`).join('');
+}
+$('rides').addEventListener('click', e => {
+    const b = e.target.closest('button.ride');
+    if (!b || !b.dataset.id) return;
+    const id = b.dataset.id;
+    if (sel.includes(id)) {
+        if (sel.length === 1) {
+            setStatus(tx('Eine Fahrt bleibt immer gewählt.', 'One ride always stays selected.'));
+            clearTimeout(drawRides.t);
+            drawRides.t = setTimeout(() => { if (!overview?.running) setStatus(''); }, 4000);
+            return;
+        }
+        sel = sel.filter(x => x !== id);
+    } else sel.push(id);
+    if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
+    render();
+    writeUrl(false);
+    $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
+});
+$('ftpInfoBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = $('ftpInfo').hidden;
+    $('ftpInfo').hidden = !open;
+    $('ftpInfoBtn').setAttribute('aria-expanded', String(open));
+});
+
+// --- Kennzahlen im Strava-Stil: Zahl groß in der Farbe der Hauptfahrt, Einheit klein, Bezeichnung darunter, zweite Fahrt klein ---
+function statHtml(list, cmp, sepAt) {
+    const M = main(), C = second();
+    return list.map((s, i) => (sepAt === i ? '<div class="sep" aria-hidden="true"></div>' : '') + '<div class="st">'
+        + (s.v == null ? `<div class="v none">${esc(s.none || tx('keine Daten', 'no data'))}</div>`
+            : `<div class="v" style="color:${colorOf(M)}">${s.v}${s.u ? `<u>${NB}${s.u}</u>` : ''}</div>`)
+        + `<div class="l">${esc(s.l)}${s.x ? ` <em>· ${s.x}</em>` : ''}</div>`
+        + (C ? `<div class="c" style="color:${colorOf(C)}">${esc(day(C))}: ${cmp[i].v == null ? '–' : cmp[i].v + (cmp[i].u ? NB + cmp[i].u : '')}</div>` : '')
+        + '</div>').join('');
+}
+function kpiMain(R) {
+    return [
+        {l: tx('Zeit', 'Time'), v: fmt(R.time), u: ''},
+        {l: tx('Höhenmeter', 'Elevation'), v: R.ascent == null ? null : nf0.format(R.ascent), u: 'm'},
+        {l: tx('Ø Tempo', 'Avg speed'), v: hasK(R, 'v') ? nf1.format(R.avg.v) : null, u: 'km/h'},
+        {l: tx('Ø Watt', 'Avg power'), v: hasK(R, 'w') ? nf0.format(R.avg.w) : null, u: 'W', x: hasK(R, 'w') ? wkg(R, R.avg.w) : '', none: tx('keine Leistungsdaten', 'no power data')},
+        {l: tx('Ø Puls', 'Avg heart rate'), v: hasK(R, 'h') ? nf0.format(R.avg.h) : null, u: 'bpm', none: tx('kein Puls aufgezeichnet', 'no heart rate recorded')},
+        {l: tx('Ø Kadenz', 'Avg cadence'), v: hasK(R, 'c') ? nf0.format(R.avg.c) : null, u: RPM, none: tx('keine Kadenz aufgezeichnet', 'no cadence recorded')},
+    ];
+}
+function kpiSecond(R) {
+    const st = R.stats || {}, w = hasK(R, 'w'), noW = tx('keine Leistungsdaten', 'no power data');
+    const wv = v => (w && v != null ? nf0.format(v) : null);
+    return [
+        {l: 'NP', v: wv(st.np), u: 'W', x: w ? wkg(R, st.np) : '', none: noW},
+        {l: 'IF', v: w && st.if != null ? nf2.format(st.if) : null, u: '', none: w ? tx('FTP fehlt', 'FTP missing') : noW},
+        {l: tx('Max. Watt', 'Max power'), v: wv(st.maxW), u: 'W', x: w ? wkg(R, st.maxW) : '', none: noW},
+        {l: tx('Max. Puls', 'Max heart rate'), v: hasK(R, 'h') && st.maxH != null ? nf0.format(st.maxH) : null, u: 'bpm', none: tx('kein Puls aufgezeichnet', 'no heart rate recorded')},
+        {l: tx('Höchsttempo', 'Top speed'), v: hasK(R, 'v') && st.maxV != null ? nf1.format(st.maxV) : null, u: 'km/h'},
+        ...[['5s', '5 s'], ['1min', '1 min'], ['5min', '5 min'], ['20min', '20 min']].map(([k, t]) =>
+            ({l: tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)}), v: wv(st.best?.[k]), u: 'W', x: w ? wkg(R, st.best?.[k]) : '',
+                none: w ? tx('Fahrt zu kurz', 'ride too short') : noW})),
+    ];
+}
+
+// --- Zonen: Ringe je Fahrt und Legende mit Minuten ---
+function ringFor(R, hi) {
+    const label = `<div>${esc(day(R))}</div>`;
+    if (!R.zones) {
+        const why = hasK(R, 'w') ? tx('Ohne FTP keine Zonen: FTP für ältere Fahrten oben eintragen.', 'No zones without FTP: enter the FTP for older rides above.')
+            : tx('Für diese Fahrt gibt es keine Leistungsdaten.', 'There is no power data for this ride.');
+        return `<div class="ring" title="${esc(why)}">${emptyRing(70, tx('keine', 'none'))}${label}</div>`;
+    }
+    return `<div class="ring">${ringSvg(R.zones, 70, hi)}${label}</div>`;
+}
+let drawingZones = false; // beim Neuzeichnen der Legende keine Fokus-Ereignisse auswerten (sonst Endlosschleife)
+function drawZones() {
+    drawingZones = true;
+    try { drawZonesNow(); } finally { drawingZones = false; }
+}
+function drawZonesNow() {
+    const list = [main(), second()].filter(Boolean), hi = hoverZone ?? pinZone;
+    $('rings').innerHTML = list.map(R => ringFor(R, hi)).join('');
+    const lg = $('legend');
+    // Legende nur bei anderen Fahrten bzw. FTP neu aufbauen, sonst Knöpfe behalten (Fokus bleibt erhalten)
+    const sig = list.map(R => R.id + ':' + (R.zones || []).join(',')).join('|');
+    if (lg.dataset.sig !== sig) {
+        lg.dataset.sig = sig;
+        lg.style.setProperty('--n', list.length);
+        lg.innerHTML = ZONES.map((z, i) => `<button type="button" class="zrow" data-z="${i}" aria-pressed="false" title="${esc(z[2] + ' – ' + tx('Klick hält die Zone fest', 'Click to pin the zone'))}">`
+            + `<span><span class="sw" style="background:${z[1]}"></span>Z${i + 1}<span class="pin"></span></span>`
+            + list.map(R => `<b style="color:${colorOf(R)}">${R.zones ? nf0.format(Math.round(R.zones[i] / 60)) + '′' : '–'}</b>`).join('') + '</button>').join('');
+    }
+    for (const btn of lg.querySelectorAll('.zrow')) {
+        const i = +btn.dataset.z;
+        btn.classList.toggle('hi', hi === i);
+        btn.setAttribute('aria-pressed', String(pinZone === i));
+        btn.querySelector('.pin').textContent = pinZone === i ? '📌' : '';
+    }
+}
+{
+    const zb = $('zonesbox');
+    const zoneAt = e => { const el = e.target.closest('[data-z]'); return el ? +el.dataset.z : null; };
+    const redraw = () => { drawZones(); drawBig(); };
+    zb.addEventListener('mousemove', e => { const z = zoneAt(e); if (z !== hoverZone) { hoverZone = z; redraw(); } });
+    zb.addEventListener('mouseleave', () => { if (hoverZone != null) { hoverZone = null; redraw(); } });
+    zb.addEventListener('click', e => { e.stopPropagation(); const z = zoneAt(e); pinZone = z == null || z === pinZone ? null : z; redraw(); });
+    zb.addEventListener('focusin', e => { if (drawingZones) return; const z = zoneAt(e); if (z !== hoverZone) { hoverZone = z; redraw(); } });
+    zb.addEventListener('focusout', e => { if (drawingZones) return; if (!zb.contains(e.relatedTarget) && hoverZone != null) { hoverZone = null; redraw(); } });
+    // Klick daneben oder Escape löst die festgehaltene Zone, schließt den Hinweis
+    document.addEventListener('click', e => {
+        if (pinZone != null && !zb.contains(e.target)) { pinZone = null; redraw(); }
+        if (!$('ftpInfo').hidden && !$('ftpInfo').contains(e.target)) { $('ftpInfo').hidden = true; $('ftpInfoBtn').setAttribute('aria-expanded', 'false'); }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        if (pinZone != null) { pinZone = null; redraw(); }
+        if (!$('ftpInfo').hidden) { $('ftpInfo').hidden = true; $('ftpInfoBtn').setAttribute('aria-expanded', 'false'); $('ftpInfoBtn').focus(); }
+    });
+}
+
+// --- Reiter: Wert im Profil ---
+function drawTabs() {
+    const gearOk = shown().some(R => hasK(R, 'g'));
+    $('tabs').innerHTML = Object.entries(METRICS).map(([k, [t]]) => {
+        const off = k === 'g' && !gearOk, on = k === metric;
+        const title = off ? ` title="${esc(tx('Gang: erst für neue Fahrten aufgezeichnet, keine der gewählten Fahrten hat Gangdaten', 'Gear: only recorded for new rides, none of the selected rides has gear data'))}"` : '';
+        return `<button type="button" class="tab" role="tab" data-m="${k}" aria-selected="${on}" aria-controls="big" tabindex="${on ? 0 : -1}"${off ? ' aria-disabled="true"' : ''}${title}>${esc(t)}</button>`;
+    }).join('');
+}
+$('tabs').addEventListener('click', e => {
+    const b = e.target.closest('.tab');
+    if (!b || b.getAttribute('aria-disabled') === 'true' || b.dataset.m === metric) return;
+    metric = b.dataset.m;
+    drawTabs(); drawBig(); drawTable();
+    writeUrl(false);
+    $('tabs').querySelector(`[data-m="${metric}"]`)?.focus();
+});
+$('tabs').addEventListener('keydown', e => {
+    const keys = Object.keys(METRICS), i = keys.indexOf(e.target.dataset?.m);
+    if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
+    $('tabs').querySelector(`[data-m="${keys[j]}"]`)?.focus();
+});
+
+// --- Profil: Höhe grau, Linie des gewählten Werts je Fahrt, Zonenband je 250 m ---
+const W = 900, H = 330, PAD = 40, RIGHT = 50;
+let geo = null; // Maßstab des gezeichneten Profils (für Darüberfahren und Tastatur)
+function drawBig() {
+    const list = shown(), M = main();
+    const dmax = Math.max(1, ...list.map(R => R.dist || R.km.length * 1000));
+    const nKm = Math.max(1, ...list.map(R => R.km.length));
+    const X = m => PAD + Math.min(m, dmax) / dmax * (W - PAD - RIGHT);
+    const kmMid = (R, i) => (i * 1000 + Math.min((i + 1) * 1000, R.dist || (i + 1) * 1000)) / 2;
+    geo = {X, dmax, nKm};
+    let s = `<svg id="bigsvg" width="100%" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+    // Höhe aus der Hauptfahrt (sonst der ersten mit Höhenwerten)
+    const AR = [M, ...list].find(R => R && R.km.some(e => e.a != null));
+    if (AR) {
+        const pts = AR.km.map((e, i) => [Math.min((i + 1) * 1000, AR.dist || (i + 1) * 1000), e.a]).filter(([, a]) => a != null);
+        const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
+        const Ya = v => 60 + (1 - (v - lo) / (hi - lo || 1)) * (H - 100);
+        s += `<path d="M${X(0)},${H - 34} L${X(0)},${Ya(pts[0][1])} ` + pts.map(([m, a]) => `L${X(m)},${Ya(a)}`).join(' ') + ` L${X(pts.at(-1)[0])},${H - 34} Z" fill="#e8ebf0"/>`;
+    }
+    // Wertungen der Hauptfahrt als Bänder
+    for (const g of M?.segs || []) if (g.at != null && g.len > 0) {
+        s += `<rect x="${X(g.at)}" y="10" width="${Math.max(1, X(g.at + g.len) - X(g.at))}" height="${H - 44}" fill="#9aa1ad" opacity=".14"><title>${esc(g.name)}</title></rect>`
+            + `<text x="${X(g.at) + 2}" y="20" style="font-size:10px">${esc(g.name.length > 22 ? g.name.slice(0, 21) + '…' : g.name)}</text>`;
+    }
+    // Zonenband je 250 m: Hauptfahrt bzw. erste gewählte Fahrt mit Leistung und FTP
+    const ZR = list.find(R => hasK(R, 'w') && R.ftp > 0 && R.q?.length), hi = hoverZone ?? pinZone;
+    if (ZR) {
+        ZR.q.forEach((e, j) => {
+            if (e.w == null) return;
+            const z = zoneIx(e.w, ZR.ftp), x0 = X(j * 250), x1 = X(Math.min((j + 1) * 250, ZR.dist || (j + 1) * 250));
+            s += `<rect x="${x0}" y="${H - 32}" width="${Math.max(.5, x1 - x0) + .5}" height="12" fill="${ZONES[z][1]}" opacity="${hi == null || hi === z ? 1 : .12}"/>`;
+            if (hi === z) s += `<rect x="${x0}" y="10" width="${Math.max(.5, x1 - x0) + .5}" height="${H - 44}" fill="${ZONES[z][1]}" opacity=".16"/>`;
+        });
+    }
+    $('bandNote').textContent = ZR ? tx('Farbiges Band unter dem Profil: Leistungszone je 250 m der Fahrt vom {d}.', 'Coloured band below the profile: power zone per 250 m of the ride on {d}.', {d: day(ZR)})
+        : tx('Kein Zonenband: keine der gewählten Fahrten hat Leistungsdaten und FTP.', 'No zone band: none of the selected rides has power data and an FTP.');
+    // Linien des gewählten Werts, Hauptfahrt oben
+    const k = metric, vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i)));
+    const all = vals.flat().filter(v => v != null);
+    let lo = Math.min(...all), hiV = Math.max(...all);
+    if (!all.length) { lo = 0; hiV = 1; }
+    if (hiV === lo) hiV = lo + 1;
+    const Y = v => 14 + (1 - (v - lo) / (hiV - lo)) * (H - 60);
+    for (let j = list.length - 1; j >= 0; j--) {
+        const R = list[j];
+        let d = '', gap = true;
+        vals[j].forEach((y, i) => { if (y == null) { gap = true; return; } d += (gap ? 'M' : 'L') + X(kmMid(R, i)).toFixed(1) + ',' + Y(y).toFixed(1); gap = false; });
+        if (d) s += `<path d="${d}" fill="none" stroke="${colorOf(R)}" stroke-width="${j === 0 ? 2.4 : 1.8}"/>`;
+    }
+    const [name, u, nf] = METRICS[k];
+    if (all.length) s += `<text x="${W - RIGHT + 4}" y="${Y(hiV) + 4}">${nf.format(hiV)}${u ? NB + u : ''}</text><text x="${W - RIGHT + 4}" y="${Y(lo) + 4}">${nf.format(lo)}${u ? NB + u : ''}</text>`;
+    else s += `<text x="${PAD + 4}" y="34">${esc(tx('Für die gewählten Fahrten gibt es keine Daten zu: {w}', 'There is no data for the selected rides: {w}', {w: name}))}</text>`;
+    const stepKm = dmax > 60000 ? 10 : dmax > 20000 ? 5 : dmax > 6000 ? 2 : 1;
+    for (let m = 0; m <= dmax + 1; m += stepKm * 1000) s += `<text x="${X(m)}" y="${H - 6}" text-anchor="middle">${nf0.format(m / 1000)}${NB}km</text>`;
+    s += `<line id="cross" x1="0" x2="0" y1="10" y2="${H - 20}" stroke="#1d2330" stroke-width="1" opacity="0"/></svg>`;
+    const big = $('big'), tip = $('tip');
+    big.innerHTML = s;
+    big.appendChild(tip);
+    if (curKm != null) showKm(Math.min(curKm, nKm - 1));
+}
+// Markierung auf Kilometer i: Linie, Hinweis mit den Werten aller gewählten Fahrten, Zeile der Tabelle
+function showKm(i) {
+    if (!geo) return;
+    curKm = i;
+    const svg = $('bigsvg'), cross = $('cross'), tip = $('tip'), list = shown();
+    const x = geo.X(Math.min(i * 1000 + 500, geo.dmax));
+    cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('opacity', .5);
+    const line = R => `<br><span style="color:color-mix(in srgb, ${colorOf(R)} 55%, #fff)">${esc(day(R))}</span> `
+        + ['v', 'w', 'h', 'c', 'g'].filter(k => hasK(R, k)).map(k => k === 'g' ? tx('Gang', 'Gear') + ' ' + num(R, k, i) : num(R, k, i) + (METRICS[k][1] ? NB + METRICS[k][1] : '')).join(' · ');
+    tip.innerHTML = `<b>km${NB}${i + 1}</b>` + list.map(line).join('');
+    tip.style.display = 'block';
+    const r = svg.getBoundingClientRect();
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth - 4, x / W * r.width + 10)) + 'px';
+    tip.style.top = '20px';
+    // Tabelle: Zeile markieren und nur in ihrem eigenen Kasten mitscrollen, nie die Seite
+    const box = $('table'), rows = box.querySelectorAll('tbody tr');
+    rows.forEach((tr, j) => tr.classList.toggle('hl', j === i));
+    const row = rows[i], head = box.querySelector('thead')?.offsetHeight || 0;
+    if (row) {
+        const top = row.offsetTop - head, bot = row.offsetTop + row.offsetHeight - box.clientHeight;
+        if (box.scrollTop > top) box.scrollTop = top; else if (box.scrollTop < bot) box.scrollTop = bot;
+    }
+}
+function hideKm() {
+    curKm = null;
+    $('tip').style.display = 'none';
+    $('cross')?.setAttribute('opacity', 0);
+    $('table').querySelectorAll('tr.hl').forEach(tr => tr.classList.remove('hl'));
+}
+{
+    const big = $('big');
+    big.addEventListener('mousemove', e => {
+        const svg = $('bigsvg');
+        if (!svg || !geo) return;
+        const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+        const m = (x - PAD) / (W - PAD - RIGHT) * geo.dmax;
+        const i = Math.max(0, Math.min(geo.nKm - 1, Math.floor(m / 1000)));
+        if (i !== curKm || $('tip').style.display !== 'block') showKm(i);
+    });
+    big.addEventListener('mouseleave', () => { if (document.activeElement !== big) hideKm(); });
+    big.addEventListener('focus', () => { if (curKm == null) showKm(0); });
+    big.addEventListener('blur', hideKm);
+    big.addEventListener('keydown', e => {
+        if (!geo) return;
+        const n = geo.nKm, i = curKm ?? 0;
+        const j = e.key === 'ArrowRight' ? Math.min(n - 1, i + 1) : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
+            : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'PageDown' ? Math.min(n - 1, i + 10) : e.key === 'PageUp' ? Math.max(0, i - 10) : null;
+        if (j == null) return;
+        e.preventDefault();
+        showKm(j);
+    });
+}
+
+// --- Tabelle je Kilometer: Hauptfahrt und klein die zweite, Spalte des gewählten Werts hervorgehoben ---
+function drawTable() {
+    const M = main(), C = second();
+    const cols = [['v', 'km/h'], ['w', tx('Watt', 'Power')], ['h', tx('Puls', 'HR')], ['c', tx('Kadenz', 'Cadence')]];
+    if (hasK(M, 'g') || hasK(C, 'g')) cols.push(['g', tx('Gang', 'Gear')]);
+    const n = Math.max(M.km.length, C ? C.km.length : 0);
+    const sel_ = k => (k === metric ? ' class="sel"' : '');
+    const dates = `<small><span style="color:${colorOf(M)}">${esc(day(M))}</span>${C ? ` <span style="color:${colorOf(C)}">${esc(day(C))}</span>` : ''}</small>`;
+    const cell = (k, i) => (C ? `${num(M, k, i)} <small style="color:${colorOf(C)}">${num(C, k, i)}</small>` : `<span style="color:${colorOf(M)}">${num(M, k, i)}</span>`);
+    let t = '<table><thead><tr><th scope="col">km</th>' + cols.map(([k, h]) => `<th scope="col"${sel_(k)}>${esc(h)}${dates}</th>`).join('') + '</tr></thead><tbody>';
+    for (let i = 0; i < n; i++) t += `<tr><td>${i + 1}</td>` + cols.map(([k]) => `<td${sel_(k)}>${cell(k, i)}</td>`).join('') + '</tr>';
+    $('table').innerHTML = t + '</tbody></table>';
+}
+
+// --- Wertungen (sobald Fahrten sie haben): Name, Zeit, Ø Watt, Bestzeit, Vergleich zur zweiten Fahrt ---
+function drawSegs() {
+    const M = main(), C = second(), box = $('segs');
+    if (!M.segs?.length && !C?.segs?.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const R = M.segs?.length ? M : C, other = R === M ? C : M;
+    const seen = new Map();
+    let t = `<h3>${esc(tx('Wertungen', 'Segments'))}</h3><table><thead><tr><th scope="col">${esc(tx('Name', 'Name'))}</th><th scope="col">${esc(tx('Zeit', 'Time'))} <small style="display:inline;color:${colorOf(R)}">${esc(day(R))}</small></th><th scope="col">${esc(tx('Ø Watt', 'Avg power'))}</th>`
+        + (other ? `<th scope="col"><small style="display:inline;color:${colorOf(other)}">${esc(day(other))}</small></th>` : '') + '</tr></thead><tbody>';
+    for (const g of R.segs) {
+        const k = (seen.get(g.name) || 0) + 1;
+        seen.set(g.name, k);
+        const o = other?.segs?.filter(x => x.name === g.name)[k - 1];
+        const pr = g.pr ? ` <span title="${esc(tx('Persönliche Bestzeit', 'Personal record'))}">★</span>` : '';
+        let cmp = '';
+        if (other) {
+            if (o?.seconds != null && g.seconds != null) {
+                const dlt = g.seconds - o.seconds;
+                cmp = `${fmt(o.seconds)} <span class="${dlt < 0 ? 'faster' : dlt > 0 ? 'slower' : ''}">${dlt > 0 ? '+' : dlt < 0 ? '−' : '±'}${nf0.format(Math.abs(Math.round(dlt)))}${NB}s</span>`;
+            } else cmp = '–';
+        }
+        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? fmt(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${other ? `<td>${cmp}</td>` : ''}</tr>`;
+    }
+    box.innerHTML = t + '</tbody></table>';
+    box.hidden = false;
+}
+
+function render() {
+    if (!route || !main()) return;
+    const M = main(), C = second();
+    drawRides();
+    $('kpi1').innerHTML = statHtml(kpiMain(M), C ? kpiMain(C) : null);
+    $('kpi2').innerHTML = statHtml(kpiSecond(M), C ? kpiSecond(C) : null, 5);
+    drawZones();
+    drawTabs();
+    drawTable();
+    drawBig();
+    drawSegs();
+}
+
+loadOverview();
+</script>
+</body>
+</html>
