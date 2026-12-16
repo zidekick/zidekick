@@ -30,6 +30,7 @@ import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
+import {updateArchive, listRecords, readRecord} from './archive.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -92,7 +93,8 @@ const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
 // hud: Werteleiste oben auf der Karte – ein-/ausgeblendet, welche Kacheln (feste Reihenfolge) und der
 // Windschatten-Balken darunter. Gilt für alle Geräte.
 // zwiftData, zwiftInstall: in der Steuerung angegebene Zwift-Ordner (null: selbst suchen, siehe zwiftpaths.mjs)
-const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null, zwiftData: null, zwiftInstall: null};
+// olderRides: FTP (W) und Gewicht (kg) für ältere Fahrten ohne eigene Werte (Datenseite), null bis zur Vorbelegung
+const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null, zwiftData: null, zwiftInstall: null, olderRides: null};
 const THEMES = ['light', 'dark', 'auto'];
 const HUD_FIELDS = ['speed', 'power', 'wkg', 'ftp', 'cadence', 'heartrate', 'gear', 'grade', 'climb'];
 const HUD_MAX = 5; // mehr Kacheln passen auf dem Handy nicht lesbar nebeneinander
@@ -324,6 +326,99 @@ function rideAthlete() {
     const kg = typeof athlete.weight === 'number' && athlete.weight >= 30 && athlete.weight <= 200 ? Math.round(athlete.weight * 10) / 10 : null;
     return {ftp, kg};
 }
+// --- Fahrtenarchiv für die Datenseite (siehe archive.mjs) ---
+// Abgeleitet aus fahrt.jsonl, daher nicht unter den persönlichen Daten (datadir.mjs). Läuft 60 s nach
+// dem Start, danach alle 5 min, nie während einer Fahrt (Navigation geht vor); Fehler nur ins Protokoll.
+// Demo nur mit --daten (Tests): die Demo-Fahrt ist bloß vorgeführt und hält das Archiv nicht auf.
+// Beim Nachspielen nie.
+const ARCHIVE_ON = !REPLAY_FILE && (!DEMO || !!DATA_ARG);
+// running: Lauf im Gang; again: danach gleich noch einmal; rebuild: nächster Lauf baut alles neu; ran: lief schon
+const archive = {running: false, again: false, rebuild: false, ran: false};
+// Eigene Routen für die Zuordnung: die echten (die Demo liest sonst ihre eigene Datei)
+function ownRoutesNow() {
+    if (!DEMO) return own.list;
+    try { const l = JSON.parse(fs.readFileSync(path.join(DATA, 'eigene-routen.json'), 'utf8')); return Array.isArray(l) ? l : []; } catch { return []; }
+}
+const olderRides = () => ({ftp: settings.olderRides?.ftp ?? null, kg: settings.olderRides?.kg ?? null});
+// Vorbelegung der Werte für ältere Fahrten mit dem Zwift-Profil, einmalig; true, wenn gesetzt
+function prefillOlderRides() {
+    if (settings.olderRides) return false;
+    const a = rideAthlete();
+    if (a.ftp == null && a.kg == null) return false;
+    settings.olderRides = a;
+    saveSettings();
+    return true;
+}
+// Archiv aktualisieren, falls erlaubt und nicht schon im Gang; true, wenn ein Lauf begonnen hat
+function runArchive() {
+    if (!ARCHIVE_ON || archive.running || (status.riding && !DEMO)) return false;
+    if (prefillOlderRides()) archive.rebuild = true;
+    const rebuild = archive.rebuild;
+    Object.assign(archive, {running: true, rebuild: false, ran: true});
+    let job;
+    try { job = updateArchive({dataDir: DATA, zwiftDataDir: zwift.data, ownRoutes: ownRoutesNow(), defaults: olderRides(), rebuild}); }
+    catch (e) { job = Promise.reject(e); }
+    job.then(r => {
+        if (r.added || rebuild) console.log(`Fahrtenarchiv: ${r.added} neue Fahrt${r.added === 1 ? '' : 'en'}${rebuild ? ' (neu aufgebaut)' : ''}`);
+    }).catch(e => {
+        if (rebuild) archive.rebuild = true; // beim nächsten Lauf nachholen
+        console.warn(`Fahrtenarchiv nicht aktualisiert: ${e.message}`);
+    }).finally(() => {
+        archive.running = false;
+        if (archive.again) { archive.again = false; runArchive(); }
+    });
+    return true;
+}
+// Lauf anstoßen; läuft schon einer, gleich danach noch einmal (während einer Fahrt: beim nächsten Takt)
+function requestArchive() {
+    if (!runArchive() && archive.running) archive.again = true;
+}
+// Routenliste und Gesamtwerte für die Datenseite (ohne Werte je Fahrt)
+const GROUP_ORDER = ['own', 'zwift', 'portal'];
+function archiveOverview() {
+    const ownNow = new Map(ownRoutesNow().map(r => [r.id, r]));
+    const byKey = new Map(), totals = {time: 0, dist: 0, ascent: 0, zones: [0, 0, 0, 0, 0, 0]};
+    for (const r of listRecords(DATA)) {   // nach Start geordnet: der zuletzt gesehene Name ist der neueste
+        totals.time += r.time || 0; totals.dist += r.dist || 0; totals.ascent += r.ascent || 0;
+        if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) totals.zones[i] += s || 0; });
+        let e = byKey.get(r.routeKey);
+        if (!e) byKey.set(r.routeKey, e = {routeKey: r.routeKey, group: r.group, name: r.name, deleted: false, attempts: 0, laps: 0, nearly: 0});
+        e.name = r.name;
+        e.attempts++;                                   // jeder Versuch (volle Runde) zählt
+        e.laps = Math.max(e.laps, r.laps || 1);         // meiste Runden einer Fahrt („4 Runden“)
+        if (r.nearly) e.nearly++;
+    }
+    // eigene Routen: aktueller Name; nicht mehr vorhanden: gelöscht (Fahrten bleiben)
+    for (const e of byKey.values()) if (e.group === 'own') {
+        const o = ownNow.get(e.routeKey.slice(4));
+        if (o) e.name = o.name; else e.deleted = true;
+    }
+    const routes = [...byKey.values()].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
+        || b.attempts - a.attempts || String(a.name).localeCompare(String(b.name)));
+    for (const k of ['time', 'dist', 'ascent']) totals[k] = Math.round(totals[k]);
+    totals.zones = totals.zones.map(Math.round);
+    return {routes, totals};
+}
+// Alle Fahrten einer Route mit allen Werten; null bei unbekannter Route
+function archiveRoute(key) {
+    if (typeof key !== 'string' || !key) return null;
+    const rides = listRecords(DATA).filter(r => r.routeKey === key).map(r => readRecord(DATA, r.id)).filter(Boolean);
+    if (!rides.length) return null;
+    const last = rides.at(-1);
+    const versions = [...new Set(rides.map(r => r.version))];
+    const entry = last.group === 'own' ? ownRoutesNow().find(r => r.id === key.slice(4)) : null;
+    // aktuelle Version: die der eigenen Route heute, wenn sie schon gefahren wurde, sonst die der neuesten Fahrt
+    const v = entry ? routeVersion(entry.waypoints) : null;
+    return {name: entry?.name ?? last.name, group: last.group, versions, current: versions.includes(v) ? v : last.version, rides};
+}
+// Eingabe für FTP bzw. Gewicht: leer = null, sonst Zahl im Bereich, gerundet; ungültig: undefined
+function olderValue(v, lo, hi, digits) {
+    if (v == null || v === '') return null;
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+    if (!Number.isFinite(n) || n < lo || n > hi) return undefined;
+    return Math.round(n * 10 ** digits) / 10 ** digits;
+}
+
 // Wertungen aus Zwifts Log ('segment'), die noch in keine Zeile der Mitschrift geschrieben sind
 const segPending = [];
 function averages(state) {
@@ -904,6 +999,30 @@ const handler = async (req, res) => {
         }
         if (p === '/api/status') return sendJSON(res, 200, {...status, local: isLocal(req), pollMs: pollDelay, httpsPort: httpsOn ? HTTPS_PORT : null, probePort: httpsOn && probeOn ? PROBE_PORT : null,
             port: PORT, lan: lanIps, readOnly: !steer, demo: DEMO, background: BACKGROUND, zwift: {data: !!zwift.data && db.byHash.size > 0, install: !!zwift.install}});
+        // Datenseite: Routenliste mit Gesamtwerten; der erste Abruf vor dem ersten Lauf stößt die Archivierung an
+        if (p === '/api/daten' && req.method === 'GET') {
+            if (prefillOlderRides()) archive.rebuild = true;
+            if (!archive.ran || archive.rebuild) requestArchive();
+            return sendJSON(res, 200, {...archiveOverview(), olderRides: olderRides(), running: archive.running || archive.again});
+        }
+        if (p === '/api/daten/route' && req.method === 'GET') {
+            const r = archiveRoute(url.searchParams.get('key'));
+            return r ? sendJSON(res, 200, r) : sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});
+        }
+        // FTP und Gewicht für ältere Fahrten: speichern, Archiv im Hintergrund neu aufbauen
+        if (p === '/api/daten/aeltere' && req.method === 'POST') {
+            const body = await readBody(req);
+            const ftp = olderValue(body?.ftp, 50, 1000, 0), kg = olderValue(body?.kg, 30, 200, 1);
+            if (ftp === undefined || kg === undefined) return sendJSON(res, 400, {error: tx('FTP zwischen 50 und 1000\u00a0W, Gewicht zwischen 30 und 200\u00a0kg angeben.', 'Enter an FTP between 50 and 1000\u00a0W and a weight between 30 and 200\u00a0kg.')});
+            const old = olderRides();
+            if (old.ftp !== ftp || old.kg !== kg || !settings.olderRides) {
+                settings.olderRides = {ftp, kg};
+                saveSettings();
+                archive.rebuild = true;
+                requestArchive();
+            }
+            return sendJSON(res, 200, {ok: true});
+        }
         let m;
         if ((m = p.match(/^\/api\/route\/(\d+)$/))) {
             const r = db.byHash.get(+m[1]);
@@ -1189,6 +1308,8 @@ server.listen(PORT, '0.0.0.0', () => {
     }
     if (lanIps.length) console.log('  Fürs Handy: QR-Code in der Steuerung scannen.');
     makeLand();
+    // Fahrtenarchiv: 60 s nach dem Start, danach alle 5 min (jeweils nur ohne laufende Fahrt)
+    if (ARCHIVE_ON) setTimeout(() => { runArchive(); setInterval(runArchive, 5 * 60 * 1000); }, 60 * 1000);
     if (!DEMO) {
         let live = false; // false, solange das vorhandene Log nur nachgelesen wird
         log.on('route', r => {

@@ -1,0 +1,120 @@
+// Prüft die Schnittstellen der Datenseite (/api/daten…): Server im Demo-Modus mit eigenem Datenordner,
+// darin eine erfundene Mitschrift; kein Zwift-Ordner, keine Anmeldung. Aufruf: node test/datenseite-api.mjs
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {ROOT, checker} from './replay.mjs';
+
+const {check, abort, report} = checker('Datenseite-Schnittstellen');
+const PORT = 8812;
+const MIN = 60000, STEP = 2000;
+const L = 200000;            // Runde 2 km (cm)
+const N = 120;               // Zeilen je Runde: 240 s
+const OWN = [{id: 'aa11', name: 'Quick', world: 1, sport: 'ride', loop: true, distance: 200000, waypoints: [{road: 1, rt: 0.1}]}];
+
+// Erfundene Zeilen im Format von fahrt.jsonl (ohne athlete: FTP/Gewicht kommen aus der Vorgabe)
+let clock = 0, odo = 0;
+function rows(route, laps) {
+    const out = [];
+    for (let i = 0; i <= Math.round(laps * N); i++) {
+        const p = i / N;
+        clock += STEP;
+        odo += i ? L / N / 100 : 0;
+        out.push({t: clock, ms: 100, route, state: {measuredAt: clock - 500, distance: Math.round(odo), speed: 30, power: 200 + (i % 7) * 20, heartrate: 140,
+            cadence: 85, altitude: 1000, climbing: Math.floor(i / 10), x: 0, z: 0, roadId: 1, routeId: 1, portal: false, forward: true},
+            track: {onRoute: true, phase: 'lap', lap: Math.floor(p) + 1, lapPos: (p % 1) * L, L, L0: 0, finished: false}, prog: null, offers: [], auto: null, zt: []});
+    }
+    return out;
+}
+const jsonl = r => r.map(x => JSON.stringify(x) + '\n').join('');
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zk-datenseite-'));
+clock = Date.now() - 2 * 24 * 60 * MIN;
+const s1 = rows('Quick', 2);
+clock += 60 * MIN; odo = 0;
+const s2 = rows('Flat Route', 1);
+fs.writeFileSync(path.join(dataDir, 'fahrt.jsonl'), jsonl([...s1, ...s2]));
+fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), JSON.stringify(OWN));
+
+// Kein Zwift-Ordner (nicht vorhandener Pfad): keine FIT-Dateien, keine Routendaten
+const srv = spawn(process.execPath, ['src/server.mjs', '--demo', '--daten', dataDir, '--port', String(PORT), '--https-port', String(PORT + 1),
+    '--zwift-daten', path.join(dataDir, 'kein-zwift'), '--ohne-fenster'], {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']});
+let out = '';
+srv.stdout.on('data', d => { out += d; });
+srv.stderr.on('data', d => { out += d; });
+const base = `http://localhost:${PORT}`;
+const get = async p => { const r = await fetch(base + p); return {code: r.status, body: await r.json()}; };
+const post = async (p, body) => { const r = await fetch(base + p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    return {code: r.status, body: await r.json()}; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// /api/daten abfragen, bis keine Archivierung mehr läuft
+async function settled() {
+    for (let i = 0; i < 150; i++) {
+        const r = await get('/api/daten');
+        if (r.code === 200 && !r.body.running) return r;
+        await sleep(200);
+    }
+    throw new Error('Archivierung endet nicht');
+}
+
+try {
+    for (let i = 0; ; i++) {
+        try { await fetch(base + '/api/status'); break; } catch {
+            if (i > 150) throw new Error('Server startet nicht:\n' + out);
+            await sleep(200);
+        }
+    }
+    // Erster Abruf startet die Archivierung (sonst erst 60 s nach dem Start)
+    const first = await get('/api/daten');
+    check(first.code === 200 && first.body.running === true, 'erster Abruf: Archivierung läuft', JSON.stringify(first.body).slice(0, 200));
+    let d = (await settled()).body;
+    const quick = d.routes?.find(r => r.routeKey === 'own:aa11');
+    const flat = d.routes?.find(r => r.routeKey === 'zwift:Flat Route');
+    check(quick?.group === 'own' && quick?.name === 'Quick' && quick?.deleted === false, 'eigene Route Quick in der Liste', JSON.stringify(quick));
+    check(quick?.attempts === 2 && quick?.laps === 2 && quick?.nearly === 0, 'Quick: 2 Versuche aus einer Fahrt mit 2 Runden', JSON.stringify(quick));
+    check(flat?.group === 'zwift' && flat?.attempts === 1 && flat?.laps === 1, 'Zwift-Route Flat Route: 1 Versuch', JSON.stringify(flat));
+    check(d.routes?.length === 2, 'genau zwei Routen', String(d.routes?.length));
+    check(d.routes?.every(r => !('rides' in r) && !('km' in r)), 'Liste ohne Fahrtwerte');
+    check(Math.abs(d.totals?.time - 3 * 240) <= 6 && Math.abs(d.totals?.dist - 6000) <= 1, 'Gesamtwerte: 3 Runden, 12 min, 6 km', JSON.stringify(d.totals));
+    check(Array.isArray(d.totals?.zones) && d.totals.zones.length === 6 && d.totals.zones.every(z => z === 0), 'ohne FTP: Zonen leer', JSON.stringify(d.totals?.zones));
+    check(d.olderRides?.ftp === null && d.olderRides?.kg === null, 'Vorgabe ältere Fahrten ohne Profil: leer', JSON.stringify(d.olderRides));
+    check(/Fahrtenarchiv: 3 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 3 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
+
+    let r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
+    check(r.code === 200 && r.body.name === 'Quick' && r.body.group === 'own', 'Route Quick abrufbar', JSON.stringify(r.body).slice(0, 200));
+    check(r.body.rides?.length === 2 && r.body.rides.every(x => Array.isArray(x.km) && x.km.length === 2 && Array.isArray(x.q)), 'Fahrten mit km und q', String(r.body.rides?.length));
+    check(r.body.rides?.[0]?.start < r.body.rides?.[1]?.start && r.body.rides?.[0]?.lap === 1, 'Fahrten nach Start geordnet');
+    check(Array.isArray(r.body.versions) && r.body.versions.length === 1 && r.body.current === r.body.versions[0], 'eine Version, die aktuelle', JSON.stringify({v: r.body.versions, c: r.body.current}));
+    check(r.body.rides?.[0]?.ftp === null && r.body.rides?.[0]?.ftpFrom === 'vorgabe', 'vor der Vorgabe: FTP leer', String(r.body.rides?.[0]?.ftp));
+
+    r = await get('/api/daten/route?key=' + encodeURIComponent('own:gibtsnicht'));
+    check(r.code === 404 && typeof r.body.error === 'string', 'unbekannte Route: 404', `${r.code} ${JSON.stringify(r.body)}`);
+    r = await get('/api/daten/route');
+    check(r.code === 404, 'ohne key: 404', String(r.code));
+
+    r = await post('/api/daten/aeltere', {ftp: 'viel', kg: 82});
+    check(r.code === 400 && typeof r.body.error === 'string', 'ungültige FTP: 400', `${r.code} ${JSON.stringify(r.body)}`);
+    r = await post('/api/daten/aeltere', {ftp: 300, kg: 82});
+    check(r.code === 200 && r.body.ok === true, 'Vorgabe gespeichert: {ok: true}', JSON.stringify(r.body));
+    d = (await settled()).body;
+    check(d.olderRides?.ftp === 300 && d.olderRides?.kg === 82, 'Vorgabe in /api/daten', JSON.stringify(d.olderRides));
+    check(d.totals?.zones?.reduce((a, b) => a + b, 0) > 0, 'mit FTP: Zeit in Zonen', JSON.stringify(d.totals?.zones));
+    r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
+    const r0 = r.body.rides?.[0];
+    check(r0?.ftp === 300 && r0?.kg === 82 && r0?.ftpFrom === 'vorgabe', 'nach Neubau: FTP 300, Gewicht 82', JSON.stringify({ftp: r0?.ftp, kg: r0?.kg, from: r0?.ftpFrom}));
+    check(r0?.stats?.if > 0, 'nach Neubau: IF berechnet', String(r0?.stats?.if));
+
+    // Eigene Route gelöscht: Fahrten bleiben, mit Zusatz „gelöscht“ unter dem gespeicherten Namen
+    fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), '[]');
+    d = (await get('/api/daten')).body;
+    const gone = d.routes?.find(x => x.routeKey === 'own:aa11');
+    check(gone?.deleted === true && gone?.name === 'Quick', 'gelöschte eigene Route: deleted', JSON.stringify(gone));
+} catch (e) {
+    abort(e);
+} finally {
+    srv.kill();
+    await sleep(300);
+    fs.rmSync(dataDir, {recursive: true, force: true});
+}
+report();
