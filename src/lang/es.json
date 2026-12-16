@@ -457,6 +457,6 @@
  "Alle": "Todos",
  "{n} Routen": "{n} rutas",
  "Teilrunden": "vueltas parciales",
- "Teilrunde: Die Mitschrift begann erst bei {p} der Runde, der Start fehlt. Zeit und Mittelwerte gelten nur für den gefahrenen Teil und sind mit vollen Runden nicht vergleichbar.": "Vuelta parcial: la grabación empezó al {p} de la vuelta, falta la salida. El tiempo y las medias solo cubren la parte recorrida y no son comparables con vueltas completas.",
- "{p}, Start fehlt": "{p}, falta la salida"
+ "{p}, Start fehlt": "{p}, falta la salida",
+ "Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.": "El recorrido empieza solo al {p} de la vuelta – falta la salida, tiempo no comparable."
 }

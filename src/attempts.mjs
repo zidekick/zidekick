@@ -14,6 +14,7 @@ const DONE = 0.99;                    // Anteil der Runde, ab dem sie als abgesc
 const NEARLY = 0.90;                  // „fast vollständig“ bei direktem Wechsel auf eine andere eigene Route
 const START_TOL = 30000;              // Rundenbeginn mitgeschrieben: lapPos höchstens 300 m (cm)
 const PARTIAL_MAX = 0.5;              // Teilrunde: Mitschrift beginnt spätestens bei 50 % der Runde
+const PARTIAL_ODO = 500;              // Teilrunde: Zwifts Streckenzähler beim Beginn höchstens Lage + 500 m
 const BACK_TOL = 30000;               // kleine Rücksprünge der Positionsbestimmung (cm)
 const SLACK = 30000;                  // Spielraum für Sprünge nach vorn über die gefahrene Strecke hinaus (cm)
 const PORTAL_PREFIX = 'Climb Portal - ';
@@ -141,9 +142,9 @@ function segments(rows, ownByName, ownById) {
     return segs;
 }
 
-// Runden eines Abschnitts: [{first, last, frac, closed, L, started, from}] mit Zeilenindizes; started:
-// Beginn an der Startlinie mitgeschrieben, sonst from = Anteil der Runde bei der ersten Zeile
-// (Mitschrift mitten in der Runde begonnen, nur die erste Runde eines Abschnitts). Die Rundennummer der Positionsbestimmung taugt nicht
+// Runden eines Abschnitts: [{first, last, frac, closed, L, started, from, resumed}] mit Zeilenindizes;
+// started: Beginn an der Startlinie mitgeschrieben, sonst from = Anteil der Runde bei der ersten Zeile
+// (erste Runde eines Abschnitts); resumed: Runde nach Wechsel der Rundenlänge neu begonnen. Die Rundennummer der Positionsbestimmung taugt nicht
 // (springt bei Routenwechseln und Neustarts zurück); entscheidend ist, dass lapPos stetig zur
 // gefahrenen Strecke (state.distance) passt. Sprünge, die nicht dazu passen (Fehlortung für ein paar
 // Zeilen), werden übergangen. closed: die nächste Runde hat an der Startlinie begonnen.
@@ -155,11 +156,11 @@ function lapsOf(rows, idx) {
         const tr = rows[i].track, d = rows[i].state?.distance;
         if (!tr || tr.phase !== 'lap' || tr.onRoute === false || !(tr.L > 0) || !Number.isFinite(tr.lapPos)) continue;
         const pos = Math.min(tr.lapPos, tr.L), atStart = pos <= START_TOL;
-        const newLap = () => {
-            cur = {started: atStart, from: pos / tr.L, first: i, peak: i, frac: pos / tr.L, L: tr.L, closed: false};
+        const newLap = (resumed = false) => {
+            cur = {started: atStart, resumed, from: pos / tr.L, first: i, peak: i, frac: pos / tr.L, L: tr.L, closed: false};
             lastPos = pos; lastDist = Number.isFinite(d) ? d : null;
         };
-        if (!cur || Math.abs(tr.L - cur.L) > cur.L * 0.01) { finish(); newLap(); continue; }
+        if (!cur || Math.abs(tr.L - cur.L) > cur.L * 0.01) { const resumed = !!cur; finish(); newLap(resumed); continue; }
         // gefahrene Strecke seit der letzten passenden Zeile (cm); ohne Zwifts Zähler unbekannt.
         // Springt der Zähler zurück (neue Zwift-Aktivität), zählt er ab hier neu.
         if (Number.isFinite(d) && lastDist != null && d < lastDist) lastDist = d;
@@ -194,6 +195,7 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
     // Einstiegsroute: Zwift-Routen in einer Sitzung mit eigener Route zählen nicht
     const withOwn = new Set(segs.filter(s => s.group === 'own').map(s => s.session));
     const out = [];
+    const seen = new Set();   // Sitzung|Route schon in einem früheren Abschnitt gefahren
     segs.forEach((s, k) => {
         if (!s.group || (s.group === 'zwift' && withOwn.has(s.session))) return;
         // nächster Abschnitt nach kurzen Einschüben (Zwift meldet beim Wechsel kurz andere Routen)
@@ -202,11 +204,17 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
         const next = segs[m];
         const toOtherOwn = next && next.session === s.session && next.group === 'own' && next.seg !== s.seg;
         const laps = lapsOf(rows, s.idx), found = [];
+        const firstSeg = !seen.has(`${s.session}|${s.routeKey}`);
+        seen.add(`${s.session}|${s.routeKey}`);
         laps.forEach((l, j) => {
             const done = l.closed || l.frac >= DONE;
-            // Teilrunde: ab höchstens 50 % bis ins Ziel; Anteil beim Beginn auf 2 Stellen (mindestens 0,01)
+            // Teilrunde: ab höchstens 50 % bis ins Ziel; Anteil beim Beginn auf 2 Stellen (mindestens 0,01).
+            // Nur, wenn die Fahrt dort wirklich begann: erste Runde des ersten Abschnitts dieser Route in der
+            // Sitzung, nicht nach Wechsel der Rundenlänge, und Zwifts Streckenzähler passt zur Lage.
             if (!l.started) {
-                if (done && l.from <= PARTIAL_MAX) found.push({...l, nearly: false, partial: Math.max(0.01, Math.round(l.from * 100) / 100)});
+                const r0 = rows[l.first], odo = r0.state?.distance, at = r0.track.lapPos / 100;
+                const real = firstSeg && j === 0 && !l.resumed && (!Number.isFinite(odo) || odo <= at + PARTIAL_ODO);
+                if (real && done && l.from <= PARTIAL_MAX) found.push({...l, nearly: false, partial: Math.max(0.01, Math.round(l.from * 100) / 100)});
                 return;
             }
             // „fast vollständig“ nur für die letzte Runde direkt vor dem Wechsel
@@ -217,7 +225,7 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
             const first = rows[l.first], name = s.group === 'portal' ? portalName(s.portalId, first) : s.name;
             const version = s.group === 'own' && first.ownVersion ? String(first.ownVersion) : lengthVersion(l.L);
             const start = timeOf(first), end = timeOf(rows[l.last]);
-            out.push({key: `${s.routeKey}|${start}|${j + 1}`, group: s.group, name, routeKey: s.routeKey, version,
+            out.push({key: `${s.routeKey}|${start}`, group: s.group, name, routeKey: s.routeKey, version,
                 start, end, lap: j + 1, laps: found.length, nearly: l.nearly, firstRow: l.first, lastRow: l.last,
                 ...(l.partial ? {partial: l.partial} : {}),
                 ...(s.group === 'own' && s.seenAs ? {seenAs: s.seenAs} : {})});

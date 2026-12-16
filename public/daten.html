@@ -80,6 +80,7 @@
   .st .l { color:var(--mute); font-size:12px; white-space:nowrap; }
   .st .l em { font-style:normal; color:#8a919c; }
   .st .warn { color:#b45309; font-size:11px; white-space:nowrap; cursor:help; }
+  .partnote { color:#b45309; font-size:12px; margin:0 0 6px; }
   .st .c { font-size:12px; white-space:nowrap; }
   .row2 .st .v { font-size:18px; }
   .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
@@ -161,6 +162,7 @@
         </form>
       </div>
       <div class="pop" id="ftpInfo" hidden></div>
+      <p class="partnote" id="partNote" hidden></p>
       <div class="stats">
         <div class="statmain"><div class="row1" id="kpi1"></div><div class="row2" id="kpi2"></div></div>
         <div class="zonesbox" id="zonesbox"><div class="rings" id="rings"></div><div class="legend" id="legend" role="group" aria-label="Leistungszonen"></div></div>
@@ -282,8 +284,10 @@ function drawSide() {
     const groups = [['own', tx('Eigene Routen', 'Own routes')], ['zwift', tx('Zwift-Routen', 'Zwift routes')], ['portal', 'Climb Portal']];
     // Gruppe der gewählten Route beim Laden immer aufgeklappt
     if (!curOpened && cur) {
-        const g = d.routes.find(r => r.routeKey === cur)?.group;
+        const cr = d.routes.find(r => r.routeKey === cur), g = cr?.group;
         if (g) { curOpened = true; if (closedGroups.delete(g)) lsSet(LS_CLOSED, [...closedGroups]); }
+        // gemerkter Weltfilter blendet die geöffnete Route aus: Filter auf „Alle“
+        if (cr && g !== 'portal' && worldSel != null && cr.world !== worldSel) { worldSel = null; lsSet(LS_WORLD, null); }
     }
     // Weltfilter für eigene und Zwift-Routen (Climb Portal nicht): nur, wenn mehr als eine Welt vorkommt
     const worlds = Object.keys(d.worlds || {}).map(Number).sort((a, b) => worldName(a).localeCompare(worldName(b), LOC));
@@ -463,9 +467,9 @@ function rideLabel(R) {
     if (R.laps > 1) s += ' ' + tx('R{n}', 'L{n}', {n: R.lap});
     return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '') + (R.partial ? ' · ' + fromLabel(R.partial) : '');
 }
-// Hinweis zur Teilrunde: Mitschrift begann mitten in der Runde, die Zeit ist nicht vergleichbar
-const partialHint = R => tx('Teilrunde: Die Mitschrift begann erst bei {p} der Runde, der Start fehlt. Zeit und Mittelwerte gelten nur für den gefahrenen Teil und sind mit vollen Runden nicht vergleichbar.',
-    'Partial lap: recording started at {p} of the lap, the start is missing. Time and averages cover only the part ridden and are not comparable with full laps.', {p: pct(R.partial)});
+// Hinweis zur Teilrunde: die Fahrt beginnt mitten in der Runde, die Zeit ist nicht vergleichbar
+const partialHint = R => tx('Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.',
+    'The ride only starts at {p} of the lap – start missing, time not comparable.', {p: pct(R.partial)});
 function drawRides() {
     const entry = overview?.routes.find(x => x.routeKey === route.key);
     $('rname').innerHTML = esc(route.name) + (entry?.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : '');
@@ -478,8 +482,14 @@ function drawRides() {
         let t = when;
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
         if (R.partial) t += ' – ' + partialHint(R);
-        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"><span class="dot" style="background:${R._color}"></span>${esc(rideLabel(R))}</button>`;
+        const desc = R.partial ? ` aria-describedby="part-${esc(R.id)}"` : '';
+        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${R._color}"></span>${esc(rideLabel(R))}</button>`
+            + (R.partial ? `<span id="part-${esc(R.id)}" hidden>${esc(partialHint(R))}</span>` : '');
     }).join('');
+    // Teilrunden unter den gezeigten Fahrten: Hinweis als sichtbarer Text
+    const parts = [main(), second()].filter(R => R?.partial);
+    $('partNote').textContent = parts.map(R => day(R) + ': ' + partialHint(R)).join(' ');
+    $('partNote').hidden = !parts.length;
     // FTP und Gewicht der gezeigten Fahrten (Haupt- und Vergleichsfahrt)
     const M = main(), C = second();
     const fk = R => 'FTP ' + (R.ftp > 0 ? nf0.format(R.ftp) + NB + 'W' : '–') + ' · ' + (R.kg > 0 ? nfKg.format(R.kg) + NB + 'kg' : '–');
@@ -525,7 +535,7 @@ function statHtml(list, cmp, sepAt) {
         + (s.v == null ? `<div class="v none">${esc(s.none || tx('keine Daten', 'no data'))}</div>`
             : `<div class="v" style="color:${colorOf(M)}"${s.warn ? ` title="${esc(s.warn)}"` : ''}>${s.v}${s.u ? `<u>${NB}${s.u}</u>` : ''}</div>`)
         + `<div class="l">${esc(s.l)}${s.x ? ` <em>· ${s.x}</em>` : ''}</div>`
-        + (s.warn && s.v != null ? `<div class="warn" title="${esc(s.warn)}">ⓘ ${esc(s.warnShort)}</div>` : '')
+        + (s.warn && s.v != null ? `<div class="warn" title="${esc(s.warn)}" aria-describedby="partNote">ⓘ ${esc(s.warnShort)}</div>` : '')
         + (C ? `<div class="c" style="color:${colorOf(C)}"${cmp[i].warn ? ` title="${esc(cmp[i].warn)}"` : ''}>${esc(day(C))}: ${cmp[i].v == null ? '–' : cmp[i].v + (cmp[i].u ? NB + cmp[i].u : '') + (cmp[i].warn ? ' (' + esc(cmp[i].warnTag) + ')' : '')}</div>` : '')
         + '</div>').join('');
 }

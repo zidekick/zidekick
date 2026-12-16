@@ -457,6 +457,6 @@
  "Alle": "Tutti",
  "{n} Routen": "{n} percorsi",
  "Teilrunden": "giri parziali",
- "Teilrunde: Die Mitschrift begann erst bei {p} der Runde, der Start fehlt. Zeit und Mittelwerte gelten nur für den gefahrenen Teil und sind mit vollen Runden nicht vergleichbar.": "Giro parziale: la registrazione è iniziata solo al {p} del giro, manca la partenza. Tempo e medie riguardano solo la parte percorsa e non sono confrontabili con giri completi.",
- "{p}, Start fehlt": "{p}, partenza mancante"
+ "{p}, Start fehlt": "{p}, partenza mancante",
+ "Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.": "L’uscita inizia solo al {p} del giro – manca la partenza, tempo non confrontabile."
 }

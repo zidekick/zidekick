@@ -374,7 +374,7 @@ function requestArchive() {
 }
 // Routenliste und Gesamtwerte für die Datenseite (ohne Werte je Fahrt).
 // Je Route die Welt (Nummer des Welt-Ordners, für den Weltfilter): eigene Route aus eigene-routen.json,
-// Zwift-Route aus Zwifts Routendaten (nach Namen), sonst aus der neuesten Fahrt (courseId der Mitschrift).
+// Zwift-Route aus der neuesten Fahrt (courseId der Mitschrift), sonst aus Zwifts Routendaten (nach Namen).
 // partial: Zahl der Teilrunden; partialFrom: ihr Anteil beim Beginn, wenn alle gleich (sonst null).
 const GROUP_ORDER = ['own', 'zwift', 'portal'];
 function zwiftWorlds() {
@@ -401,7 +401,7 @@ function archiveOverview() {
     for (const e of byKey.values()) if (e.group === 'own') {
         const o = ownNow.get(e.routeKey.slice(4));
         if (o) { e.name = o.name; e.world = o.world ?? e.world; } else e.deleted = true;
-    } else if (e.group === 'zwift' && zw.has(e.name)) e.world = zw.get(e.name);
+    } else if (e.group === 'zwift' && e.world == null && zw.has(e.name)) e.world = zw.get(e.name);   // Welt der Fahrt geht vor
     const routes = [...byKey.values()].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
         || b.attempts - a.attempts || String(a.name).localeCompare(String(b.name)));
     for (const k of ['time', 'dist', 'ascent']) totals[k] = Math.round(totals[k]);

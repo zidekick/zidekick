@@ -61,7 +61,7 @@ try {
     check(a[0]?.lap === 1 && a[1]?.lap === 2 && a[0]?.laps === 2 && a[1]?.laps === 2, 'Runden 1 und 2 von 2', brief(a));
     check(a[2]?.lap === 1 && a[2]?.laps === 1, 'neue Sitzung beginnt bei Runde 1', brief(a));
     check(a[0]?.group === 'own' && a[0]?.routeKey === 'own:aa11' && a[0]?.name === 'Quick', 'eigene Route mit Kennung', JSON.stringify(a[0]));
-    check(a[0]?.key === `own:aa11|${a[0]?.start}|1`, 'key aus routeKey, start und lap', a[0]?.key);
+    check(a[0]?.key === `own:aa11|${a[0]?.start}` && a[1]?.key === `own:aa11|${a[1]?.start}`, 'key aus routeKey und start (ohne Rundennummer)', a[0]?.key);
     check(a[0]?.firstRow === 0 && a[0]?.lastRow === N && a[1]?.firstRow === N, 'Zeilenbereiche', `${a[0]?.firstRow}-${a[0]?.lastRow}, ${a[1]?.firstRow}`);
     check(a[0]?.end === a[1]?.start, 'Runde 2 beginnt, wo Runde 1 endet', `${a[0]?.end} / ${a[1]?.start}`);
     check(a[0]?.start === r[0].state.measuredAt, 'Zeit aus measuredAt', `${a[0]?.start} / ${r[0].state.measuredAt}`);
@@ -106,6 +106,27 @@ try {
     startAt(T0);
     a = find([...rows('The Classic', 1).slice(N * 0.1), ...rows('Cruising', 1)]);
     check(a.length === 1 && a[0].name === 'Cruising', 'Teilrunde einer Einstiegsroute zählt nicht', brief(a));
+    // Keine Teilrunde mitten in der Fahrt: nach über 1 min anderer Route (Abschnitt beginnt bei 28 % von Runde 2),
+    // nach Wechsel der Rundenlänge bei 30 %, oder wenn Zwifts Streckenzähler schon weiter ist als die Lage
+    startAt(T0);
+    r = rows('Quick', 2);
+    for (let k = 1100; k < 1280; k++) r[k] = {...r[k], route: 'Kaze Kicker', track: {...r[k].track, lap: 1, lapPos: 980000, L: 1700000}};
+    a = find(r);
+    check(a.length === 1 && !a.some(x => x.partial), 'Routenmeldung 6 min falsch in Runde 2: keine Teilrunde ab 28 %', brief(a) + ' ' + a.map(x => x.partial));
+    startAt(T0);
+    r = rows('Quick', 2);
+    for (let k = 1100; k < 1280; k++) r[k] = {...r[k], route: 'Kaze Kicker', track: {...r[k].track, lap: 1, lapPos: 980000, L: 1700000}};
+    for (let k = 1280; k < r.length; k++) r[k] = {...r[k], state: {...r[k].state, distance: r[k].state.distance - r[1279].state.distance + Math.round(r[k].track.lapPos / 100)}};
+    a = find(r);
+    check(a.length === 1 && !a.some(x => x.partial), 'zweiter Abschnitt derselben Route in der Sitzung: keine Teilrunde, auch wenn der Zähler passt', brief(a));
+    startAt(T0);
+    r = rows('Quick', 1).map((x, k) => k >= N * 0.3 ? {...x, track: {...x.track, L: 1050000, lapPos: x.track.lapPos * 1.05}} : x);
+    a = find(r);
+    check(a.length === 0, 'Rundenlänge wechselt bei 30 %: keine Teilrunde', brief(a) + ' ' + a.map(x => x.partial));
+    startAt(T0);
+    a = find(rows('Quick', 1).slice(N * 0.2).map(x => ({...x, state: {...x.state, distance: x.state.distance + 5000}})));
+    check(a.length === 0, 'Streckenzähler 5 km weiter als die Lage: keine Teilrunde', brief(a));
+
     startAt(T0);
     a = find(rows('Quick', 1).slice(N * 0.003));
     check(a.length === 1 && a[0].firstRow === 0 && !('partial' in a[0]), 'Beginn innerhalb 300 m nach der Startlinie: volle Runde', brief(a) + ' ' + a[0]?.partial);

@@ -179,6 +179,8 @@ try {
         check(scripts.length > 0 && !syntax, 'Skript der Datenseite ohne Syntaxfehler', syntax || '');
         check(/class="grp"[^`]*aria-expanded/.test(html) && html.includes("'zk-daten-welt'") && html.includes('class="wbtn"') && html.includes('fromLabel(R.partial)'),
             'Datenseite: Gruppen zum Zuklappen, Weltfilter, Teilrunden-Knöpfe');
+        check(html.includes('id="partNote"') && html.includes('aria-describedby="part-') && /cr\.world !== worldSel\) \{ worldSel = null/.test(html),
+            'Datenseite: Teilrunden-Hinweis sichtbar und per aria-describedby, Weltfilter blendet ?route= nicht aus');
         const index = await (await fetch(base + '/')).text(), ctl = await (await fetch(base + '/steuerung')).text();
         check(/<a href="\/daten"[^>]*>Daten<\/a>/.test(index), 'Menü der Anzeige verlinkt die Datenseite');
         check(ctl.includes('href="/daten"') && ctl.includes('Daten öffnen ›'), 'Steuerung verlinkt die Datenseite');

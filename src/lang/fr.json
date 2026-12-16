@@ -457,6 +457,6 @@
  "Alle": "Tous",
  "{n} Routen": "{n} parcours",
  "Teilrunden": "tours partiels",
- "Teilrunde: Die Mitschrift begann erst bei {p} der Runde, der Start fehlt. Zeit und Mittelwerte gelten nur für den gefahrenen Teil und sind mit vollen Runden nicht vergleichbar.": "Tour partiel : l’enregistrement n’a commencé qu’à {p} du tour, le départ manque. Le temps et les moyennes ne concernent que la partie parcourue et ne sont pas comparables aux tours complets.",
- "{p}, Start fehlt": "{p}, départ manquant"
+ "{p}, Start fehlt": "{p}, départ manquant",
+ "Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.": "La sortie ne commence qu’à {p} du tour – départ manquant, temps non comparable."
 }
