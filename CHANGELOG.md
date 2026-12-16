@@ -11,8 +11,9 @@ Vorschlag: 0.8.0
 - Neu: Datenseite unter `/daten` (Menü der Karte und Steuerung). Sie zeigt alle abgeschlossenen
   Fahrten seit Beginn der Mitschrift in drei Gruppen: eigene Routen, Zwift-Routen
   und Climb Portal. Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindestens
-  90 % und dann direkt auf eine andere eigene Route gewechselt. Die Anfahrt einer Zwift-Route in
-  derselben Sitzung zählt nicht mit. Bei geänderten eigenen Routen vergleicht sie nur dieselbe Version,
+  90 % und dann direkt auf eine andere eigene Route gewechselt. Zwift-Routen in derselben Sitzung
+  wie eine eigene Route (davor oder danach, etwa um in die Welt zu kommen) zählen nicht mit.
+  Bei geänderten eigenen Routen vergleicht sie nur dieselbe Version,
   ältere sind grau; gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. Fahrten,
   deren Mitschrift mitten in der Runde begann (vor der Startlinie), zählen nicht.
 - Datenseite: Je Fahrt Ø, NP, IF, Maximum und beste 5 s, 1 min, 5 min und 20 min mit W/kg,

@@ -440,7 +440,8 @@ been measured yet.
 At `/daten` (menu of the map and the control panel) ZIDEKICK shows the rides you have completed since
 ZIDEKICK started recording, in three groups: own routes, Zwift routes and Climb Portal.
 Each full lap is its own attempt; "almost complete" means at least 90 % and then switching straight to
-another own route. The lead-in to a Zwift route in the same session is not counted. For edited own
+another own route. Zwift routes ridden in the same session as an own
+route (before or after it, e.g. to get into the world) are not counted. For edited own
 routes only rides of the same version are compared, older ones are greyed out; deleted routes keep their
 rides and are marked "deleted". Rides whose recording began mid-lap (before the start line) are not
 counted.
