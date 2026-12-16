@@ -23,6 +23,18 @@
   .side { border-right:1px solid var(--line); padding:14px; background:#fbfbfc; overflow:auto; max-height:900px; }
   .side h2 { margin:14px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); }
   .side h2:first-child { margin-top:0; }
+  /* Gruppen zum Auf- und Zuklappen: Kopf als Schaltfläche, Zahl der Routen nur zugeklappt */
+  .side h2 .grp { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; padding:2px 4px; border-radius:5px; cursor:pointer; }
+  .side h2 .grp:hover { background:#f1f3f6; color:var(--ink); }
+  .side h2 .grp:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  .grp .arr { display:inline-block; width:10px; transition:transform .15s; }
+  .grp[aria-expanded="true"] .arr { transform:rotate(90deg); }
+  .grp .cnt { margin-left:auto; font-weight:600; text-transform:none; letter-spacing:0; }
+  /* Weltfilter über der Liste */
+  .worlds { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 10px; }
+  .wbtn { border:1px solid var(--line); border-radius:999px; background:#fff; padding:1px 9px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .wbtn:hover { background:#f1f3f6; border-color:#b9bec7; }
+  .wbtn[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
   .route { padding:6px 9px; border-radius:7px; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
   a.route:hover { background:#f1f3f6; }
   .route[aria-current="page"] { background:#fff1e8; font-weight:600; }
@@ -67,6 +79,7 @@
   .st .v u { text-decoration:none; font-size:13px; }
   .st .l { color:var(--mute); font-size:12px; white-space:nowrap; }
   .st .l em { font-style:normal; color:#8a919c; }
+  .st .warn { color:#b45309; font-size:11px; white-space:nowrap; cursor:help; }
   .st .c { font-size:12px; white-space:nowrap; }
   .row2 .st .v { font-size:18px; }
   .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
@@ -240,6 +253,15 @@ function writeUrl(push) {
 }
 
 // --- Routenliste und Gesamtwerte ---
+// Zugeklappte Gruppen und Weltfilter bleiben im Browser (localStorage), nicht in der Adresse
+const LS_CLOSED = 'zk-daten-zu', LS_WORLD = 'zk-daten-welt';
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ohne Speicher: nur für diese Sitzung */ } };
+let closedGroups = new Set(lsGet(LS_CLOSED, [])), worldSel = lsGet(LS_WORLD, null), curOpened = false;
+const worldName = w => overview?.worlds?.[w] || tx('Welt {n}', 'World {n}', {n: w});
+// Teilrunde: Anteil der Runde beim Beginn der Mitschrift, z. B. „ab 6 %“
+const pct = p => nf0.format(Math.round(p * 100)) + NB + '%';
+const fromLabel = p => tx('ab {p}', 'from {p}', {p: pct(p)});
 function ringSvg(secs, size, hi = null) {
     const tot = secs.reduce((a, b) => a + b, 0), r = size / 2 - 7, c = 2 * Math.PI * r, mid = size / 2;
     if (!tot) return emptyRing(size, tx('keine', 'none'));
@@ -258,19 +280,35 @@ function drawSide() {
     const d = overview, cur = route?.key ?? readUrl().route;
     if (!d) return;
     const groups = [['own', tx('Eigene Routen', 'Own routes')], ['zwift', tx('Zwift-Routen', 'Zwift routes')], ['portal', 'Climb Portal']];
+    // Gruppe der gewählten Route beim Laden immer aufgeklappt
+    if (!curOpened && cur) {
+        const g = d.routes.find(r => r.routeKey === cur)?.group;
+        if (g) { curOpened = true; if (closedGroups.delete(g)) lsSet(LS_CLOSED, [...closedGroups]); }
+    }
+    // Weltfilter für eigene und Zwift-Routen (Climb Portal nicht): nur, wenn mehr als eine Welt vorkommt
+    const worlds = Object.keys(d.worlds || {}).map(Number).sort((a, b) => worldName(a).localeCompare(worldName(b), LOC));
+    const wf = worlds.length > 1 && worlds.includes(worldSel) ? worldSel : null;
     let h = '';
+    if (worlds.length > 1) {
+        h += `<div class="worlds" role="group" aria-label="${esc(tx('Welt', 'World'))}">` + [null, ...worlds].map(w =>
+            `<button type="button" class="wbtn" data-w="${w ?? ''}" aria-pressed="${w === wf}">${esc(w == null ? tx('Alle', 'All') : worldName(w))}</button>`).join('') + '</div>';
+    }
     for (const [g, title] of groups) {
-        // gelöschte eigene Routen am Ende ihrer Gruppe
-        const list = d.routes.filter(r => r.group === g).sort((a, b) => a.deleted - b.deleted);
+        // gelöschte eigene Routen am Ende ihrer Gruppe; ohne Route in der gewählten Welt fällt die Gruppe weg
+        const list = d.routes.filter(r => r.group === g && (g === 'portal' || wf == null || r.world === wf)).sort((a, b) => a.deleted - b.deleted);
         if (!list.length) continue;
-        h += `<h2>${esc(title)}</h2>`;
+        const open = !closedGroups.has(g);
+        h += `<h2><button type="button" class="grp" data-g="${g}" aria-expanded="${open}" aria-controls="grp-${g}"><span class="arr" aria-hidden="true">▸</span>${esc(title)}`
+            + `<span class="cnt"${open ? ' hidden' : ''} title="${esc(tx('{n} Routen', '{n} routes', {n: list.length}))}">${nf0.format(list.length)}</span></button></h2><div id="grp-${g}"${open ? '' : ' hidden'}>`;
         for (const r of list) {
             let count = nf0.format(r.attempts);
             if (r.laps > 1) count += ' · ' + tx('{n} Runden', '{n} laps', {n: r.laps});
             if (r.nearly) count += ' · ' + tx('fast vollst.', 'nearly compl.');
+            if (r.partial) count += ' · ' + (r.partialFrom != null ? fromLabel(r.partialFrom) : tx('Teilrunden', 'partial laps'));
             h += `<a class="route${r.deleted ? ' gone' : ''}" href="?route=${encodeURIComponent(r.routeKey)}" data-key="${esc(r.routeKey)}"${r.routeKey === cur ? ' aria-current="page"' : ''}`
                 + ` title="${esc(tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
         }
+        h += '</div>';
     }
     const t = d.totals;
     if (d.routes.length) {
@@ -285,6 +323,25 @@ function drawSide() {
     $('side').innerHTML = h;
 }
 $('side').addEventListener('click', e => {
+    // Gruppe auf- oder zuklappen
+    const gb = e.target.closest('button.grp');
+    if (gb) {
+        const g = gb.dataset.g;
+        if (closedGroups.has(g)) closedGroups.delete(g); else closedGroups.add(g);
+        lsSet(LS_CLOSED, [...closedGroups]);
+        drawSide();
+        $('side').querySelector(`button.grp[data-g="${g}"]`)?.focus();
+        return;
+    }
+    // Weltfilter
+    const wb = e.target.closest('button.wbtn');
+    if (wb) {
+        worldSel = wb.dataset.w ? +wb.dataset.w : null;
+        lsSet(LS_WORLD, worldSel);
+        drawSide();
+        $('side').querySelector(`button.wbtn[data-w="${wb.dataset.w}"]`)?.focus();
+        return;
+    }
     const a = e.target.closest('a.route');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // neuer Tab wie gewohnt
     e.preventDefault();
@@ -343,8 +400,10 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     // neueste zuerst; Fahrten früherer Versionen hinten
     rides = route.rides.slice().sort((a, b) => comparable(b) - comparable(a) || b.start - a.start);
     const ok = rides.filter(comparable);
-    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine)
-    const newest = ok[0], others = ok.filter(x => x !== newest), full = others.filter(x => !x.nearly);
+    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine);
+    // Teilrunden (Start fehlt) nie, außer es gibt nur sie
+    const whole = ok.filter(x => !x.partial), pool = whole.length ? whole : ok;
+    const newest = pool[0], others = pool.filter(x => x !== newest), full = others.filter(x => !x.nearly);
     const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
     const def = [newest, fastest].filter(Boolean);
     let ci = 2;
@@ -402,8 +461,11 @@ $('older').addEventListener('submit', async e => {
 function rideLabel(R) {
     let s = day(R);
     if (R.laps > 1) s += ' ' + tx('R{n}', 'L{n}', {n: R.lap});
-    return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '');
+    return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '') + (R.partial ? ' · ' + fromLabel(R.partial) : '');
 }
+// Hinweis zur Teilrunde: Mitschrift begann mitten in der Runde, die Zeit ist nicht vergleichbar
+const partialHint = R => tx('Teilrunde: Die Mitschrift begann erst bei {p} der Runde, der Start fehlt. Zeit und Mittelwerte gelten nur für den gefahrenen Teil und sind mit vollen Runden nicht vergleichbar.',
+    'Partial lap: recording started at {p} of the lap, the start is missing. Time and averages cover only the part ridden and are not comparable with full laps.', {p: pct(R.partial)});
 function drawRides() {
     const entry = overview?.routes.find(x => x.routeKey === route.key);
     $('rname').innerHTML = esc(route.name) + (entry?.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : '');
@@ -415,6 +477,7 @@ function drawRides() {
         }
         let t = when;
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
+        if (R.partial) t += ' – ' + partialHint(R);
         return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"><span class="dot" style="background:${R._color}"></span>${esc(rideLabel(R))}</button>`;
     }).join('');
     // FTP und Gewicht der gezeigten Fahrten (Haupt- und Vergleichsfahrt)
@@ -460,14 +523,15 @@ function statHtml(list, cmp, sepAt) {
     const M = main(), C = second();
     return list.map((s, i) => (sepAt === i ? '<div class="sep" aria-hidden="true"></div>' : '') + '<div class="st">'
         + (s.v == null ? `<div class="v none">${esc(s.none || tx('keine Daten', 'no data'))}</div>`
-            : `<div class="v" style="color:${colorOf(M)}">${s.v}${s.u ? `<u>${NB}${s.u}</u>` : ''}</div>`)
+            : `<div class="v" style="color:${colorOf(M)}"${s.warn ? ` title="${esc(s.warn)}"` : ''}>${s.v}${s.u ? `<u>${NB}${s.u}</u>` : ''}</div>`)
         + `<div class="l">${esc(s.l)}${s.x ? ` <em>· ${s.x}</em>` : ''}</div>`
-        + (C ? `<div class="c" style="color:${colorOf(C)}">${esc(day(C))}: ${cmp[i].v == null ? '–' : cmp[i].v + (cmp[i].u ? NB + cmp[i].u : '')}</div>` : '')
+        + (s.warn && s.v != null ? `<div class="warn" title="${esc(s.warn)}">ⓘ ${esc(s.warnShort)}</div>` : '')
+        + (C ? `<div class="c" style="color:${colorOf(C)}"${cmp[i].warn ? ` title="${esc(cmp[i].warn)}"` : ''}>${esc(day(C))}: ${cmp[i].v == null ? '–' : cmp[i].v + (cmp[i].u ? NB + cmp[i].u : '') + (cmp[i].warn ? ' (' + esc(cmp[i].warnTag) + ')' : '')}</div>` : '')
         + '</div>').join('');
 }
 function kpiMain(R) {
     return [
-        {l: tx('Zeit', 'Time'), v: fmt(R.time), u: ''},
+        {l: tx('Zeit', 'Time'), v: fmt(R.time), u: '', ...(R.partial ? {warn: partialHint(R), warnTag: fromLabel(R.partial), warnShort: tx('{p}, Start fehlt', '{p}, start missing', {p: fromLabel(R.partial)})} : {})},
         {l: tx('Höhenmeter', 'Elevation'), v: R.ascent == null ? null : nf0.format(R.ascent), u: 'm'},
         {l: tx('Ø Tempo', 'Avg speed'), v: hasK(R, 'v') ? nf1.format(R.avg.v) : null, u: 'km/h'},
         {l: tx('Ø Watt', 'Avg power'), v: hasK(R, 'w') ? nf0.format(R.avg.w) : null, u: 'W', x: hasK(R, 'w') ? wkg(R, R.avg.w) : '', none: tx('keine Leistungsdaten', 'no power data')},
@@ -574,21 +638,25 @@ $('tabs').addEventListener('keydown', e => {
 // --- Profil: Höhe grau, Linie des gewählten Werts je Fahrt, Zonenband je 250 m ---
 const W = 900, H = 330, PAD = 40, RIGHT = 50;
 let geo = null; // Maßstab des gezeichneten Profils (für Darüberfahren und Tastatur)
+// Lage des Fahrtendes in der Runde (m): Teilrunden beginnen bei from
+const endOf = R => (R.from || 0) + (R.dist || R.km.length * 1000);
 function drawBig() {
     const list = shown(), M = main();
-    const dmax = Math.max(1, ...list.map(R => R.dist || R.km.length * 1000));
+    const dmax = Math.max(1, ...list.map(endOf));
     const nKm = Math.max(1, ...list.map(R => R.km.length));
     const X = m => PAD + Math.min(m, dmax) / dmax * (W - PAD - RIGHT);
-    const kmMid = (R, i) => (i * 1000 + Math.min((i + 1) * 1000, R.dist || (i + 1) * 1000)) / 2;
+    const kmMid = (R, i) => (Math.max(i * 1000, R.from || 0) + Math.min((i + 1) * 1000, endOf(R))) / 2;
     geo = {X, dmax, nKm};
     let s = `<svg id="bigsvg" width="100%" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
-    // Höhe aus der Hauptfahrt (sonst der ersten mit Höhenwerten)
-    const AR = [M, ...list].find(R => R && R.km.some(e => e.a != null));
+    // Höhe aus der Hauptfahrt (sonst der ersten mit Höhenwerten); volle Runden vor Teilrunden (ganzes Profil)
+    const withAlt = [M, ...list].filter(R => R && R.km.some(e => e.a != null));
+    const AR = withAlt.find(R => !R.partial) || withAlt[0];
     if (AR) {
-        const pts = AR.km.map((e, i) => [Math.min((i + 1) * 1000, AR.dist || (i + 1) * 1000), e.a]).filter(([, a]) => a != null);
+        const pts = AR.km.map((e, i) => [Math.min((i + 1) * 1000, endOf(AR)), e.a]).filter(([, a]) => a != null);
         const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
         const Ya = v => 60 + (1 - (v - lo) / (hi - lo || 1)) * (H - 100);
-        s += `<path d="M${X(0)},${H - 34} L${X(0)},${Ya(pts[0][1])} ` + pts.map(([m, a]) => `L${X(m)},${Ya(a)}`).join(' ') + ` L${X(pts.at(-1)[0])},${H - 34} Z" fill="#e8ebf0"/>`;
+        const a0 = X(AR.from || 0);   // Teilrunde: Profil erst ab ihrem Beginn
+        s += `<path d="M${a0},${H - 34} L${a0},${Ya(pts[0][1])} ` + pts.map(([m, a]) => `L${X(m)},${Ya(a)}`).join(' ') + ` L${X(pts.at(-1)[0])},${H - 34} Z" fill="#e8ebf0"/>`;
     }
     // Wertungen der Hauptfahrt als Bänder
     for (const g of M?.segs || []) if (g.at != null && g.len > 0) {
@@ -600,7 +668,7 @@ function drawBig() {
     if (ZR) {
         ZR.q.forEach((e, j) => {
             if (e.w == null) return;
-            const z = zoneIx(e.w, ZR.ftp), x0 = X(j * 250), x1 = X(Math.min((j + 1) * 250, ZR.dist || (j + 1) * 250));
+            const z = zoneIx(e.w, ZR.ftp), x0 = X(Math.max(j * 250, ZR.from || 0)), x1 = X(Math.min((j + 1) * 250, endOf(ZR)));
             s += `<rect x="${x0}" y="${H - 32}" width="${Math.max(.5, x1 - x0) + .5}" height="12" fill="${ZONES[z][1]}" opacity="${hi == null || hi === z ? 1 : .12}"/>`;
             if (hi === z) s += `<rect x="${x0}" y="10" width="${Math.max(.5, x1 - x0) + .5}" height="${H - 44}" fill="${ZONES[z][1]}" opacity=".16"/>`;
         });

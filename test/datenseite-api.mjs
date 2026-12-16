@@ -177,6 +177,8 @@ try {
         let syntax = null;
         try { for (const s of scripts) new Function(s); } catch (e) { syntax = e.message; }
         check(scripts.length > 0 && !syntax, 'Skript der Datenseite ohne Syntaxfehler', syntax || '');
+        check(/class="grp"[^`]*aria-expanded/.test(html) && html.includes("'zk-daten-welt'") && html.includes('class="wbtn"') && html.includes('fromLabel(R.partial)'),
+            'Datenseite: Gruppen zum Zuklappen, Weltfilter, Teilrunden-Knöpfe');
         const index = await (await fetch(base + '/')).text(), ctl = await (await fetch(base + '/steuerung')).text();
         check(/<a href="\/daten"[^>]*>Daten<\/a>/.test(index), 'Menü der Anzeige verlinkt die Datenseite');
         check(ctl.includes('href="/daten"') && ctl.includes('Daten öffnen ›'), 'Steuerung verlinkt die Datenseite');
