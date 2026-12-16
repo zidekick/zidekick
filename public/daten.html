@@ -3,70 +3,139 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f1f3f4">
 <title>ZIDEKICK</title>
 <link rel="icon" href="/icon-192.png">
-<!-- Datenseite: alle abgeschlossenen Fahrten je Route, Vergleich der Fahrten (Vorlage: Entwurf B13).
+<!-- Datenseite: Übersicht aller Fahrten (Startansicht) und je Route der Vergleich der Fahrten (Vorlage: Entwurf B13, Übersicht C1).
      Liest nur /api/daten… (Fahrtenarchiv); an Zwift oder ins Netz geht nichts. -->
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e3e6eb; --a:#f26b1d; --b:#2563eb; --good:#16a34a; --bad:#dc2626; --focus:#2563eb; }
+  /* Farben hell und dunkel wie die Karte: <html data-theme> (light, dark, auto) setzt der Server aus der Steuerung */
+  :root { color-scheme:light; --bg:#f1f3f4; --panel:#fff; --panel2:#f1f3f4; --line:#dadce0; --text:#202124; --muted:#5f6368; --dim:#80868b;
+          --acc:#f06418; --on:#c4500f; --onbg:rgba(240,100,24,.14); --own:#f06418; --zwift:#1a73e8; --portal:#188038;
+          --good:#188038; --bad:#d93025; --warn:#b45309; --focus:#1a73e8; --area:#e8eaed; --spark:#dadce0; --tip:#202124f0; --shadow:0 1px 2px rgba(60,64,67,.08); }
+  html[data-theme="dark"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
+          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
+          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
+          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
+          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); }
   button, input { font:inherit; color:inherit; }
+  a { color:inherit; }
   :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
   [hidden] { display:none !important; }
-  header.top { padding:14px 28px 0; display:flex; align-items:baseline; gap:8px 16px; flex-wrap:wrap; }
-  header.top h1 { font-size:20px; margin:0; }
-  header.top .status { color:var(--mute); font-size:13px; }
-  .frame { margin:12px 28px 28px; background:var(--card); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:250px 1fr; min-height:640px; overflow:hidden; }
-  /* Routenliste links */
-  .side { border-right:1px solid var(--line); padding:14px; background:#fbfbfc; overflow:auto; max-height:900px; }
-  .side h2 { margin:14px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); }
-  .side h2:first-child { margin-top:0; }
+  .num { font-variant-numeric:tabular-nums; }
+  .cap { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px; min-width:0; }
+  .wrap { display:grid; grid-template-columns:260px minmax(0, 1fr); gap:18px; padding:18px; min-height:100vh; }
+  /* Seitenleiste: Übersicht, Weltfilter, Routen je Gruppe */
+  .side { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:14px; align-self:start;
+          position:sticky; top:18px; max-height:calc(100vh - 36px); overflow:auto; }
+  .side h1 { font-size:13px; letter-spacing:.14em; margin:0 0 14px; text-transform:uppercase; }
+  .side h1 b { color:var(--acc); }
+  #side h2 { margin:14px 0 4px; font-size:11px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:600; }
   /* Gruppen zum Auf- und Zuklappen: Kopf als Schaltfläche, Zahl der Routen nur zugeklappt */
-  .side h2 .grp { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; padding:2px 4px; border-radius:5px; cursor:pointer; }
-  .side h2 .grp:hover { background:#f1f3f6; color:var(--ink); }
-  .side h2 .grp:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  #side h2 .grp { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; padding:2px 4px; border-radius:5px; cursor:pointer; }
+  #side h2 .grp:hover { background:var(--panel2); color:var(--text); }
+  #side h2 .grp:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
   .grp .arr { display:inline-block; width:10px; transition:transform .15s; }
   .grp[aria-expanded="true"] .arr { transform:rotate(90deg); }
   .grp .cnt { margin-left:auto; font-weight:600; text-transform:none; letter-spacing:0; }
   /* Weltfilter über der Liste */
-  .worlds { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 10px; }
-  .wbtn { border:1px solid var(--line); border-radius:999px; background:#fff; padding:1px 9px; font-size:12px; cursor:pointer; white-space:nowrap; }
-  .wbtn:hover { background:#f1f3f6; border-color:#b9bec7; }
-  .wbtn[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
-  .route { padding:6px 9px; border-radius:7px; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
-  a.route:hover { background:#f1f3f6; }
-  .route[aria-current="page"] { background:#fff1e8; font-weight:600; }
-  .route small { color:var(--mute); font-weight:400; white-space:nowrap; }
-  .route.gone .nm { color:var(--mute); }
-  .tag { font-size:11px; font-weight:400; color:var(--mute); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:4px; white-space:nowrap; }
-  .totals { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:0 9px; font-size:13px; }
-  .totals span { color:var(--mute); }
-  .totals b { font-weight:600; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .totring { display:flex; align-items:center; gap:10px; padding:6px 9px; font-size:12px; color:var(--mute); }
+  .worlds { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 4px; }
+  .wbtn { border:1px solid var(--line); border-radius:999px; background:none; color:var(--muted); padding:1px 9px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .wbtn:hover { background:var(--panel2); }
+  .wbtn[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .route { padding:6px 10px; border-radius:8px; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
+  a.route:hover { background:var(--panel2); }
+  .route[aria-current="page"] { background:var(--onbg); color:var(--on); font-weight:600; }
+  .route small { color:var(--dim); font-weight:400; white-space:nowrap; }
+  .route.gone .nm { color:var(--muted); }
+  .route.ovl { justify-content:flex-start; }
+  .tag { font-size:11px; font-weight:400; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:6px; white-space:nowrap; }
   /* Hauptbereich */
-  .main { padding:16px 20px; min-width:0; }
-  .msg { color:var(--mute); padding:30px 4px; }
+  .main { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px 16px; flex-wrap:wrap; }
+  .top h2 { margin:0; font-size:13px; letter-spacing:.14em; text-transform:uppercase; }
+  .top h2 b { color:var(--acc); }
+  .top .status { color:var(--muted); font-size:13px; }
+  .msg { color:var(--muted); padding:30px 4px; }
   .msg.err { color:var(--bad); }
+  .q { color:var(--dim); font-size:12px; margin:0 0 10px; }
+  /* Übersicht */
+  #ov { display:flex; flex-direction:column; gap:18px; }
+  .orow { display:grid; gap:18px; }
+  .r1 { grid-template-columns:1.5fr 1fr; }
+  .r3 { grid-template-columns:1.4fr 1fr; }
+  .r4 { grid-template-columns:1fr 1fr; }
+  .hero .big { font-size:54px; font-weight:800; line-height:1; margin:10px 0 4px; letter-spacing:-.02em; }
+  .hero .big span, .week .big span { font-size:22px; font-weight:600; color:var(--muted); margin-left:4px; }
+  .hero .sub { display:flex; flex-wrap:wrap; gap:12px 34px; margin-top:16px; }
+  .hero .sub b { display:block; font-size:24px; font-weight:700; }
+  .hero .sub b small { font-size:15px; font-weight:600; color:var(--muted); }
+  .hero .sub > div > small { color:var(--muted); }
+  .accent { color:var(--acc); }
+  .week .big { font-size:44px; font-weight:800; line-height:1; margin:10px 0 2px; }
+  .week .big span { font-size:18px; }
+  .delta { font-size:12px; color:var(--muted); min-height:1.4em; }
+  .delta b { color:var(--good); } .delta b.neg { color:var(--bad); }
+  #wSpark { display:block; margin-top:8px; }
+  #wSpark .bar { fill:var(--spark); } #wSpark .bar.cur { fill:var(--acc); }
+  #wSpark line { stroke:var(--dim); }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+  .bests { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; }
+  .best { display:block; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; text-decoration:none; color:inherit; min-width:0; }
+  .best:hover { border-color:var(--acc); }
+  .best b { display:block; font-size:28px; font-weight:800; margin:6px 0 0; line-height:1.1; }
+  .best b span { font-size:14px; color:var(--muted); font-weight:600; margin-left:3px; }
+  .best .wkg { color:var(--acc); font-weight:600; font-size:13px; }
+  .best .src { display:block; color:var(--dim); font-size:12px; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .seg { display:flex; gap:2px; }
+  .seg button { background:none; border:1px solid var(--line); color:var(--muted); padding:2px 10px; font-size:12px; border-radius:6px; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .olegend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .olegend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .g-own { background:var(--own); } .g-zwift { background:var(--zwift); } .g-portal { background:var(--portal); }
+  #weeks { display:block; }
+  #weeks .grid { stroke:var(--line); }
+  #weeks .bar-own { fill:var(--own); } #weeks .bar-zwift { fill:var(--zwift); } #weeks .bar-portal { fill:var(--portal); }
+  svg text { font-size:11px; fill:var(--muted); }
+  .zbar { display:flex; height:26px; border-radius:7px; overflow:hidden; margin:8px 0 14px; background:var(--panel2); }
+  .ozrow { display:grid; grid-template-columns:minmax(90px, auto) 1fr auto 44px; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
+  .ozrow .tr { height:8px; background:var(--panel2); border-radius:4px; overflow:hidden; }
+  .ozrow .tr i { display:block; height:100%; border-radius:4px; }
+  .ozrow .h { text-align:right; white-space:nowrap; } .ozrow .p { text-align:right; color:var(--muted); }
+  .zname { font-weight:700; white-space:nowrap; } .zname small { color:var(--dim); font-weight:400; margin-left:4px; }
+  .list { list-style:none; margin:0; padding:0; }
+  .list a { display:grid; grid-template-columns:minmax(0, 1fr) auto auto auto; gap:12px; align-items:center; padding:8px 6px; border-top:1px solid var(--line); text-decoration:none; color:inherit; border-radius:4px; }
+  .list li:first-child a { border-top:0; }
+  .list a:hover { background:var(--panel2); }
+  .list .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .list .mu { color:var(--muted); }
+  .list .r { text-align:right; min-width:4.5em; }
+  .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; }
+  /* Routenansicht: kompakt, gleiche Farben und Karte wie die Übersicht */
   .title { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
   .title h2 { margin:0 8px 0 0; font-size:18px; }
-  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:#fff; white-space:nowrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:var(--panel); white-space:nowrap; }
   button.chip { cursor:pointer; }
-  button.chip:hover { border-color:#b9bec7; background:#f8f9fb; }
+  button.chip:hover { border-color:var(--dim); background:var(--panel2); }
   .chip.ride[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
-  .chip.ride[aria-pressed="true"] { border-color:#b9bec7; }
-  .chip.old, .chip.old:hover { cursor:not-allowed; opacity:.5; background:#fff; border-color:var(--line); color:var(--mute); }
+  .chip.ride[aria-pressed="true"] { border-color:var(--dim); }
+  .chip.old, .chip.old:hover { cursor:not-allowed; opacity:.5; background:var(--panel); border-color:var(--line); color:var(--muted); }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
   #rides { display:flex; flex-wrap:wrap; gap:6px; }
-  .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--mute); margin-bottom:6px; }
+  .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--muted); margin-bottom:6px; }
   .ftpRow form { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
-  .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:#fff; }
-  .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:12px; }
-  .ftpRow button.small:hover { background:#f1f3f6; }
-  .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--mute); font-size:14px; line-height:1; border-radius:50%; }
-  .info:hover, .info[aria-expanded="true"] { color:var(--ink); }
-  .pop { background:#f6f7f9; border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--ink); margin:4px 0 8px; max-width:780px; }
+  .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
+  .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; font-size:12px; }
+  .ftpRow button.small:hover { background:var(--panel2); }
+  .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--muted); font-size:14px; line-height:1; border-radius:50%; }
+  .info:hover, .info[aria-expanded="true"] { color:var(--text); }
+  .pop { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--text); margin:4px 0 8px; max-width:780px; }
   .pop p { margin:0 0 4px; } .pop p:last-child { margin:0; }
   #olderMsg.err { color:var(--bad); }
   /* Werte im Strava-Stil, ohne Kacheln */
@@ -74,51 +143,54 @@
   .stats { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:4px 0 14px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .statmain { flex:1 1 640px; min-width:0; }
   .row1, .row2 { display:flex; flex-wrap:wrap; gap:6px 24px; }
-  .row2 { margin-top:10px; padding:8px 12px; background:#f6f7f9; border-radius:8px; gap:6px 24px; }
-  .st .v { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .st .v u { text-decoration:none; font-size:13px; }
-  .st .l { color:var(--mute); font-size:12px; white-space:nowrap; }
-  .st .l em { font-style:normal; color:#8a919c; }
-  .st .warn { color:#b45309; font-size:11px; white-space:nowrap; cursor:help; }
-  .partnote { color:#b45309; font-size:12px; margin:0 0 6px; }
+  .row2 { margin-top:10px; padding:8px 12px; background:var(--panel2); border-radius:8px; gap:6px 24px; }
+  .st .v { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
+  .st .v u { text-decoration:none; font-size:13px; font-weight:600; }
+  .st .l { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .st .l em { font-style:normal; color:var(--dim); }
+  .st .warn { color:var(--warn); font-size:11px; white-space:nowrap; cursor:help; }
+  .partnote { color:var(--warn); font-size:12px; margin:0 0 6px; }
   .st .c { font-size:12px; white-space:nowrap; }
   .row2 .st .v { font-size:18px; }
   .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
-  .st .v.none { font-size:13px; color:var(--mute); line-height:2.2; }
+  .st .v.none { font-size:13px; color:var(--muted); line-height:2.2; font-weight:400; }
   .row2 .st .v.none { line-height:1.7; }
   /* Zonen: Ringe und Legende */
   .zonesbox { flex:0 0 auto; padding:4px 6px; display:flex; gap:10px; align-items:center; }
   .rings { display:flex; gap:6px; }
-  .ring { text-align:center; font-size:11px; color:var(--mute); line-height:1.1; }
+  .ring { text-align:center; font-size:11px; color:var(--muted); line-height:1.1; }
   .ring svg { display:block; }
+  .ring .empty { stroke:var(--line); }
   .legend { font-size:12px; display:grid; grid-template-columns:repeat(2, auto); gap:2px 6px; }
   .zrow { display:grid; grid-template-columns:3.6em repeat(var(--n, 1), 2.7em); align-items:center; text-align:right; border:0; background:none; padding:1px 4px; border-radius:5px; cursor:pointer; white-space:nowrap; }
   .zrow > span:first-child { text-align:left; }
-  .zrow:hover, .zrow.hi { background:#f1f3f6; }
-  .zrow[aria-pressed="true"] { font-weight:700; background:#eef0f4; }
+  .zrow:hover, .zrow.hi { background:var(--panel2); }
+  .zrow[aria-pressed="true"] { font-weight:700; background:var(--panel2); }
   .zrow b { font-weight:600; }
   .sw { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:-1px; }
   /* Profil und Tabelle */
   .grid2 { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:16px; align-items:start; }
   .tabs { display:flex; gap:4px; margin:0 0 6px; flex-wrap:wrap; }
-  .tab { padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:#fff; font-size:13px; cursor:pointer; }
-  .tab:hover { background:#f1f3f6; }
-  .tab[aria-selected="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
-  .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:#fff; }
-  #big { position:relative; border-radius:8px; }
-  #big svg { display:block; border:1px solid var(--line); border-radius:8px; background:#fff; }
-  #tip { position:absolute; pointer-events:none; background:#1d2330ee; color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; display:none; white-space:nowrap; z-index:2; }
-  svg text { font-size:11px; fill:var(--mute); }
-  .note { color:var(--mute); font-size:12px; margin:6px 0 0; }
+  .tab { padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font-size:13px; cursor:pointer; }
+  .tab:hover { background:var(--panel2); }
+  .tab[aria-selected="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:var(--panel); }
+  #big { position:relative; border-radius:10px; }
+  #big svg { display:block; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  #big .area { fill:var(--area); }
+  #big .band { fill:var(--dim); }
+  #big #cross { stroke:var(--text); }
+  #tip { position:absolute; pointer-events:none; background:var(--tip); color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; display:none; white-space:nowrap; z-index:2; border:1px solid var(--line); }
+  .note { color:var(--muted); font-size:12px; margin:6px 0 0; }
   table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
   th, td { padding:4px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { position:sticky; top:0; background:#fff; color:var(--mute); font-weight:600; font-size:12px; vertical-align:bottom; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:600; font-size:12px; vertical-align:bottom; }
   th small { display:block; font-weight:400; font-size:11px; }
   td:first-child, th:first-child { text-align:left; }
-  th.sel, td.sel { background:#f1f3f6; font-weight:600; }
-  tr.hl td { background:#fff1e8; }
+  th.sel, td.sel { background:var(--panel2); font-weight:600; }
+  tr.hl td { background:var(--onbg); }
   td small { font-size:11px; }
-  .tablebox { max-height:520px; overflow:auto; position:relative; border:1px solid var(--line); border-radius:8px; }
+  .tablebox { max-height:520px; overflow:auto; position:relative; border:1px solid var(--line); border-radius:10px; }
   .faster { color:var(--good); } .slower { color:var(--bad); }
   .segs { margin-top:12px; }
   .segs h3 { font-size:13px; margin:0 0 4px; }
@@ -128,24 +200,79 @@
     .grid2 { grid-template-columns:1fr; }
     .tablebox { max-height:420px; }
   }
+  @media (max-width: 1250px) {
+    .r1, .r3, .r4 { grid-template-columns:1fr; }
+  }
   @media (max-width: 1100px) {
-    .frame { grid-template-columns:1fr; margin:12px 12px 20px; }
-    header.top { padding:14px 12px 0; }
-    .side { border-right:0; border-bottom:1px solid var(--line); max-height:220px; }
+    .wrap { grid-template-columns:1fr; padding:12px; }
+    .side { position:static; max-height:260px; }
+  }
+  @media (max-width: 760px) {
+    .bests { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .hero .big { font-size:42px; }
   }
 </style>
 </head>
 <body>
-<header class="top">
-  <h1><span>ZIDEKICK</span> · <span data-t="Daten|Data">Daten</span></h1>
-  <span class="status" id="status" role="status"></span>
-</header>
-
-<div class="frame">
-  <nav class="side" id="side" aria-label="Routen" data-tt="Routen|Routes"></nav>
+<div class="wrap">
+  <aside class="side">
+    <h1><span>ZIDEKICK</span> · <b data-t="Daten|Data">Daten</b></h1>
+    <a class="route ovl" id="ovLink" href="?"><span aria-hidden="true">▦</span> <span data-t="Übersicht|Overview">Übersicht</span></a>
+    <nav id="side" aria-label="Routen" data-tt="Routen|Routes"></nav>
+  </aside>
   <main class="main">
+    <div class="top"><h2 id="crumb"></h2><span class="status" id="status" role="status"></span></div>
     <div class="msg" id="msg"></div>
-    <div id="view" hidden>
+
+    <!-- Übersicht: Startansicht ohne ?route= -->
+    <div id="ov" hidden>
+      <div class="orow r1">
+        <section class="card hero">
+          <div class="cap" data-t="Seit Beginn der Mitschrift|Since recording began">Seit Beginn der Mitschrift</div>
+          <div class="big num" id="hTime"></div>
+          <div class="q" id="hSince"></div>
+          <div class="sub" id="hSub"></div>
+        </section>
+        <section class="card week">
+          <div class="cap"><span class="accent" aria-hidden="true">●</span> <span data-t="Diese Woche|This week">Diese Woche</span></div>
+          <div class="big num" id="wKm"></div>
+          <div class="delta" id="wDelta"></div>
+          <svg id="wSpark" width="100%" height="86" viewBox="0 0 360 86" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </section>
+      </div>
+      <div id="bestBox">
+        <div class="head"><h3 class="cap" style="margin:0" data-t="Bestwerte|Best values">Bestwerte</h3><span class="q" style="margin:0" data-t="Klick öffnet die Fahrt|Click opens the ride">Klick öffnet die Fahrt</span></div>
+        <div class="bests" id="bests"></div>
+      </div>
+      <div class="orow r3">
+        <section class="card">
+          <div class="head"><h3 class="cap" style="margin:0" data-t="Je Woche|Per week">Je Woche</h3>
+            <div class="seg" id="wMode" role="group" data-tt="Wert je Woche|Value per week">
+              <button type="button" data-m="d" aria-pressed="true">km</button><button type="button" data-m="t" aria-pressed="false" data-t="Stunden|Hours">Stunden</button><button type="button" data-m="a" aria-pressed="false" data-t="Höhenmeter|Elevation">Höhenmeter</button></div></div>
+          <p class="q" data-t="Wie viel fahre ich – und wo?|How much do I ride – and where?">Wie viel fahre ich – und wo?</p>
+          <div class="olegend" id="wLegend"></div>
+          <svg id="weeks" width="100%" viewBox="0 0 640 230" role="img"></svg>
+        </section>
+        <section class="card">
+          <div class="head"><h3 class="cap" style="margin:0" data-t="Zeit in Zonen|Time in zones">Zeit in Zonen</h3><span class="q" style="margin:0" id="zFtp"></span></div>
+          <div class="zbar" id="zbar" aria-hidden="true"></div>
+          <div id="zrows"></div>
+        </section>
+      </div>
+      <div class="orow r4">
+        <section class="card">
+          <h3 class="cap" style="margin:0 0 8px" data-t="Zuletzt gefahren|Recently ridden">Zuletzt gefahren</h3>
+          <ul class="list" id="recent"></ul>
+        </section>
+        <section class="card">
+          <h3 class="cap" style="margin:0 0 8px" data-t="Meistgefahren|Most ridden">Meistgefahren</h3>
+          <ul class="list" id="topList"></ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- Routenansicht: ?route=… -->
+    <section class="card" id="view" hidden>
       <div class="title">
         <h2 id="rname"></h2>
         <div id="rides" role="group" aria-label="Fahrten"></div>
@@ -176,10 +303,11 @@
         </div>
         <div class="tablebox" id="table" tabindex="0" role="region" aria-label="Werte je Kilometer"></div>
       </div>
-    </div>
+    </section>
   </main>
 </div>
 
+<script src="/uebersicht.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -221,14 +349,29 @@ const zoneIx = (w, ftp) => ZONES.findIndex(([lim]) => w / ftp * 100 < lim);
 // Wert im Profil: Bezeichnung, Einheit, Format
 const METRICS = {v: [tx('Tempo', 'Speed'), 'km/h', nf1], w: [tx('Watt', 'Power'), 'W', nf0], h: [tx('Puls', 'Heart rate'), 'bpm', nf0],
     c: [tx('Kadenz', 'Cadence'), RPM, nf0], g: [tx('Gang', 'Gear'), '', nf0]};
-// Farben der Fahrten: neueste orange, Vergleich blau, weitere danach; frühere Versionen grau
-const PALETTE = ['#f26b1d', '#2563eb', '#0d9488', '#9333ea', '#b45309', '#db2777', '#15803d', '#475569'];
+// Darstellung hell/dunkel wie die Karte (in der Steuerung gewählt, vom Server in <html data-theme> eingetragen);
+// das CSS färbt die Seite, hier nur die Statusleiste des Handys und die Farben der Fahrten
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => { const t = document.documentElement.dataset.theme || 'light'; return t === 'dark' || (t === 'auto' && darkMq.matches); };
+// Farben der Fahrten: neueste orange, Vergleich blau, weitere danach; frühere Versionen grau. Dunkel: hellere Töne
+const PAL_LIGHT = ['#f26b1d', '#2563eb', '#0d9488', '#9333ea', '#b45309', '#db2777', '#15803d', '#475569'];
+const PAL_DARK = ['#f26b1d', '#6ea8fe', '#2dd4bf', '#c084fc', '#f0b36a', '#f472b6', '#4ade80', '#94a3b8'];
+let PALETTE = PAL_LIGHT;
 const GREY = '#9aa1ad';
+function applyTheme() {
+    const dark = isDark();
+    PALETTE = dark ? PAL_DARK : PAL_LIGHT;
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#1c2733' : '#f1f3f4';
+}
+applyTheme();
+darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); else if (ovRides) drawOverview(); });
 
 // --- Zustand ---
+// route: gezeigte Route (null = Übersicht); ovRides: Fahrten der Übersicht (/api/daten/uebersicht)
 let overview = null, route = null, rides = [], sel = [], metric = 'v', hoverZone = null, pinZone = null, curKm = null;
-let pollTimer = null, wasRunning = false, olderDirty = false;
-const colorOf = R => R?._color ?? GREY;
+let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null;
+// Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
+const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
 const day = R => df.format(new Date(R.start));
 const byId = id => rides.find(r => r.id === id);
 const comparable = R => R && R.version === route?.current;
@@ -244,6 +387,10 @@ const shown = () => sel.map(byId).filter(Boolean);
 function readUrl() {
     const q = new URLSearchParams(location.search);
     return {route: q.get('route'), rides: (q.get('fahrten') || '').split(',').filter(Boolean), metric: q.get('wert')};
+}
+// Übersicht: Adresse ohne route, fahrten und wert
+function writeUrlOverview(push) {
+    if (location.search) history[push ? 'pushState' : 'replaceState'](null, '', location.pathname);
 }
 function writeUrl(push) {
     if (!route) return;
@@ -261,6 +408,9 @@ const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ohne Speicher: nur für diese Sitzung */ } };
 let closedGroups = new Set(lsGet(LS_CLOSED, [])), worldSel = lsGet(LS_WORLD, null), curOpened = false;
 const worldName = w => overview?.worlds?.[w] || tx('Welt {n}', 'World {n}', {n: w});
+// Welten für den Filter (sortiert nach Namen) und die gewählte, solange es sie gibt und mehr als eine Welt vorkommt
+const worldList = () => Object.keys(overview?.worlds || {}).map(Number).sort((a, b) => worldName(a).localeCompare(worldName(b), LOC));
+const activeWorld = () => { const w = worldList(); return w.length > 1 && w.includes(worldSel) ? worldSel : null; };
 // Teilrunde: Anteil der Runde beim Beginn der Mitschrift, z. B. „ab 6 %“
 const pct = p => nf0.format(Math.round(p * 100)) + NB + '%';
 const fromLabel = p => tx('ab {p}', 'from {p}', {p: pct(p)});
@@ -276,7 +426,7 @@ function ringSvg(secs, size, hi = null) {
     const top = hi ?? secs.indexOf(Math.max(...secs));
     return s + `</g><text x="50%" y="47%" text-anchor="middle" style="font-size:12px;fill:${ZONES[top][1]};font-weight:700">${nf0.format(Math.round(secs[top] / tot * 100))}${NB}%</text><text x="50%" y="62%" text-anchor="middle">Z${top + 1}</text></svg>`;
 }
-const emptyRing = (size, text) => `<svg width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 7}" fill="none" stroke="#e3e6eb" stroke-width="8" stroke-dasharray="4 4"/><text x="50%" y="54%" text-anchor="middle">${esc(text)}</text></svg>`;
+const emptyRing = (size, text) => `<svg width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 7}" fill="none" class="empty" stroke-width="8" stroke-dasharray="4 4"/><text x="50%" y="54%" text-anchor="middle">${esc(text)}</text></svg>`;
 
 function drawSide() {
     const d = overview, cur = route?.key ?? readUrl().route;
@@ -290,8 +440,7 @@ function drawSide() {
         if (cr && g !== 'portal' && worldSel != null && cr.world !== worldSel) { worldSel = null; lsSet(LS_WORLD, null); }
     }
     // Weltfilter für eigene und Zwift-Routen (Climb Portal nicht): nur, wenn mehr als eine Welt vorkommt
-    const worlds = Object.keys(d.worlds || {}).map(Number).sort((a, b) => worldName(a).localeCompare(worldName(b), LOC));
-    const wf = worlds.length > 1 && worlds.includes(worldSel) ? worldSel : null;
+    const worlds = worldList(), wf = activeWorld();
     let h = '';
     if (worlds.length > 1) {
         h += `<div class="worlds" role="group" aria-label="${esc(tx('Welt', 'World'))}">` + [null, ...worlds].map(w =>
@@ -314,17 +463,18 @@ function drawSide() {
         }
         h += '</div>';
     }
-    const t = d.totals;
-    if (d.routes.length) {
-        h += `<h2>${esc(tx('Gesamt', 'Total'))}</h2><div class="totals">`
-            + `<span>${esc(tx('Fahrzeit', 'Riding time'))}</span><b>${fmt(t.time)}${NB}h</b>`
-            + `<span>${esc(tx('Strecke', 'Distance'))}</span><b>${nf0.format(t.dist / 1000)}${NB}km</b>`
-            + `<span>${esc(tx('Höhenmeter', 'Elevation'))}</span><b>${nf0.format(t.ascent)}${NB}m</b></div>`;
-        const zt = t.zones.reduce((a, b) => a + b, 0);
-        h += `<div class="totring" title="${esc(ZONES.map((z, i) => z[2] + ': ' + nf0.format(Math.round(t.zones[i] / 60)) + NB + 'min').join('\n'))}">`
-            + (zt ? ringSvg(t.zones, 56) : emptyRing(56, '–')) + `<span>${esc(zt ? tx('Zeit in Zonen', 'Time in zones') : tx('Zeit in Zonen: FTP fehlt', 'Time in zones: FTP missing'))}</span></div>`;
-    }
     $('side').innerHTML = h;
+    // Eintrag „Übersicht“: aktiv, solange keine Route gewählt ist
+    const ov = !route && !readUrl().route;
+    $('ovLink').href = location.pathname;
+    if (ov) $('ovLink').setAttribute('aria-current', 'page'); else $('ovLink').removeAttribute('aria-current');
+    drawCrumb();
+}
+// Kopfzeile: in der Übersicht mit dem Weltfilter, falls einer gewählt ist
+function drawCrumb() {
+    const wf = activeWorld(), ov = !route;
+    $('crumb').innerHTML = esc(tx('Deine Fahrten', 'Your rides')) + (ov && wf != null ? ' · ' + esc(worldName(wf)) : '')
+        + (ov ? ` · <b>${esc(tx('Übersicht', 'Overview'))}</b>` : '');
 }
 $('side').addEventListener('click', e => {
     // Gruppe auf- oder zuklappen
@@ -343,6 +493,7 @@ $('side').addEventListener('click', e => {
         worldSel = wb.dataset.w ? +wb.dataset.w : null;
         lsSet(LS_WORLD, worldSel);
         drawSide();
+        if (!route && ovRides) drawOverview();
         $('side').querySelector(`button.wbtn[data-w="${wb.dataset.w}"]`)?.focus();
         return;
     }
@@ -350,6 +501,13 @@ $('side').addEventListener('click', e => {
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // neuer Tab wie gewohnt
     e.preventDefault();
     if (a.dataset.key !== route?.key) loadRoute(a.dataset.key, {push: true});
+});
+// „Übersicht“: Route abwählen, Adresse ohne route, fahrten und wert
+$('ovLink').addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    writeUrlOverview(true);
+    showOverview();
 });
 
 // --- Daten laden ---
@@ -376,19 +534,46 @@ async function loadOverview() {
     else setStatus('');
     if (busy) { wasRunning = true; pollTimer = setTimeout(loadOverview, overview.running ? 2000 : 10000); }
     if (!overview.routes.length) {
-        $('view').hidden = true;
+        $('view').hidden = true; $('ov').hidden = true;
         showMsg(overview.running ? tx('Fahrten werden eingelesen …', 'Reading rides …')
             : overview.pending ? tx('Fahrten werden nach der Fahrt eingelesen.', 'Rides will be read after the ride.')
             : tx('Noch keine abgeschlossenen Fahrten. Nach der ersten vollen Runde einer Route erscheint sie hier.', 'No completed rides yet. A route appears here after its first full lap.'));
         return;
     }
-    // Nach dem Einlesen (oder Neuberechnen) die gezeigte Route frisch holen
-    if (!route || (wasRunning && !busy)) {
-        const want = route?.key ?? readUrl().route;
-        const key = overview.routes.some(x => x.routeKey === want) ? want : overview.routes[0].routeKey;
-        if (!busy) wasRunning = false;
-        await loadRoute(key, {initial: !route, keep: !!route});
+    // Nach dem Einlesen (oder Neuberechnen) die gezeigte Route bzw. die Übersicht frisch holen
+    const fresh = wasRunning && !busy;
+    if (fresh) wasRunning = false;
+    const want = route?.key ?? readUrl().route;
+    if (want && overview.routes.some(x => x.routeKey === want)) {
+        if (!route || fresh) await loadRoute(want, {initial: !route, keep: !!route});
+        return;
     }
+    // ohne ?route= (oder Route unbekannt): Übersicht
+    if (want) { route = null; writeUrlOverview(false); drawSide(); }
+    if (!ovRides || fresh) await loadUebersicht();
+    else if ($('ov').hidden) showOverview();
+}
+
+// --- Übersicht ---
+async function loadUebersicht() {
+    let r;
+    try { r = await getJSON('/api/daten/uebersicht'); } catch { r = {ok: false}; }
+    if (!r.ok || !Array.isArray(r.body)) {
+        $('ov').hidden = true;
+        showMsg(tx('Übersicht nicht verfügbar.', 'Overview not available.'), true);
+        return;
+    }
+    ovRides = r.body.slice().sort((a, b) => a.start - b.start);
+    if (!route) showOverview();
+}
+function showOverview() {
+    route = null; rides = []; sel = [];
+    $('view').hidden = true;
+    drawSide();
+    if (!ovRides) { loadUebersicht(); return; }
+    showMsg('');
+    $('ov').hidden = false;
+    drawOverview();
 }
 
 async function loadRoute(key, {push = false, initial = false, keep = false} = {}) {
@@ -411,7 +596,7 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
     const def = [newest, fastest].filter(Boolean);
     let ci = 2;
-    for (const x of rides) x._color = !comparable(x) ? GREY : x === def[0] ? PALETTE[0] : x === def[1] ? PALETTE[1] : PALETTE[ci++ % PALETTE.length] ;
+    for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
     const url = readUrl();
     const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
     sel = [...new Set(want)].filter(id => comparable(byId(id)));
@@ -420,6 +605,7 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
     pinZone = hoverZone = null; curKm = null;
     showMsg('');
+    $('ov').hidden = true;
     $('view').hidden = false;
     drawSide();
     render();
@@ -427,7 +613,8 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
 }
 window.addEventListener('popstate', () => {
     const u = readUrl();
-    if (u.route && u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
+    if (!u.route) { if (route || $('ov').hidden) showOverview(); return; }
+    if (u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
     if (!route) return;
     const s = u.rides.filter(id => comparable(byId(id)));
     if (s.length) sel = s;
@@ -483,7 +670,7 @@ function drawRides() {
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
         if (R.partial) t += ' – ' + partialHint(R);
         const desc = R.partial ? ` aria-describedby="part-${esc(R.id)}"` : '';
-        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${R._color}"></span>${esc(rideLabel(R))}</button>`
+        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${colorOf(R)}"></span>${esc(rideLabel(R))}</button>`
             + (R.partial ? `<span id="part-${esc(R.id)}" hidden>${esc(partialHint(R))}</span>` : '');
     }).join('');
     // Teilrunden unter den gezeigten Fahrten: Hinweis als sichtbarer Text
@@ -666,11 +853,11 @@ function drawBig() {
         const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
         const Ya = v => 60 + (1 - (v - lo) / (hi - lo || 1)) * (H - 100);
         const a0 = X(AR.from || 0);   // Teilrunde: Profil erst ab ihrem Beginn
-        s += `<path d="M${a0},${H - 34} L${a0},${Ya(pts[0][1])} ` + pts.map(([m, a]) => `L${X(m)},${Ya(a)}`).join(' ') + ` L${X(pts.at(-1)[0])},${H - 34} Z" fill="#e8ebf0"/>`;
+        s += `<path d="M${a0},${H - 34} L${a0},${Ya(pts[0][1])} ` + pts.map(([m, a]) => `L${X(m)},${Ya(a)}`).join(' ') + ` L${X(pts.at(-1)[0])},${H - 34} Z" class="area"/>`;
     }
     // Wertungen der Hauptfahrt als Bänder
     for (const g of M?.segs || []) if (g.at != null && g.len > 0) {
-        s += `<rect x="${X(g.at)}" y="10" width="${Math.max(1, X(g.at + g.len) - X(g.at))}" height="${H - 44}" fill="#9aa1ad" opacity=".14"><title>${esc(g.name)}</title></rect>`
+        s += `<rect x="${X(g.at)}" y="10" width="${Math.max(1, X(g.at + g.len) - X(g.at))}" height="${H - 44}" class="band" opacity=".14"><title>${esc(g.name)}</title></rect>`
             + `<text x="${X(g.at) + 2}" y="20" style="font-size:10px">${esc(g.name.length > 22 ? g.name.slice(0, 21) + '…' : g.name)}</text>`;
     }
     // Zonenband je 250 m: Hauptfahrt bzw. erste gewählte Fahrt mit Leistung und FTP
@@ -703,7 +890,7 @@ function drawBig() {
     else s += `<text x="${PAD + 4}" y="34">${esc(tx('Für die gewählten Fahrten gibt es keine Daten zu: {w}', 'There is no data for the selected rides: {w}', {w: name}))}</text>`;
     const stepKm = dmax > 60000 ? 10 : dmax > 20000 ? 5 : dmax > 6000 ? 2 : 1;
     for (let m = 0; m <= dmax + 1; m += stepKm * 1000) s += `<text x="${X(m)}" y="${H - 6}" text-anchor="middle">${nf0.format(m / 1000)}${NB}km</text>`;
-    s += `<line id="cross" x1="0" x2="0" y1="10" y2="${H - 20}" stroke="#1d2330" stroke-width="1" opacity="0"/></svg>`;
+    s += `<line id="cross" x1="0" x2="0" y1="10" y2="${H - 20}" stroke-width="1" opacity="0"/></svg>`;
     const big = $('big'), tip = $('tip');
     big.innerHTML = s;
     big.appendChild(tip);
@@ -801,6 +988,152 @@ function drawSegs() {
     box.innerHTML = t + '</tbody></table>';
     box.hidden = false;
 }
+
+// --- Übersicht: Summen, diese Woche, Bestwerte, je Woche, Zonen, Listen (Rechnungen in uebersicht.js) ---
+const U = window.zkUebersicht;
+const GROUP_NAMES = {own: tx('Eigene Routen', 'Own routes'), zwift: tx('Zwift-Routen', 'Zwift routes'), portal: 'Climb Portal'};
+const grpOf = g => (U.GROUPS.includes(g) ? g : 'own');
+// Dauer: „1 h 5 min“ bzw. „1:05“ (Listen)
+const hmin = s => { const t = Math.round((s || 0) / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h}${NB}h ${m}${NB}min` : `${m}${NB}min`; };
+const hmm = s => { const t = Math.round((s || 0) / 60); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const rideHref = r => '?' + new URLSearchParams({route: r.routeKey, fahrten: r.id});
+const routeHref = k => '?' + new URLSearchParams({route: k});
+let weekMode = 'd';
+// Fahrten der Übersicht nach dem Weltfilter; Climb Portal hat keine Welt und fällt bei gewähltem Filter heraus
+function ovList() {
+    const wf = activeWorld();
+    return (ovRides || []).filter(r => wf == null || (r.group !== 'portal' && r.world === wf));
+}
+function drawOverview() {
+    const list = ovList();
+    drawCrumb();
+    if (!list.length) {
+        $('ov').hidden = true;
+        showMsg(ovRides?.length ? tx('Keine Fahrten in dieser Auswahl.', 'No rides in this selection.')
+            : tx('Noch keine abgeschlossenen Fahrten. Nach der ersten vollen Runde einer Route erscheint sie hier.', 'No completed rides yet. A route appears here after its first full lap.'));
+        return;
+    }
+    showMsg('');
+    $('ov').hidden = false;
+    // Seit Beginn der Mitschrift
+    const t = U.totals(list), mins = Math.round(t.time / 60);
+    $('hTime').innerHTML = `${Math.floor(mins / 60)}<span>h</span> ${mins % 60}<span>min</span>`;
+    const rideN = t.rides === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: nf0.format(t.rides)});
+    const routeN = t.routes === 1 ? tx('auf 1 Route', 'on 1 route') : tx('auf {n} Routen', 'on {n} routes', {n: nf0.format(t.routes)});
+    $('hSince').textContent = tx('seit {d}', 'since {d}', {d: df.format(new Date(t.first))}) + ' · ' + rideN + ' ' + routeN;
+    $('hSub').innerHTML = [[nf0.format(t.dist / 1000), 'km', tx('Strecke', 'Distance')], [nf0.format(t.ascent), 'm', tx('Höhenmeter', 'Elevation')],
+        [nf0.format(t.rides), '', tx('Fahrten', 'Rides')], [t.time > 0 ? nf1.format(t.dist / t.time * 3.6) : '–', 'km/h', tx('Ø Tempo', 'Avg speed')]]
+        .map(([v, u, l]) => `<div><b class="num">${v}${u ? NB + '<small>' + u + '</small>' : ''}</b><small>${esc(l)}</small></div>`).join('');
+    // Diese Woche: Strecke, Abweichung zum Schnitt der Wochen davor, Zeit; Balken aller Wochen
+    const W = U.weeks(list, Date.now()), cur = U.thisWeek(W);
+    $('wKm').innerHTML = `${nf0.format(cur.d / 1000)}<span>${NB}km</span>`;
+    let dl = '';
+    if (cur.avg != null) {
+        const diff = cur.d - cur.avg;
+        dl = `<b class="${diff < 0 ? 'neg' : ''}">${diff < 0 ? '▼' : '▲'} ${nf0.format(Math.abs(diff) / 1000)}${NB}km</b> `
+            + esc(tx('zum Wochenschnitt ({avg})', 'vs. weekly average ({avg})', {avg: nf0.format(cur.avg / 1000) + NB + 'km'})) + ' · ';
+    }
+    $('wDelta').innerHTML = dl + esc(hmin(cur.t));
+    {
+        const mx = Math.max(1, ...W.map(w => U.weekSum(w, 'd'))), bw = 360 / W.length;
+        let sv = W.map((w, i) => { const h = U.weekSum(w, 'd') / mx * 70;
+            return `<rect class="bar${i === W.length - 1 ? ' cur' : ''}" x="${(i * bw + Math.min(3, bw * .15)).toFixed(1)}" y="${(80 - h).toFixed(1)}" width="${Math.max(1, bw - 2 * Math.min(3, bw * .15)).toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`; }).join('');
+        if (cur.avg != null) { const y = (80 - cur.avg / mx * 70).toFixed(1); sv += `<line x1="0" x2="360" y1="${y}" y2="${y}" stroke-dasharray="3 4" stroke-width="1"/>`; }
+        $('wSpark').innerHTML = sv;
+    }
+    drawBests(list);
+    drawWeeks(W);
+    drawOvZones(list);
+    // Zuletzt gefahren
+    $('recent').innerHTML = U.recent(list, 6).map(r => {
+        let tags = '';
+        if (r.partial) tags += `<span class="tag">${esc(fromLabel(r.partial))}</span>`;
+        if (r.nearly) tags += `<span class="tag">${esc(tx('fast vollst.', 'nearly compl.'))}</span>`;
+        return `<li><a href="${esc(rideHref(r))}" data-key="${esc(r.routeKey)}" data-id="${esc(r.id)}" title="${esc(dfLong.format(new Date(r.start)))}">`
+            + `<span class="nm"><span class="gdot g-${grpOf(r.group)}" aria-hidden="true"></span>${esc(r.name)}${tags}</span>`
+            + `<span class="mu num">${esc(df.format(new Date(r.start)))}</span><span class="num">${hmm(r.time)}</span>`
+            + `<span class="num r">${r.avg?.w != null ? nf0.format(r.avg.w) + NB + 'W' : '–'}</span></a></li>`;
+    }).join('');
+    // Meistgefahren: Routen nach Gesamtzeit
+    $('topList').innerHTML = U.top(list, 6).map(o => `<li><a href="${esc(routeHref(o.routeKey))}" data-key="${esc(o.routeKey)}">`
+        + `<span class="nm"><span class="gdot g-${grpOf(o.group)}" aria-hidden="true"></span>${esc(o.name)}</span>`
+        + `<span class="mu num">${nf0.format(o.count)}×</span><span class="num">${nf0.format(o.dist / 1000)}${NB}km</span><span class="num r">${esc(hmin(o.time))}</span></a></li>`).join('');
+}
+// Bestwerte: acht Karten, ohne Teilrunden; Klick öffnet genau diese Fahrt
+function drawBests(list) {
+    const B = U.bests(list), best = t => tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)});
+    const defs = [['maxW', tx('Max. Watt', 'Max power'), 'W', true, v => nf0.format(v)], ['maxV', tx('Höchsttempo', 'Top speed'), 'km/h', false, v => nf1.format(v)],
+        ['b5s', best('5 s'), 'W', true, v => nf0.format(v)], ['b1min', best('1 min'), 'W', true, v => nf0.format(v)],
+        ['b5min', best('5 min'), 'W', true, v => nf0.format(v)], ['b20min', best('20 min'), 'W', true, v => nf0.format(v)],
+        ['longest', tx('Längste Fahrt', 'Longest ride'), 'km', false, v => nf1.format(v / 1000)], ['maxH', tx('Max. Puls', 'Max heart rate'), 'bpm', false, v => nf0.format(v)]];
+    const html = defs.filter(([k]) => B[k]).map(([k, label, u, perKg, f]) => {
+        const {ride: r, value: v} = B[k];
+        return `<a class="best" href="${esc(rideHref(r))}" data-key="${esc(r.routeKey)}" data-id="${esc(r.id)}" title="${esc(dfLong.format(new Date(r.start)) + ' · ' + r.name)}">`
+            + `<span class="cap">${esc(label)}</span><b class="num">${f(v)}<span>${u}</span></b>`
+            + (perKg && r.kg > 0 ? `<span class="wkg">${nf1.format(v / r.kg)}${NB}W/kg</span>` : '')
+            + `<span class="src">${esc(df.format(new Date(r.start)))} · ${esc(r.name)}</span></a>`;
+    }).join('');
+    $('bests').innerHTML = html;
+    $('bestBox').hidden = !html;
+}
+// Je Woche: gestapelte Balken nach Gruppe; weekMode d (km), t (Stunden), a (Höhenmeter)
+function drawWeeks(W) {
+    const H = 190, L = 40, R = 630, m = weekMode;
+    const val = (w, g) => (m === 'd' ? w[g].d / 1000 : m === 't' ? w[g].t / 3600 : w[g].a);
+    const unit = m === 'd' ? 'km' : m === 't' ? 'h' : 'm', f = v => (m === 't' ? nf1 : nf0).format(v);
+    const used = U.GROUPS.filter(g => W.some(w => w[g].t > 0 || w[g].d > 0));
+    $('wLegend').innerHTML = used.map(g => `<span><i class="g-${g}"></i>${esc(GROUP_NAMES[g])}</span>`).join('');
+    const mx = Math.max(...W.map(w => U.GROUPS.reduce((a, g) => a + val(w, g), 0))) * 1.1 || 1;
+    const bw = (R - L) / W.length, every = Math.ceil(W.length / 9);
+    let out = '';
+    for (let k = 0; k <= 4; k++) {
+        const v = mx * k / 4, y = (H - v / mx * H + 10).toFixed(1);
+        out += `<line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke-width="${k ? 0.6 : 1}"/><text x="${L - 6}" y="${+y + 4}" text-anchor="end">${f(v)}</text>`;
+    }
+    W.forEach((w, i) => {
+        let y = H + 10;
+        const x = L + i * bw + bw * 0.18, bwi = Math.max(1, bw * 0.64), d = df.format(new Date(w.start));
+        for (const g of U.GROUPS) {
+            const h = val(w, g) / mx * H;
+            if (h > 0) { y -= h; out += `<rect class="bar-${g}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwi.toFixed(1)}" height="${h.toFixed(1)}" rx="2"><title>${esc(tx('Woche ab {d}', 'Week from {d}', {d}) + ' · ' + GROUP_NAMES[g] + ': ' + f(val(w, g)) + NB + unit)}</title></rect>`; }
+        }
+        if ((W.length - 1 - i) % every === 0) out += `<text x="${(x + bwi / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${esc(d)}</text>`;
+    });
+    $('weeks').innerHTML = out;
+    $('weeks').setAttribute('aria-label', tx('Je Woche', 'Per week') + ' (' + unit + ')');
+}
+$('wMode').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b || b.dataset.m === weekMode) return;
+    weekMode = b.dataset.m;
+    for (const x of $('wMode').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    drawWeeks(U.weeks(ovList(), Date.now()));
+});
+// Zeit in Zonen: breiter Balken und eine Zeile je Zone; FTP der letzten Fahrt
+function drawOvZones(list) {
+    const Z = U.zones(list), mx = Math.max(...Z.secs) || 1;
+    $('zFtp').textContent = Z.ftp ? 'FTP ' + nf0.format(Z.ftp) + NB + 'W' : '';
+    $('zbar').hidden = !Z.total;
+    if (!Z.total) {
+        $('zrows').innerHTML = `<p class="q">${esc(tx('Keine Zeit in Zonen: Dafür braucht es Leistungsdaten und eine FTP.', 'No time in zones: this needs power data and an FTP.'))}</p>`;
+        return;
+    }
+    $('zbar').innerHTML = Z.secs.map((s, i) => (s ? `<i style="flex:${s};background:${ZONES[i][1]}" title="${esc(ZONES[i][2])}"></i>` : '')).join('');
+    $('zrows').innerHTML = Z.secs.map((s, i) => {
+        const [z, ...name] = ZONES[i][2].split(' ');
+        return `<div class="ozrow"><span class="zname">${esc(z)}<small>${esc(name.join(' '))}</small></span><span class="tr" aria-hidden="true"><i style="width:${(s / mx * 100).toFixed(1)}%;background:${ZONES[i][1]}"></i></span>`
+            + `<span class="h num">${esc(hmin(s))}</span><span class="p num">${nf0.format(Math.round(s / Z.total * 100))}${NB}%</span></div>`;
+    }).join('');
+}
+// Klick auf Bestwert, letzte Fahrt oder Route: Routenansicht mit genau dieser Fahrt
+$('ov').addEventListener('click', e => {
+    const a = e.target.closest('a[data-key]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    history.pushState(null, '', a.getAttribute('href'));
+    curOpened = false;   // Gruppe der Route in der Liste aufklappen
+    loadRoute(a.dataset.key, {initial: true});
+});
 
 function render() {
     if (!route || !main()) return;

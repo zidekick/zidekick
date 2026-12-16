@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {ROOT, checker} from './replay.mjs';
 import {archiveState} from '../src/archive.mjs';
@@ -85,6 +86,44 @@ async function settled() {
     check(archiveState({...ran, rebuild: true, ran: false}, false).pending === false, 'Zustand: Archivierung aus → nie pending');
 }
 
+// Rechnungen der Übersicht (public/uebersicht.js, ohne Seite): Wochen ab Montag, Summen, Bestwerte ohne Teilrunden
+const ctx = {};
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public', 'uebersicht.js'), 'utf8'), ctx);
+const U = ctx.zkUebersicht;
+{
+    const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+    check(U.weekStart(at(2026, 12, 16, 10)) === at(2026, 12, 14, 0), 'Woche: Mittwoch → Montag 0:00');
+    check(U.weekStart(at(2026, 12, 20, 23)) === at(2026, 12, 14, 0), 'Woche: Sonntag gehört zur Woche ab Montag davor');
+    check(U.weekStart(at(2026, 12, 14, 0)) === at(2026, 12, 14, 0), 'Woche: Montag 0:00 bleibt');
+    // Umstellung auf Sommerzeit (29.3.2026) dazwischen, leere Woche 30.3. zählt mit
+    const ride = (start, o = {}) => ({id: 'x' + start, routeKey: o.key || 'own:a', group: o.group || 'own', name: o.name || 'A', world: 1, start,
+        time: 3600, dist: 30000, ascent: 300, partial: null, nearly: false, avg: {w: 200}, stats: {maxW: 500, maxV: 50, maxH: 170, best: {'5s': 480, '1min': 350, '5min': 260, '20min': 230}},
+        zones: [600, 1200, 900, 600, 200, 100], ftp: 250, kg: 75, ...o});
+    const R = [ride(at(2026, 3, 24)), ride(at(2026, 4, 7), {group: 'zwift', key: 'zwift:B', name: 'B', ftp: 260}),
+        ride(at(2026, 4, 8), {partial: 0.4, dist: 50000, time: 1800, ascent: 100, stats: {maxW: 900, maxV: 80, maxH: 190, best: {'5s': 880, '1min': 500, '5min': 300, '20min': 280}}})];
+    const W = U.weeks(R, at(2026, 4, 9));
+    check(W.length === 3 && W[0].start === at(2026, 3, 23, 0) && W[1].start === at(2026, 3, 30, 0) && W[2].start === at(2026, 4, 6, 0),
+        'Wochen: lückenlos ab Montag, auch über die Zeitumstellung', JSON.stringify(W.map(w => new Date(w.start).toString().slice(0, 21))));
+    check(W[1].own.d === 0 && W[2].zwift.d === 30000 && W[2].own.d === 50000 && W[2].own.t === 1800, 'Wochen: leere Woche, Gruppen, Teilrunde zählt mit');
+    const tw = U.thisWeek(W);
+    check(tw.d === 80000 && tw.t === 5400 && tw.avg === 15000, 'diese Woche und Schnitt der Wochen davor (leere mitgezählt)', JSON.stringify(tw));
+    check(U.thisWeek(U.weeks([R[0]], at(2026, 3, 25))).avg === null, 'ohne Vorwoche: kein Schnitt');
+    check(U.weeks(R, at(2026, 4, 30)).length === 6, 'Wochen bis zur aktuellen Woche, auch ohne Fahrt darin');
+    const t = U.totals(R);
+    check(t.time === 9000 && t.dist === 110000 && t.ascent === 700 && t.rides === 3 && t.routes === 2 && t.first === R[0].start, 'Summen mit Teilrunde', JSON.stringify(t));
+    const B = U.bests(R);
+    check(B.maxW?.value === 500 && B.b5s?.value === 480 && B.maxH?.value === 170 && B.maxV?.value === 50 && B.longest?.value === 30000 && B.b20min?.value === 230,
+        'Bestwerte ohne Teilrunde', JSON.stringify(Object.fromEntries(Object.entries(B).map(([k, v]) => [k, v.value]))));
+    check(Object.values(B).every(b => !b.ride.partial), 'Bestwerte nennen nie eine Teilrunde');
+    const noHr = U.bests(R.map(r => ({...r, stats: {...r.stats, maxH: null}})));
+    check(!('maxH' in noHr) && 'maxW' in noHr, 'Wert in keiner Fahrt: Bestwert fehlt');
+    const Z = U.zones(R);
+    check(Z.total === 3 * 3600 && Z.secs[1] === 3600 && Z.ftp === 250, 'Zonen summiert (Teilrunde mit), FTP der neuesten Fahrt mit FTP', JSON.stringify(Z));
+    const top = U.top(R, 6);
+    check(top.length === 2 && top[0].routeKey === 'own:a' && top[0].count === 2 && top[0].time === 5400, 'Meistgefahren nach Zeit je Route', JSON.stringify(top));
+    check(U.recent(R, 2).map(r => r.start).join() === [R[2].start, R[1].start].join(), 'Zuletzt gefahren: neueste zuerst');
+}
+
 try {
     for (let i = 0; ; i++) {
         try { await fetch(base + '/api/status'); break; } catch {
@@ -110,6 +149,7 @@ try {
     check(Math.abs(d.totals?.time - 4.75 * 240) <= 10 && Math.abs(d.totals?.dist - 9500) <= 1, 'Gesamtwerte: 4 Runden und 75 % einer Runde', JSON.stringify(d.totals));
     check(Array.isArray(d.totals?.zones) && d.totals.zones.length === 6 && d.totals.zones.every(z => z === 0), 'ohne FTP: Zonen leer', JSON.stringify(d.totals?.zones));
     check(d.olderRides?.ftp === null && d.olderRides?.kg === null, 'Vorgabe ältere Fahrten ohne Profil: leer', JSON.stringify(d.olderRides));
+    check(d.totals?.rides === 5 && d.totals?.first > 0, 'Gesamtwerte: Zahl der Fahrten und Beginn der ersten', JSON.stringify(d.totals));
     check(/Fahrtenarchiv: 5 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 5 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
 
     let r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
@@ -127,6 +167,22 @@ try {
     r = await get('/api/daten/route?key=' + encodeURIComponent('zwift:Flat Route'));
     const fr = r.body.rides?.[0];
     check(fr?.partial === 0.25 && fr?.from === 500 && fr?.dist === 1500 && fr?.km?.length === 2 && fr.km[0].w != null && fr.q?.[0]?.w === null && fr.q?.[2]?.w != null, 'Teilrunde mit partial, from und km nach Lage in der Runde', JSON.stringify(fr && {p: fr.partial, f: fr.from, km: fr.km?.length}));
+
+    // Übersicht: alle Fahrten kompakt, Teilrunde gekennzeichnet, id wie in der Routenansicht
+    const ov = await get('/api/daten/uebersicht');
+    const KEYS = ['id', 'routeKey', 'group', 'name', 'world', 'start', 'time', 'dist', 'ascent', 'partial', 'nearly', 'avg', 'stats', 'zones', 'ftp', 'kg'];
+    check(ov.code === 200 && Array.isArray(ov.body) && ov.body.length === 5, 'Übersicht: alle 5 Fahrten', `${ov.code} ${JSON.stringify(ov.body).slice(0, 200)}`);
+    check(ov.body.every?.(x => KEYS.every(k => k in x) && Object.keys(x).every(k => KEYS.includes(k))), 'Übersicht: genau die Felder der Übersicht (ohne km, q, Wertungen)', JSON.stringify(ov.body?.[0]));
+    check(ov.body.every?.(x => 'w' in x.avg && ['maxW', 'maxV', 'maxH', 'best'].every(k => k in x.stats)), 'Übersicht: avg.w und stats', JSON.stringify(ov.body?.[0]?.stats));
+    const ovFlat = ov.body.filter?.(x => x.routeKey === 'zwift:Flat Route') || [];
+    check(ovFlat.length === 1 && ovFlat[0].partial === 0.25 && ov.body.filter(x => x.partial).length === 1, 'Übersicht: Teilrunde gekennzeichnet', JSON.stringify(ovFlat));
+    check(ovFlat[0]?.id === fr?.id && ovFlat[0]?.world === 4, 'Übersicht: id und Welt wie in der Routenansicht', JSON.stringify({ov: ovFlat[0]?.id, route: fr?.id}));
+    const ovQuick = ov.body.filter?.(x => x.routeKey === 'own:aa11') || [];
+    r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
+    check(ovQuick.map(x => x.id).sort().join() === r.body.rides?.map(x => x.id).sort().join() && ovQuick.every(x => x.world === 1 && x.name === 'Quick'), 'Übersicht: ids der eigenen Route passen zu /api/daten/route');
+    check(ov.body.every?.(x => x.stats.maxH > 0 && x.stats.best['5s'] > 0), 'Übersicht: Puls und Bestleistungen vorhanden', JSON.stringify(ov.body?.map(x => x.stats)));
+    const B = U.bests(ov.body);
+    check(B.longest?.ride.routeKey !== 'zwift:Flat Route' && Object.values(B).every(b => !b.ride.partial), 'Übersicht: Bestwerte der echten Daten ohne Teilrunde');
 
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:gibtsnicht'));
     check(r.code === 404 && typeof r.body.error === 'string', 'unbekannte Route: 404', `${r.code} ${JSON.stringify(r.body)}`);
@@ -170,6 +226,7 @@ try {
         const html = await res.text();
         check(res.status === 200 && /text\/html/.test(res.headers.get('content-type') || ''), `${page}: Seite ausgeliefert`, String(res.status));
         check(html.includes('id="rides"') && html.includes('id="tabs"') && html.includes("'/api/daten'"), `${page}: Datenseite mit Fahrten, Reitern und Schnittstelle`);
+        check(/<html lang="de" data-sport="ride" data-theme="(light|dark|auto)">/.test(html), `${page}: Darstellung (data-theme) wie die Karte`, html.slice(0, 120));
     }
     {
         const html = await (await fetch(base + '/daten')).text();
@@ -181,9 +238,28 @@ try {
             'Datenseite: Gruppen zum Zuklappen, Weltfilter, Teilrunden-Knöpfe');
         check(html.includes('id="partNote"') && html.includes('aria-describedby="part-') && /cr\.world !== worldSel\) \{ worldSel = null/.test(html),
             'Datenseite: Teilrunden-Hinweis sichtbar und per aria-describedby, Weltfilter blendet ?route= nicht aus');
+        // Übersicht als Startansicht: Eintrag in der Seitenleiste, Karten, eigene Schnittstelle, Rechnungen aus uebersicht.js
+        check(html.includes('id="ovLink"') && html.includes('id="ov"') && html.includes("'/api/daten/uebersicht'") && html.includes('<script src="/uebersicht.js"></script>'),
+            'Datenseite: Übersicht mit Eintrag, Bereich und Schnittstelle');
+        for (const id of ['hTime', 'wKm', 'wDelta', 'wSpark', 'bests', 'weeks', 'wMode', 'zbar', 'zrows', 'zFtp', 'recent', 'topList'])
+            check(html.includes(`id="${id}"`), `Datenseite: Element #${id}`);
+        check(/data-m="d" aria-pressed="true"/.test(html) && html.includes('aria-pressed="false" data-t="Stunden|Hours"'), 'Datenseite: Umschalter km/Stunden/Höhenmeter mit aria-pressed');
+        check(!html.includes('class="totring"') && !html.includes("tx('Gesamt', 'Total')"), 'Datenseite: alter Gesamt-Ring in der Seitenleiste entfällt');
+        check(html.includes('html[data-theme="dark"]') && html.includes('prefers-color-scheme: dark') && html.includes('meta[name="theme-color"]'), 'Datenseite: Farbsätze hell/dunkel/auto');
+        const js = await fetch(base + '/uebersicht.js');
+        check(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), '/uebersicht.js ausgeliefert', `${js.status} ${js.headers.get('content-type')}`);
         const index = await (await fetch(base + '/')).text(), ctl = await (await fetch(base + '/steuerung')).text();
         check(/<a href="\/daten"[^>]*>Daten<\/a>/.test(index), 'Menü der Anzeige verlinkt die Datenseite');
-        check(ctl.includes('href="/daten"') && ctl.includes('Daten öffnen ›'), 'Steuerung verlinkt die Datenseite');
+        const ownBox = ctl.slice(ctl.indexOf('<section id="ownBox">'), ctl.indexOf('</section>', ctl.indexOf('<section id="ownBox">')));
+        const box = ctl.slice(ctl.indexOf('<section id="dataOpenBox">'), ctl.indexOf('</section>', ctl.indexOf('<section id="dataOpenBox">')));
+        check(ownBox.length > 0 && !ownBox.includes('/daten') && !ctl.includes('Daten öffnen ›'), 'Steuerung: kein „Daten öffnen ›“ mehr in Meine Routen');
+        check(box.includes('<h3 data-t="Meine Fahrten|My rides">') && /class="btn primary"[^>]*href="\/daten"[^>]*target="zidekick-daten"/.test(box) && box.includes('id="dataLine"'),
+            'Steuerung: eigener Bereich „Meine Fahrten“ mit Knopf zur Datenseite', box.slice(0, 300));
+        check(ctl.indexOf('id="dataOpenBox"') > ctl.indexOf('id="ownBox"') && ctl.indexOf('id="dataOpenBox"') < ctl.indexOf('data-t="Einstellungen|Settings"'), 'Steuerung: Meine Fahrten direkt unter Meine Routen, noch in Losfahren');
+        const ctlScripts = [...ctl.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+        let ctlSyntax = null;
+        try { for (const s of ctlScripts) new Function(s); } catch (e) { ctlSyntax = e.message; }
+        check(!ctlSyntax, 'Skript der Steuerung ohne Syntaxfehler', ctlSyntax || '');
     }
 } catch (e) {
     abort(e);

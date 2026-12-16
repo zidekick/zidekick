@@ -382,10 +382,11 @@ function zwiftWorlds() {
     for (const r of db.byHash.values()) if (!r.own && !r.portal && r.name && !m.has(r.name)) m.set(r.name, r.world);
     return m;
 }
-function archiveOverview() {
+function archiveOverview(records = listRecords(DATA)) {
     const ownNow = new Map(ownRoutesNow().map(r => [r.id, r])), zw = zwiftWorlds();
-    const byKey = new Map(), totals = {time: 0, dist: 0, ascent: 0, zones: [0, 0, 0, 0, 0, 0]};
-    for (const r of listRecords(DATA)) {   // nach Start geordnet: der zuletzt gesehene Name ist der neueste
+    // rides/first: Zahl der Fahrten und Beginn der ersten (Zeile „Meine Fahrten“ in der Steuerung)
+    const byKey = new Map(), totals = {time: 0, dist: 0, ascent: 0, zones: [0, 0, 0, 0, 0, 0], rides: records.length, first: records[0]?.start ?? null};
+    for (const r of records) {   // nach Start geordnet: der zuletzt gesehene Name ist der neueste
         totals.time += r.time || 0; totals.dist += r.dist || 0; totals.ascent += r.ascent || 0;
         if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) totals.zones[i] += s || 0; });
         let e = byKey.get(r.routeKey);
@@ -410,6 +411,21 @@ function archiveOverview() {
     const worlds = {};
     for (const e of routes) if (e.group !== 'portal' && e.world != null) worlds[e.world] = WORLD_NAMES[e.world] ?? null;
     return {routes, totals, worlds};
+}
+// Übersicht der Datenseite: alle Fahrten kompakt (ohne km, q, Wertungen), Name und Welt wie in der Routenliste;
+// Werte ohne Daten (kein Leistungsmesser, kein Puls) als null. Summen, Bestwerte und Wochen rechnet die Seite.
+function archiveRides() {
+    const records = listRecords(DATA), routes = new Map(archiveOverview(records).routes.map(e => [e.routeKey, e]));
+    const pos = v => (Number.isFinite(v) && v > 0 ? v : null);
+    return records.map(r => {
+        const e = routes.get(r.routeKey), w = r.avg?.w != null, st = r.stats || {};
+        return {id: r.id, routeKey: r.routeKey, group: r.group, name: e?.name ?? r.name, world: e?.world ?? r.world ?? null,
+            start: r.start, time: r.time || 0, dist: r.dist || 0, ascent: r.ascent || 0, partial: r.partial || null, nearly: !!r.nearly,
+            avg: {w: r.avg?.w ?? null},
+            stats: {maxW: w ? pos(st.maxW) : null, maxV: r.avg?.v != null ? pos(st.maxV) : null, maxH: r.avg?.h != null ? pos(st.maxH) : null,
+                best: Object.fromEntries(['5s', '1min', '5min', '20min'].map(k => [k, w ? pos(st.best?.[k]) : null]))},
+            zones: Array.isArray(r.zones) ? r.zones : null, ftp: r.ftp ?? null, kg: r.kg ?? null};
+    });
 }
 // Alle Fahrten einer Route mit allen Werten; null bei unbekannter Route
 function archiveRoute(key) {
@@ -1017,6 +1033,7 @@ const handler = async (req, res) => {
             if (!archive.ran || archive.rebuild) requestArchive();
             return sendJSON(res, 200, {...archiveOverview(), olderRides: olderRides(), ...archiveState(archive, ARCHIVE_ON)});
         }
+        if (p === '/api/daten/uebersicht' && req.method === 'GET') return sendJSON(res, 200, archiveRides());
         if (p === '/api/daten/route' && req.method === 'GET') {
             const r = archiveRoute(url.searchParams.get('key'));
             return r ? sendJSON(res, 200, r) : sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});

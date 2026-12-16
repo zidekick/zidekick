@@ -203,7 +203,6 @@
       <h3 data-t="Meine Routen|My routes">Meine Routen</h3>
       <span class="links">
         <a href="/planer" target="zidekick-planer" data-t="Routenplaner öffnen ›|Open route planner ›">Routenplaner öffnen ›</a>
-        <a href="/daten" target="zidekick-daten" data-t="Daten öffnen ›|Open data ›">Daten öffnen ›</a>
       </span>
     </div>
     <div class="row" id="ownSortRow" style="gap:8px">
@@ -218,6 +217,13 @@
     </div>
     <ul id="ownList"></ul>
     <div id="ownMsg" class="hint" role="status"></div>
+  </section>
+
+  <!-- Meine Fahrten: kurze Zeile aus dem Fahrtenarchiv, Knopf zur Datenseite -->
+  <section id="dataOpenBox">
+    <h3 data-t="Meine Fahrten|My rides">Meine Fahrten</h3>
+    <p class="hint" id="dataLine" hidden></p>
+    <a class="btn primary" id="openData" href="/daten" target="zidekick-daten" data-t="Daten öffnen|Open data">Daten öffnen</a>
   </section>
 
   <!-- 2. Einstellungen: gelten für alle Geräte, auch vom Handy aus -->
@@ -629,6 +635,23 @@ $('zwiftPick').addEventListener('click', async () => {
 });
 
 // Deine Daten: Speicherort zeigen und öffnen, Daten einer älteren Version nachreichen (nur am Zwift-PC)
+// Zeile „Meine Fahrten“: Zahl der Fahrten, Strecke, Zeit seit der ersten Fahrt (aus /api/daten); ohne Antwort nur der Knopf
+async function loadRides() {
+    let d;
+    try { const r = await fetch('/api/daten'); if (!r.ok) return; d = await r.json(); } catch { return; }
+    const t = d?.totals, n = t?.rides ?? (d?.routes || []).reduce((a, x) => a + (x.attempts || 0), 0);
+    if (!t || (!n && (d.running || d.pending))) return;   // Archiv wird gerade erst eingelesen: nur der Knopf
+    const nf = v => Math.round(v).toLocaleString(LOC);
+    let line;
+    if (!n) line = tx('Noch keine abgeschlossenen Fahrten.', 'No completed rides yet.');
+    else {
+        line = (n === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: nf(n)})) + ' · ' + nf(t.dist / 1000) + '\u00a0km · ' + nf(t.time / 3600) + '\u00a0h';
+        if (t.first) line += ' ' + tx('seit {d}', 'since {d}', {d: new Date(t.first).toLocaleDateString(LOC, {day: 'numeric', month: 'numeric'})});
+    }
+    $('dataLine').textContent = line;
+    $('dataLine').hidden = false;
+}
+loadRides();
 async function loadData(s) {
     if (!local) return;
     try {
