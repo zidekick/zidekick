@@ -1059,7 +1059,7 @@ function drawOverview() {
         + `<span class="nm"><span class="gdot g-${grpOf(o.group)}" aria-hidden="true"></span>${esc(o.name)}</span>`
         + `<span class="mu num">${nf0.format(o.count)}×</span><span class="num">${nf0.format(o.dist / 1000)}${NB}km</span><span class="num r">${esc(hmin(o.time))}</span></a></li>`).join('');
 }
-// Bestwerte: acht Karten, ohne Teilrunden; Klick öffnet genau diese Fahrt
+// Bestwerte: acht Karten, Teilrunden eingeschlossen; Klick öffnet genau diese Fahrt
 function drawBests(list) {
     const B = U.bests(list), best = t => tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)});
     const defs = [['maxW', tx('Max. Watt', 'Max power'), 'W', true, v => nf0.format(v)], ['maxV', tx('Höchsttempo', 'Top speed'), 'km/h', false, v => nf1.format(v)],

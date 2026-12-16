@@ -60,7 +60,7 @@
             avg: prev.length ? prev.reduce((s, w) => s + weekSum(w, 'd'), 0) / prev.length : null};
     }
 
-    // Bestwerte: je Wert die Fahrt mit dem höchsten; Teilrunden zählen nicht (Start fehlt). Fehlt der Wert
+    // Bestwerte: je Wert die Fahrt mit dem höchsten, Teilrunden eingeschlossen (gefahren ist gefahren). Fehlt der Wert
     // in allen Fahrten, fehlt der Eintrag. Ergebnis: {key: {ride, value}}
     const BESTS = {
         maxW: r => r.stats?.maxW, maxV: r => r.stats?.maxV,
@@ -71,7 +71,6 @@
         const out = {};
         for (const [k, get] of Object.entries(BESTS)) {
             for (const r of rides) {
-                if (r.partial) continue;
                 const v = get(r);
                 if (!Number.isFinite(v) || v <= 0) continue;
                 if (!out[k] || v > out[k].value) out[k] = {ride: r, value: v};

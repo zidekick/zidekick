@@ -112,9 +112,9 @@ const U = ctx.zkUebersicht;
     const t = U.totals(R);
     check(t.time === 9000 && t.dist === 110000 && t.ascent === 700 && t.rides === 3 && t.routes === 2 && t.first === R[0].start, 'Summen mit Teilrunde', JSON.stringify(t));
     const B = U.bests(R);
-    check(B.maxW?.value === 500 && B.b5s?.value === 480 && B.maxH?.value === 170 && B.maxV?.value === 50 && B.longest?.value === 30000 && B.b20min?.value === 230,
-        'Bestwerte ohne Teilrunde', JSON.stringify(Object.fromEntries(Object.entries(B).map(([k, v]) => [k, v.value]))));
-    check(Object.values(B).every(b => !b.ride.partial), 'Bestwerte nennen nie eine Teilrunde');
+    check(B.maxW?.value === 900 && B.b5s?.value === 880 && B.maxH?.value === 190 && B.maxV?.value === 80 && B.longest?.value === 50000 && B.b20min?.value === 280,
+        'Bestwerte zählen Teilrunden mit', JSON.stringify(Object.fromEntries(Object.entries(B).map(([k, v]) => [k, v.value]))));
+    check(B.b20min?.ride.partial === 0.4, 'Bestwert aus einer Teilrunde nennt diese Fahrt');
     const noHr = U.bests(R.map(r => ({...r, stats: {...r.stats, maxH: null}})));
     check(!('maxH' in noHr) && 'maxW' in noHr, 'Wert in keiner Fahrt: Bestwert fehlt');
     const Z = U.zones(R);
@@ -182,7 +182,7 @@ try {
     check(ovQuick.map(x => x.id).sort().join() === r.body.rides?.map(x => x.id).sort().join() && ovQuick.every(x => x.world === 1 && x.name === 'Quick'), 'Übersicht: ids der eigenen Route passen zu /api/daten/route');
     check(ov.body.every?.(x => x.stats.maxH > 0 && x.stats.best['5s'] > 0), 'Übersicht: Puls und Bestleistungen vorhanden', JSON.stringify(ov.body?.map(x => x.stats)));
     const B = U.bests(ov.body);
-    check(B.longest?.ride.routeKey !== 'zwift:Flat Route' && Object.values(B).every(b => !b.ride.partial), 'Übersicht: Bestwerte der echten Daten ohne Teilrunde');
+    check(B.longest?.value === Math.max(...ov.body.map(x => x.dist)), 'Übersicht: längste Fahrt über alle Fahrten, Teilrunden eingeschlossen');
 
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:gibtsnicht'));
     check(r.code === 404 && typeof r.body.error === 'string', 'unbekannte Route: 404', `${r.code} ${JSON.stringify(r.body)}`);
