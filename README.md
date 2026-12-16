@@ -459,8 +459,10 @@ Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindest
 eine andere eigene Route gewechselt. Zwift-Routen in derselben Sitzung wie eine eigene Route
 (davor oder danach, etwa um in die Welt zu kommen) zählen nicht.
 Bei geänderten eigenen Routen werden nur Fahrten derselben Version verglichen, ältere sind grau;
-gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. Fahrten, deren Mitschrift
-mitten in der Runde begann (vor der Startlinie), zählen nicht.
+gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. Begann die Mitschrift mitten
+in der Runde (höchstens bei 50 %), zählt die Runde bis ins Ziel als Teilrunde, etwa „ab 6 %“; ihre Zeit
+ist mit vollen Runden nicht vergleichbar, daher ist sie nie vorausgewählt. Die Gruppen der Liste lassen
+sich zuklappen, und ein Weltfilter darüber zeigt nur eigene und Zwift-Routen einer Welt.
 
 Je Fahrt gibt es Ø, NP, IF, Maximum und die besten 5 s, 1 min, 5 min und 20 min (mit W/kg),
 Leistungszonen als Ringe, ein Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, ein Zonenband und

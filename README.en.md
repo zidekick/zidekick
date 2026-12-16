@@ -443,8 +443,10 @@ Each full lap is its own attempt; "almost complete" means at least 90 % and then
 another own route. Zwift routes ridden in the same session as an own
 route (before or after it, e.g. to get into the world) are not counted. For edited own
 routes only rides of the same version are compared, older ones are greyed out; deleted routes keep their
-rides and are marked "deleted". Rides whose recording began mid-lap (before the start line) are not
-counted.
+rides and are marked "deleted". If the recording began mid-lap (at 50 % at most), the lap counts up to
+the finish as a partial lap, e.g. "from 6 %"; its time is not comparable with full laps, so it is never
+preselected. The groups of the list can be collapsed, and a world filter above it shows only the own
+and Zwift routes of one world.
 
 Each ride shows average, NP, IF, maximum and the best 5 s, 1 min, 5 min and 20 min (with W/kg), power
 zones as rings, an elevation profile with speed, power, heart rate, cadence and gear, a zone band and a

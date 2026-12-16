@@ -14,8 +14,7 @@ Vorschlag: 0.8.0
   90 % und dann direkt auf eine andere eigene Route gewechselt. Zwift-Routen in derselben Sitzung
   wie eine eigene Route (davor oder danach, etwa um in die Welt zu kommen) zählen nicht mit.
   Bei geänderten eigenen Routen vergleicht sie nur dieselbe Version,
-  ältere sind grau; gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. Fahrten,
-  deren Mitschrift mitten in der Runde begann (vor der Startlinie), zählen nicht.
+  ältere sind grau; gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert.
 - Datenseite: Je Fahrt Ø, NP, IF, Maximum und beste 5 s, 1 min, 5 min und 20 min mit W/kg,
   Leistungszonen als Ringe, Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, Zonenband und
   Kilometertabelle. Die Fahrten lassen sich umschalten. Die Werte stammen aus Zwifts FIT-Aktivitätsdatei,
@@ -24,6 +23,10 @@ Vorschlag: 0.8.0
 - Neu: ZIDEKICK schreibt ab jetzt auch FTP, Gewicht, Gang und Segmentergebnisse mit. Für ältere Fahrten
   lassen sich FTP und Gewicht auf der Datenseite unter „für ältere Fahrten“ eintragen; die Werte werden
   neu berechnet, bei laufender Fahrt erst danach.
+- Datenseite: Begann die Mitschrift mitten in der Runde (höchstens bei 50 %), zählt die Runde bis ins
+  Ziel als Teilrunde, etwa „ab 6 %“; sie ist wählbar, nie vorausgewählt, ihre Zeit ist nicht vergleichbar.
+- Datenseite: Die Gruppen der Routenliste lassen sich zuklappen, darüber filtert ein Weltfilter eigene und
+  Zwift-Routen; beides merkt sich der Browser.
 
 ## 0.7.1 – 2026-12-13
 
