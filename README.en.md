@@ -438,7 +438,7 @@ been measured yet.
 ## Data page
 
 At `/daten` (menu of the map and the control panel) ZIDEKICK shows the rides you have completed since
-13 Nov 2026, when it started recording, in three groups: own routes, Zwift routes and Climb Portal.
+ZIDEKICK started recording, in three groups: own routes, Zwift routes and Climb Portal.
 Each full lap is its own attempt; "almost complete" means at least 90 % and then switching straight to
 another own route. The lead-in to a Zwift route in the same session is not counted. For edited own
 routes only rides of the same version are compared, older ones are greyed out; deleted routes keep their

@@ -453,8 +453,8 @@ nicht vermessen.
 
 ## Datenseite
 
-Unter `/daten` (Menü der Karte und Steuerung) zeigt ZIDEKICK die abgeschlossenen Fahrten seit dem
-13.11.2026, dem Beginn der Mitschrift, in drei Gruppen: eigene Routen, Zwift-Routen und Climb Portal.
+Unter `/daten` (Menü der Karte und Steuerung) zeigt ZIDEKICK die abgeschlossenen Fahrten seit Beginn
+der Mitschrift in drei Gruppen: eigene Routen, Zwift-Routen und Climb Portal.
 Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindestens 90 % und dann direkt auf
 eine andere eigene Route gewechselt. Die Anfahrt einer Zwift-Route in derselben Sitzung zählt nicht.
 Bei geänderten eigenen Routen werden nur Fahrten derselben Version verglichen, ältere sind grau;
