@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.8.0
+## 0.8.0 – 2026-12-16
 
 - Neu: Datenseite unter `/daten` (Menü der Karte und Steuerung). Sie zeigt alle abgeschlossenen
   Fahrten seit Beginn der Mitschrift in drei Gruppen: eigene Routen, Zwift-Routen
