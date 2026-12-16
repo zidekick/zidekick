@@ -4,6 +4,7 @@
 // einer Sitzung; Versuch = Runde ab der Startlinie (lapPos ≈ 0, nie die Anfahrt) bis zum Beginn der
 // nächsten Runde oder bis 99 % der Rundenlänge. Nur lesen, nichts schreiben.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import {portalRoute} from './portal.mjs';
 
 const SESSION_GAP = 10 * 60 * 1000;   // längere Pause beendet die Sitzung
@@ -71,6 +72,14 @@ function classify(row, ownByName) {
     const own = ownByName.get(name);
     if (own) return {seg: `own:${own.id}`, group: 'own', routeKey: `own:${own.id}`, name: own.name};
     return {seg: `zwift:${name}`, group: 'zwift', routeKey: `zwift:${name}`, name};
+}
+
+// Fingerabdruck einer eigenen Route (Version): sha1 der Wegpunkte (Straße, Lage x/z auf 1 m gerundet),
+// 10 Zeichen. Gleiche Wegpunkte geben dieselbe Version; ein um mehr als etwa 1 m verschobener Punkt eine neue.
+export function routeVersion(waypoints) {
+    const key = (Array.isArray(waypoints) ? waypoints : [])
+        .map(w => `${w?.road ?? ''}:${Math.round((+w?.x || 0) / 100)}:${Math.round((+w?.z || 0) / 100)}`).join(';');
+    return crypto.createHash('sha1').update(key).digest('hex').slice(0, 10);
 }
 
 // Rundenlänge in m, logarithmisch auf 1 % gerundet (gleiche Länge ± 1 % = gleiche Version)

@@ -20,6 +20,7 @@ export class ZwiftLog extends EventEmitter {
         this.gear = null;   // aktueller Gang der virtuellen Schaltung {front, rear} (ab 0 gezählt)
         this.gears = null;  // Anzahl der Gänge {front, rear}
         this.turns = {};    // von Zwift gerade angebotene Abzweigungen {left_turn, straight, right_turn}
+        this.lastFinish = null; // zuletzt gemeldetes Ziel einer Wertung (für „NEW PR!“)
     }
 
     // Angebotene Abzweigungen von links nach rechts, z. B. ['straight', 'right_turn']; leer = kein Abbiegefenster
@@ -47,14 +48,33 @@ export class ZwiftLog extends EventEmitter {
         }
         // Zwift hat seine Route aufgegeben (z. B. nach Wenden oder Abbiegen): freie Fahrt bis zur nächsten Route
         if (line.includes('[GameState] Leaving Route')) { this.routeLeft = true; return; }
-        if (line.includes('GAME_LoadLevel')) { this.completed = 0; this.turns = {}; this.emit('session'); return; }
+        if (line.includes('GAME_LoadLevel')) { this.completed = 0; this.turns = {}; this.lastFinish = null; this.emit('session'); return; }
         if (line.includes('[Route] Route complete')) { this.completed++; return; }
         // Zwift nennt die Wertung beim Zieldurchlauf beim Namen ("hit finish line for Aqueduc KOM"),
         // eine Zeile später folgt die Messung mit der Kennung
         m = line.match(/TimingArch: hit finish line for (.+?)\s*$/);
         if (m) { this.finishName = m[1]; return; }
         m = line.match(TIMING);
-        if (m) { this.emit('timing', {hash: m[1], worldTime: +m[2], seconds: +m[3], name: this.finishName || null}); this.finishName = null; return; }
+        if (m) {
+            const name = this.finishName || null;
+            this.emit('timing', {hash: m[1], worldTime: +m[2], seconds: +m[3], name});
+            this.finishName = null;
+            // Wertung für die Mitschrift: Ziel mit Zeit und, falls genannt, Ø Watt
+            if (name) {
+                const w = line.match(/avg watts ([\d.]+)/);
+                this.lastFinish = {name, phase: 'finish', seconds: +m[3], ...(w ? {watts: +w[1]} : {})};
+                this.emit('segment', this.lastFinish);
+            }
+            return;
+        }
+        // Start einer Wertung ("TimingArch: crossed arch start line Aqueduc KOM")
+        m = line.match(/TimingArch: crossed arch start line (?:for )?(.+?)\s*$/);
+        if (m) { this.lastFinish = null; this.emit('segment', {name: m[1], phase: 'start'}); return; }
+        // Persönliche Bestzeit gilt dem zuletzt gemeldeten Ziel: dasselbe Ziel nochmals mit pr melden
+        if (/Notable Moment: NEW PR/.test(line)) {
+            if (this.lastFinish && !this.lastFinish.pr) { this.lastFinish.pr = true; this.emit('segment', this.lastFinish); }
+            return;
+        }
         // Virtuelle Schaltung: "Gearing: Shift 0-(15 -> 16)" bzw. zu Beginn "Gearing: 0-8"
         m = line.match(/Gearing: Shift (\d+)-\((\d+) -> (\d+)\)/) || line.match(/Gearing: (\d+)-()(\d+)\s*$/);
         if (m) { this.gear = {front: +m[1], rear: +m[3]}; return; }

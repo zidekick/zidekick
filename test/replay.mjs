@@ -33,7 +33,7 @@ export async function startReplay(fixture, port, extra = []) {
     }
     // Mitschrift der Automatik in diesem Testlauf (Begründungen, Tastendrücke)
     const autoLog = () => { try { return fs.readFileSync(path.join(dataDir, 'automatik.log'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
-    return {call, stop, autoLog, step: n => call('/api/nachspielen', {n})};
+    return {call, stop, autoLog, dataDir, step: n => call('/api/nachspielen', {n})};
 }
 
 // Prüfungen sammeln und am Ende melden

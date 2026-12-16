@@ -102,15 +102,16 @@ function fitCache(zwiftDataDir) {
     };
 }
 
-// Wertungen (row.seg) im Versuch: Start und Ziel nach Namen paaren; Lage in m ab Versuchsstart
+// Wertungen (row.seg) im Versuch: Start und Ziel nach Namen paaren; Lage in m ab Versuchsstart.
+// Ein Ziel kann nochmals mit gleichem Zeitpunkt kommen (Nachtrag „NEW PR!“): dann nur pr übernehmen.
 function segments(rows, start, end, posAt) {
-    const seen = new Set(), open = new Map(), out = [];
+    const seen = new Map(), open = new Map(), out = [];
     for (const row of rows) {
         for (const s of Array.isArray(row.seg) ? row.seg : []) {
             if (!s || !s.name || !Number.isFinite(s.t) || s.t < start || s.t > end) continue;
             const k = `${s.name}|${s.phase}|${s.t}`;
-            if (seen.has(k)) continue;
-            seen.add(k);
+            if (seen.has(k)) { const o = seen.get(k); if (o && s.pr === true) o.pr = true; continue; }
+            seen.set(k, null);
             if (s.phase === 'start') { open.set(s.name, s.t); continue; }
             if (s.phase !== 'finish') continue;
             const seconds = num(s.seconds);
@@ -118,7 +119,9 @@ function segments(rows, start, end, posAt) {
             open.delete(s.name);
             if (from == null && seconds != null && s.t - seconds * 1000 >= start) from = s.t - seconds * 1000;
             const at = from == null ? null : posAt(from), to = posAt(s.t);
-            out.push({name: s.name, at: round(at), len: at == null ? null : round(to - at), seconds, watts: num(s.watts), pr: s.pr === true});
+            const o = {name: s.name, at: round(at), len: at == null ? null : round(to - at), seconds, watts: num(s.watts), pr: s.pr === true};
+            seen.set(k, o);
+            out.push(o);
         }
     }
     return out;

@@ -106,7 +106,9 @@ try {
         const x = {athlete: {ftp: 300, kg: 70}, gear: 11};
         if (segStart == null) segStart = t;
         if (t === segStart + 60000) x.seg = [{t, name: 'Sprint', phase: 'start'}];
-        if (t === segStart + 120000) x.seg = [{t, name: 'Sprint', phase: 'finish', seconds: 60, watts: 250, pr: true}];
+        if (t === segStart + 120000) x.seg = [{t, name: 'Sprint', phase: 'finish', seconds: 60, watts: 250}];
+        // „NEW PR!“ kam erst nach dieser Zeile: Nachtrag desselben Ziels (gleicher Zeitpunkt) mit pr
+        if (t === segStart + 122000) x.seg = [{t: t - 2000, name: 'Sprint', phase: 'finish', seconds: 60, watts: 250, pr: true}];
         return x;
     }});
     fs.appendFileSync(path.join(data, 'fahrt.jsonl'), jsonl(s2));

@@ -29,6 +29,7 @@ import {findOffers, passesHere, guideFull} from './offers.mjs';
 import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
+import {routeVersion} from './attempts.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -317,6 +318,14 @@ function publish(patch) {
 const avg = {last: null};
 // Gewicht (kg) und FTP (W) aus dem Zwift-Profil, für W/kg und % FTP im HUD
 let athlete = {weight: null, ftp: null};
+// Für die Mitschrift: FTP (W) und Gewicht (kg, Zwift liefert Gramm, umgerechnet in zwiftapi.mjs); Unplausibles als null
+function rideAthlete() {
+    const ftp = typeof athlete.ftp === 'number' && athlete.ftp > 0 ? athlete.ftp : null;
+    const kg = typeof athlete.weight === 'number' && athlete.weight >= 30 && athlete.weight <= 200 ? Math.round(athlete.weight * 10) / 10 : null;
+    return {ftp, kg};
+}
+// Wertungen aus Zwifts Log ('segment'), die noch in keine Zeile der Mitschrift geschrieben sind
+const segPending = [];
 function averages(state) {
     const t = state.time, d = state.distance;
     if (t == null || d == null) return null;
@@ -652,8 +661,15 @@ function applyState(state, user) {
     // Mitschrift der eigenen Fahrt für die Fehlersuche (nur lokal, data/fahrt.jsonl bzw. data/lauf.jsonl).
     try {
         fs.mkdirSync(DATA, {recursive: true});
+        // Für die Datenseite: FTP/Gewicht, Gang (hinten, wie im HUD), Version der eigenen Route,
+        // Wertungen seit der letzten Zeile, Kennzeichen fürs Nachspielen (zählt nicht als Fahrt)
+        const entry = route?.own ? own.get(route.ownId) : null;
+        const extra = {athlete: rideAthlete(), gear: log?.gear?.rear ?? null,
+            ...(entry ? {ownVersion: routeVersion(entry.waypoints)} : {}),
+            ...(segPending.length ? {seg: segPending.splice(0)} : {}),
+            ...(replay ? {replay: true} : {})};
         fs.appendFileSync(path.join(DATA,RUN ? 'lauf.jsonl' : 'fahrt.jsonl'), JSON.stringify({t: Date.now(), ms: fetchMs, route: route?.name, state, track, prog: nav.prog, offers: nav.offers.map(o => o.name),
-            auto: nav.auto ? {on: nav.auto.on, avail: nav.auto.avail} : null, zt: log?.turnList() ?? null}) + '\n');
+            auto: nav.auto ? {on: nav.auto.on, avail: nav.auto.avail} : null, zt: log?.turnList() ?? null, ...extra}) + '\n');
     } catch { /* Mitschrift ist optional */ }
     // Alter der Messung in ms: Die Anzeige rechnet damit bis "jetzt" weiter. Unabhängig von der
     // Uhr dieses PCs geschätzt (siehe dataage.mjs); rawAge bleibt zur Fehlersuche im Status.
@@ -1181,6 +1197,15 @@ server.listen(PORT, '0.0.0.0', () => {
             ride.zwiftRoute({keepManual: isOwnHash(ride.manualHash), live});
         });
         log.on('session', () => ride.newWorld()); // neue Welt geladen: Distanz beginnt bei 0
+        // Wertung gestartet/beendet: mit Zeitpunkt in die nächste Zeile der Mitschrift (nur live gelesene
+        // Zeilen bzw. beim Nachspielen eingespeiste). Ein „NEW PR!“ meldet dasselbe Ziel nochmals mit pr;
+        // steht es schon in einer Zeile, folgt es als Nachtrag mit gleichem Zeitpunkt.
+        log.on('segment', e => {
+            if (!replay && !log.live) return;
+            if (e.t == null) e.t = replay?.now ?? Date.now();
+            if (!segPending.includes(e)) segPending.push(e);
+            if (segPending.length > 200) segPending.splice(0, segPending.length - 200);
+        });
         // Zwift hat eine Wertung gestoppt: Lage daraus lernen (nur im laufenden Betrieb, nicht beim Nachlesen).
         log.on('timing', t => {
             const named = learner.setName(t.hash, t.name);
