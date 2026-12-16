@@ -97,6 +97,12 @@ try {
     a = find([...rows('40k Watopia', 0.92), ...rows('Quick', 1)]);
     check(a.length === 2 && a[0].name === '40k Watopia' && a[0].nearly === true && a[1].nearly === false, '92 % und direkt andere eigene Route: fast vollständig', brief(a));
     startAt(T0);
+    a = find([...rows('40k Watopia', 0.92), ...rows('Tick Tock', 0.002, {L: 1700000}), ...rows('Quick', 1)]);
+    check(a.length === 2 && a[0].nearly === true, '92 %, 10 s Zwift-Route, dann eigene Route: fast vollständig', brief(a));
+    startAt(T0);
+    a = find([...rows('40k Watopia', 0.92), ...rows('Tick Tock', 0.1, {L: 1700000}), ...rows('Quick', 1)]);
+    check(a.length === 1 && a[0].name === 'Quick', '92 %, über 1 min Zwift-Route, dann eigene Route: kein Versuch', brief(a));
+    startAt(T0);
     a = find([...rows('40k Watopia', 0.92), ...rows('Quick', 1, {gap: 11 * MIN})]);
     check(a.length === 1 && a[0].name === 'Quick', '92 % und 11 min Pause: kein Versuch', brief(a));
     startAt(T0);

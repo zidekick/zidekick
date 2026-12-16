@@ -113,6 +113,7 @@ function segments(rows, ownByName) {
             }
             if (n === j || raw[n]?.session !== seg.session || raw[n].seg !== seg.seg) break;
             seg.idx.push(...raw[n].idx);
+            seg.to = raw[n].to;
             j = n + 1;
         }
         k = j;
@@ -158,6 +159,9 @@ function lapsOf(rows, idx) {
 }
 
 // Versuche aus allen Zeilen der Mitschrift (in Dateireihenfolge). ownRoutes: Inhalt von eigene-routen.json.
+// Die Zeilen müssen an einer Sitzungsgrenze beginnen (und enden): Nummerierung der Runden, Ausschluss
+// der Einstiegsroute und „fast vollständig“ hängen von den Nachbarzeilen derselben Sitzung ab.
+// Wer nur einen Teil der Mitschrift auswertet (Archiv-Import), setzt daher an einer Sitzungsgrenze auf.
 export function findAttempts(rows, {ownRoutes = []} = {}) {
     const ownByName = new Map();
     for (const r of ownRoutes || []) if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
@@ -167,7 +171,10 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
     const out = [];
     segs.forEach((s, k) => {
         if (!s.group || (s.group === 'zwift' && withOwn.has(s.session))) return;
-        const next = segs[k + 1];
+        // nächster Abschnitt nach kurzen Einschüben (Zwift meldet beim Wechsel kurz andere Routen)
+        let m = k + 1;
+        while (segs[m + 1]?.session === s.session && segs[m].to - segs[m].from < FLICKER) m++;
+        const next = segs[m];
         const toOtherOwn = next && next.session === s.session && next.group === 'own' && next.seg !== s.seg;
         const laps = lapsOf(rows, s.idx), found = [];
         laps.forEach((l, j) => {
