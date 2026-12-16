@@ -1,0 +1,305 @@
+// Fahrtenarchiv: jede erkannte Runde (Versuch, src/attempts.mjs) als kompakte Datei in <Datenordner>/fahrten/.
+// Werte aus Zwifts FIT-Datei derselben Fahrt (Sekundenwerte), sonst aus der Mitschrift (alle 2 s).
+// Das Archiv ist abgeleitet und jederzeit aus fahrt.jsonl neu baubar (gehört nicht zu den persönlichen Daten).
+// Regeln: plaene/2026-12-16-datenseite.md, Abschnitte „Was als Fahrt zählt“, „Werte“, „FTP und Gewicht“.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {readRows, findAttempts} from './attempts.mjs';
+import {readFit, fitFiles} from './fit.mjs';
+import {stats, ascent} from './ridestats.mjs';
+
+export const ARCHIVE_VERSION = 1;
+
+const SESSION_GAP = 10 * 60 * 1000;   // wie in attempts.mjs: längere Pause beendet die Sitzung
+const FIT_COVER = 0.8;                // FIT-Datei passt, wenn sie den Versuch zu 80 % mit Sekunden abdeckt
+const HOLD = 5000;                    // Messwert gilt höchstens so lange bis zum nächsten (ms)
+const STAND = 'stand.json';
+const ID = /^[0-9a-f]{12}$/;
+
+const timeOf = row => row.state?.measuredAt ?? row.t;
+const idOf = key => crypto.createHash('sha1').update(key).digest('hex').slice(0, 12);
+const tick = () => new Promise(res => setImmediate(res));
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const round = (v, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
+
+function readJSON(file) {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+// Schreiben über eine Zwischendatei, damit Leser nie eine halbe Datei sehen
+function writeJSON(file, obj) {
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(obj));
+    fs.renameSync(tmp, file);
+}
+
+// Messpunkte [tMs, Wert] auf ein 1-s-Raster ab t0 (len Sekunden). Ein Wert gilt bis zum nächsten
+// Messpunkt, höchstens HOLD; danach fill. Vor dem ersten Messpunkt gilt der erste.
+function onGrid(samples, t0, len, fill = null) {
+    const out = new Array(len).fill(fill);
+    if (!samples.length) return out;
+    let k = 0;
+    for (let i = 0; i < len; i++) {
+        const t = t0 + i * 1000;
+        while (k + 1 < samples.length && samples[k + 1][0] <= t) k++;
+        const [ts, v] = samples[k];
+        if (t < ts) out[i] = k === 0 && ts - t <= HOLD ? v : fill;
+        else out[i] = t - ts <= HOLD ? v : fill;
+    }
+    return out;
+}
+
+// Mittel der Werte in sec[from..to) (null zählt nicht); ohne Werte null
+function mean(sec, from = 0, to = sec.length, skipZero = false) {
+    let s = 0, n = 0;
+    for (let i = from; i < to; i++) {
+        const v = sec[i];
+        if (v == null || (skipZero && v === 0)) continue;
+        s += v; n++;
+    }
+    return n ? s / n : null;
+}
+// häufigster Wert (für den Gang)
+function mode(sec, from, to) {
+    const c = new Map();
+    let best = null, bn = 0;
+    for (let i = from; i < to; i++) {
+        const v = sec[i];
+        if (v == null) continue;
+        const n = (c.get(v) || 0) + 1;
+        c.set(v, n);
+        if (n > bn) { bn = n; best = v; }
+    }
+    return best;
+}
+// Reihe ohne jeden Wert über 0 (kein Sensor) zählt als fehlend
+const present = sec => sec.some(v => v != null && v > 0);
+
+// Lesepuffer der FIT-Dateien für einen Lauf von updateArchive
+function fitCache(zwiftDataDir) {
+    const files = zwiftDataDir ? fitFiles(zwiftDataDir) : [];
+    const parsed = new Map();
+    const load = f => {
+        if (!parsed.has(f.file)) {
+            let fit = null;
+            try { fit = readFit(fs.readFileSync(f.file)); } catch { /* keine oder kaputte FIT-Datei */ }
+            parsed.set(f.file, fit);
+        }
+        return parsed.get(f.file);
+    };
+    // Sekunden der passenden Datei im Zeitraum [start, end], sonst null
+    return (start, end) => {
+        const need = Math.max(1, (end - start) / 1000) * FIT_COVER;
+        let best = null;
+        for (const f of files) {
+            if (f.mtime < start) continue;   // vor dem Versuch zuletzt geschrieben: kann ihn nicht enthalten
+            const fit = load(f);
+            if (!fit || !fit.records.length || fit.records[0].t > end || fit.records.at(-1).t < start) continue;
+            const recs = fit.records.filter(r => r.t >= start && r.t <= end);
+            if (recs.length >= need && (!best || recs.length > best.length)) best = recs;
+        }
+        return best;
+    };
+}
+
+// Wertungen (row.seg) im Versuch: Start und Ziel nach Namen paaren; Lage in m ab Versuchsstart
+function segments(rows, start, end, posAt) {
+    const seen = new Set(), open = new Map(), out = [];
+    for (const row of rows) {
+        for (const s of Array.isArray(row.seg) ? row.seg : []) {
+            if (!s || !s.name || !Number.isFinite(s.t) || s.t < start || s.t > end) continue;
+            const k = `${s.name}|${s.phase}|${s.t}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            if (s.phase === 'start') { open.set(s.name, s.t); continue; }
+            if (s.phase !== 'finish') continue;
+            const seconds = num(s.seconds);
+            let from = open.get(s.name);
+            open.delete(s.name);
+            if (from == null && seconds != null && s.t - seconds * 1000 >= start) from = s.t - seconds * 1000;
+            const at = from == null ? null : posAt(from), to = posAt(s.t);
+            out.push({name: s.name, at: round(at), len: at == null ? null : round(to - at), seconds, watts: num(s.watts), pr: s.pr === true});
+        }
+    }
+    return out;
+}
+
+// Archivsatz zu einem Versuch a aus den Zeilen seiner Sitzung
+function buildRecord(a, rows, fitFor, defaults) {
+    const rs = rows.slice(a.firstRow, a.lastRow + 1).filter(r => r && !r.replay && Number.isFinite(timeOf(r)));
+    const {start, end} = a;
+    const len = Math.max(1, Math.round((end - start) / 1000));
+    const fit = fitFor(start, end);
+    const S = (list, get) => list.map(x => [x.t, get(x)]).filter(([, v]) => num(v) != null);
+    let src;
+    if (fit) src = fit.map(r => ({t: r.t, power: r.power ?? 0, hr: r.hr, cad: r.cad, speed: r.speed, dist: r.dist, alt: r.alt}));
+    else src = rs.map(r => ({t: timeOf(r), power: r.state?.power, hr: r.state?.heartrate, cad: r.state?.cadence, speed: r.state?.speed,
+        dist: r.state?.distance, alt: num(r.state?.altitude) == null ? null : r.state.altitude / 100}));
+    const power = onGrid(S(src, x => x.power), start, len, 0);
+    const hr = onGrid(S(src, x => x.hr), start, len);
+    const cad = onGrid(S(src, x => x.cad), start, len);
+    const speed = onGrid(S(src, x => x.speed), start, len);
+    const alt = onGrid(S(src, x => x.alt), start, len);
+    const gear = onGrid(rs.map(r => [timeOf(r), num(r.gear)]).filter(([, v]) => v != null), start, len);
+    // gefahrene Strecke je Sekunde ab Start (m), aus Zwifts Zähler; springt er zurück, zählt er weiter
+    const distS = S(src, x => x.dist);
+    let acc = 0;
+    const cum = distS.map(([t, d], i) => { if (i && d > distS[i - 1][1]) acc += d - distS[i - 1][1]; return [t, acc]; });
+    const odo = onGrid(cum, start, len);
+    for (let i = 0; i < len; i++) if (odo[i] == null) odo[i] = i ? odo[i - 1] : 0;
+    const odoTotal = cum.length ? cum.at(-1)[1] : 0;
+    // Rundenlänge aus der Mitschrift; volle Runde: Strecke = Rundenlänge, Position darauf skaliert
+    const lapLen = (rs[0]?.track?.L ?? 0) / 100;
+    const full = !a.nearly && lapLen > 0;
+    const dist = full ? lapLen : odoTotal;
+    const scale = full && odoTotal > 0 ? lapLen / odoTotal : 1;
+    const pos = odoTotal > 0 ? odo.map(d => Math.min(dist, d * scale)) : odo.map((_, i) => dist * i / len);
+    const posAt = t => pos[Math.max(0, Math.min(len - 1, Math.floor((t - start) / 1000)))];
+
+    // FTP und Gewicht: aus der Fahrt (Zwift-Profil), sonst Vorgabe für ältere Fahrten
+    const ath = rs.find(r => num(r.athlete?.ftp) > 0)?.athlete;
+    const kgRow = rs.find(r => num(r.athlete?.kg) > 0)?.athlete?.kg;
+    const ftp = num(ath?.ftp) ?? num(defaults?.ftp) ?? null;
+    const kg = num(kgRow) ?? num(defaults?.kg) ?? null;
+
+    // Höhenmeter: Zwifts Zähler (Summe der Zunahmen, falls er neu beginnt), sonst Anstiege der Höhe
+    const climbs = rs.map(r => num(r.state?.climbing)).filter(v => v != null);
+    let up = null;
+    if (climbs.length >= 2) { up = 0; for (let i = 1; i < climbs.length; i++) if (climbs[i] > climbs[i - 1]) up += climbs[i] - climbs[i - 1]; }
+    else if (present(alt.map(v => (v == null ? null : 1)))) up = ascent(alt.filter(v => v != null));
+
+    const hasW = present(power), hasH = present(hr), hasC = present(cad), hasV = present(speed), hasG = gear.some(v => v != null);
+    const st = stats({power: hasW ? power : [], hr: hr.map(v => v ?? 0), speed: speed.map(v => v ?? 0)}, ftp, kg);
+    const zones = ftp > 0 && hasW ? st.zones : null;
+    delete st.zones;
+    for (const k of ['np', 'if', 'maxW', 'maxH', 'maxV']) st[k] = round(st[k], k === 'if' ? 3 : 1);
+    for (const k of Object.keys(st.best)) st.best[k] = round(st.best[k], 1);
+
+    // je Kilometer (laufende Zeit am Ende des km) und je 250 m (Watt fürs Zonenband)
+    const bins = (size) => {
+        const n = Math.max(1, Math.ceil(dist / size - 1e-9)), from = new Array(n).fill(-1), to = new Array(n).fill(-1);
+        for (let i = 0; i < len; i++) {
+            const k = Math.min(n - 1, Math.floor(pos[i] / size));
+            if (from[k] < 0) from[k] = i;
+            to[k] = i + 1;
+        }
+        return {n, from, to};
+    };
+    const K = bins(1000), km = [];
+    let lastT = 0;
+    for (let k = 0; k < K.n; k++) {
+        const f = K.from[k], t = K.to[k];
+        if (f < 0) { km.push({t: lastT, v: null, w: null, h: null, c: null, a: null}); continue; }
+        lastT = k === K.n - 1 ? len : t;
+        const e = {t: lastT, v: hasV ? round(mean(speed, f, t), 1) : null, w: hasW ? round(mean(power, f, t)) : null,
+            h: hasH ? round(mean(hr, f, t, true)) : null, c: hasC ? round(mean(cad, f, t)) : null, a: round(alt[t - 1], 1)};
+        if (hasG) e.g = mode(gear, f, t);
+        km.push(e);
+    }
+    const Q = bins(250), q = [];
+    for (let k = 0; k < Q.n; k++) q.push({w: hasW && Q.from[k] >= 0 ? round(mean(power, Q.from[k], Q.to[k])) : null});
+
+    return {
+        v: ARCHIVE_VERSION, key: a.key, group: a.group, name: a.name, routeKey: a.routeKey, version: a.version,
+        start, end, lap: a.lap, laps: a.laps, nearly: a.nearly, source: fit ? 'fit' : 'mitschrift',
+        ftp, kg, ftpFrom: num(ath?.ftp) > 0 ? 'fahrt' : 'vorgabe',
+        time: round((end - start) / 1000), dist: round(dist), ascent: round(up),
+        avg: {v: hasV ? round(mean(speed), 1) : null, w: hasW ? round(mean(power), 1) : null,
+            h: hasH ? round(mean(hr, 0, len, true)) : null, c: hasC ? round(mean(cad)) : null},
+        stats: st, zones, km, q, segs: segments(rs, start, end, posAt),
+    };
+}
+
+// Eine Sitzung (Zeilen) auswerten und ihre Versuche schreiben; liefert die Kennungen
+function storeSession(rows, ctx) {
+    const ids = [];
+    if (!rows.length) return ids;
+    for (const a of findAttempts(rows, {ownRoutes: ctx.ownRoutes})) {
+        const rec = buildRecord(a, rows, ctx.fitFor, ctx.defaults);
+        const id = idOf(a.key), file = path.join(ctx.dir, id + '.json'), txt = JSON.stringify(rec);
+        let old = null;
+        try { old = fs.readFileSync(file, 'utf8'); } catch { /* neu */ }
+        if (old == null) ctx.added++;
+        if (old !== txt) writeJSON(file, rec);
+        ids.push(id);
+    }
+    return ids;
+}
+
+const running = new Map();
+
+// fahrt.jsonl ab dem Merker fahrten/stand.json lesen und neue Versuche archivieren.
+// Der Merker zeigt auf den Beginn der letzten, womöglich noch laufenden Sitzung: sie wird beim
+// nächsten Mal erneut ausgewertet (gleiche Dateinamen, Überzähliges entfernt). Eine Sitzung gilt als
+// abgeschlossen, wenn die nächste Zeile über 10 min später kommt oder die letzte über 10 min alt ist.
+// rebuild: alles ab Byte 0 neu (nach Änderung der Vorgaben für ältere Fahrten).
+export function updateArchive(opts) {
+    const key = path.resolve(opts.dataDir);
+    const prev = running.get(key) || Promise.resolve();
+    const job = prev.catch(() => {}).then(() => update(opts));
+    running.set(key, job);
+    job.finally(() => { if (running.get(key) === job) running.delete(key); }).catch(() => {});
+    return job;
+}
+
+async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yieldEvery = 2000, rebuild = false, now = Date.now()}) {
+    const dir = path.join(dataDir, 'fahrten');
+    fs.mkdirSync(dir, {recursive: true});
+    const standFile = path.join(dir, STAND);
+    const stand = readJSON(standFile);
+    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset);
+    const ctx = {dir, ownRoutes, defaults, fitFor: fitCache(zwiftDataDir), added: 0};
+    const from = full ? 0 : stand.offset;
+    const before = full ? listIds(dir) : new Set(stand.openIds || []);   // dürfen wegfallen, wenn nicht neu erzeugt
+    const made = new Set();
+
+    let session = [], sessionStart = from, lastEnd = from, prevT = null, prevTime = null, lastT = null, n = 0;
+    for await (const {row, end} of readRows(path.join(dataDir, 'fahrt.jsonl'), from)) {
+        // Sitzungsgrenze genau wie in attempts.mjs (Nachspielzeilen und Zeilen ohne Zeit zählen nicht)
+        const time = timeOf(row);
+        if (!row.replay && Number.isFinite(time)) {
+            const t = Number.isFinite(row.t) ? row.t : time;
+            if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) {
+                for (const id of storeSession(session, ctx)) made.add(id);
+                session = [];
+                sessionStart = lastEnd;
+            }
+            prevT = t; prevTime = time; lastT = t;
+        }
+        session.push(row);
+        lastEnd = end;
+        if (++n % yieldEvery === 0) await tick();
+    }
+    const ids = storeSession(session, ctx);
+    for (const id of ids) made.add(id);
+    const finished = lastT == null || now - lastT > SESSION_GAP;
+    // Sätze, die beim erneuten Auswerten nicht mehr entstehen (z. B. Zwift-Route wird zur Einstiegsroute)
+    for (const id of before) if (!made.has(id)) fs.rmSync(path.join(dir, id + '.json'), {force: true});
+    writeJSON(standFile, {version: ARCHIVE_VERSION, offset: finished ? lastEnd : sessionStart, openIds: finished ? [] : ids});
+    return {added: ctx.added};
+}
+
+function listIds(dir) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { /* noch kein Archiv */ }
+    return new Set(names.filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => f.slice(0, -5)));
+}
+
+// Alle Archivsätze ohne km/q, nach Start geordnet; id = Dateiname ohne .json
+export function listRecords(dataDir) {
+    const dir = path.join(dataDir, 'fahrten'), out = [];
+    for (const id of listIds(dir)) {
+        const rec = readJSON(path.join(dir, id + '.json'));
+        if (!rec || rec.v !== ARCHIVE_VERSION) continue;
+        const {km, q, ...rest} = rec;
+        out.push({id, ...rest});
+    }
+    return out.sort((a, b) => a.start - b.start);
+}
+
+// Ein Archivsatz mit allen Werten; ungültige oder fehlende Kennung: null
+export function readRecord(dataDir, id) {
+    if (typeof id !== 'string' || !ID.test(id)) return null;
+    const rec = readJSON(path.join(dataDir, 'fahrten', id + '.json'));
+    return rec && rec.v === ARCHIVE_VERSION ? {id, ...rec} : null;
+}
