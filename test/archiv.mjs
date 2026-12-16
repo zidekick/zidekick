@@ -43,6 +43,8 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'zk-archiv-'));
 const recFiles = dir => { try { return fs.readdirSync(path.join(dir, 'fahrten')).filter(f => f !== 'stand.json' && f.endsWith('.json')).sort(); } catch { return []; } };
 const snapshot = dir => Object.fromEntries(recFiles(dir).map(f => [f, fs.readFileSync(path.join(dir, 'fahrten', f), 'utf8')]));
 const near = (a, b, tol) => a != null && Math.abs(a - b) <= tol;
+// Zwift schreibt die FIT-Datei am Ende der Fahrt: Änderungszeit wie dann (ms)
+const touch = (file, t) => fs.utimesSync(file, t / 1000, t / 1000);
 const dirs = [];
 
 try {
@@ -58,6 +60,7 @@ try {
         recs.push({t, power: k === 100 ? 900 : 210, hr: 150, cad: 90, speed: 30, dist: k * 30 / 3.6, alt: 100 + (k % 40) * 0.5});
     fs.mkdirSync(path.join(zw, 'Activities'));
     fs.writeFileSync(path.join(zw, 'Activities', 'eins.fit'), encodeFit({start: fitStart, records: recs}));
+    touch(path.join(zw, 'Activities', 'eins.fit'), fitEnd + MIN);
     // FIT einer anderen Uhrzeit (keine Überlappung): darf nie gewählt werden
     fs.writeFileSync(path.join(zw, 'Activities', 'anders.fit'), encodeFit({start: T0 - 5 * 60 * MIN,
         records: Array.from({length: 600}, (_, k) => ({t: T0 - 5 * 60 * MIN + k * 1000, power: 999}))}));
@@ -168,7 +171,7 @@ try {
     check(res.added === 1, 'ersetzte fahrt.jsonl: neue Fahrt archiviert', JSON.stringify(res));
 
     // --- FIT deckt nur einen Teil ab: 50 % → Mitschrift; 85 % → FIT, Lücke aus der Mitschrift ---
-    const partial = async (share, garbage = false) => {
+    const partial = async (share, garbage = false, late = MIN) => {
         const d = tmp(), z = tmp(); dirs.push(d, z);
         startAt(T0);
         const rr = rows('Quick', 1);
@@ -178,6 +181,7 @@ try {
         for (let t = Math.ceil(s / 1000) * 1000, k = 0; t <= s + (e - s) * share; t += 1000, k++)
             recs.push({t, power: 210, hr: 150, cad: 90, speed: 30, dist: 1000 + k * 30 / 3.6, alt: 100});
         fs.writeFileSync(path.join(z, 'Activities', 'teil.fit'), encodeFit({start: s, records: recs}));
+        touch(path.join(z, 'Activities', 'teil.fit'), e + late);
         if (garbage) fs.writeFileSync(path.join(z, 'Activities', 'kaputt.fit'), Buffer.from('das ist keine FIT-Datei, nur Müll'));
         const out = await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: OWN, defaults: DEF});
         return {out, rec: readRecord(d, listRecords(d)[0]?.id)};
@@ -191,6 +195,11 @@ try {
     check(near(p.rec?.avg?.w, 0.85 * 210 + 0.15 * 200, 1.5), 'Ø Watt aus FIT und Mitschrift', String(p.rec?.avg?.w));
     check(p.rec?.km?.[1]?.h > 140 && p.rec?.km?.[1]?.h < 150 && p.rec?.km?.[1]?.c > 85 && near(p.rec?.km?.[1]?.v, 30, 0.5), 'km 2: Puls/Kadenz/Tempo in der Lücke aus der Mitschrift', JSON.stringify(p.rec?.km?.[1]));
     check(p.rec?.dist === 2000 && near(p.rec?.km?.[0]?.t, 120, 4) && near(p.rec?.km?.[1]?.t, 240, 2), 'Strecke läuft in der Lücke weiter', JSON.stringify(p.rec?.km));
+    // FIT-Datei erst über 24 h nach dem Versuch geschrieben: gehört nicht dazu (wird nicht gelesen)
+    p = await partial(1, false, 25 * 60 * MIN);
+    check(p.rec?.source === 'mitschrift', 'FIT 25 h nach dem Versuch geschrieben: Quelle Mitschrift', p.rec?.source);
+    p = await partial(1, false, 23 * 60 * MIN);
+    check(p.rec?.source === 'fit', 'FIT 23 h nach dem Versuch geschrieben: Quelle FIT', p.rec?.source);
     // kaputte FIT-Datei im Ordner: kein Abbruch, die gute wird trotzdem genommen bzw. Mitschrift
     p = await partial(0.85, true);
     check(p.out?.added === 1 && p.rec?.source === 'fit', 'kaputte FIT-Datei daneben: kein Abbruch', JSON.stringify(p.out) + ' ' + p.rec?.source);

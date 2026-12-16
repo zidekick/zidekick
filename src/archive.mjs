@@ -14,6 +14,7 @@ export const ARCHIVE_VERSION = 1;
 const SESSION_GAP = 10 * 60 * 1000;   // wie in attempts.mjs: längere Pause beendet die Sitzung
 const FIT_COVER = 0.8;                // FIT-Datei passt, wenn sie den Versuch zu 80 % mit Sekunden abdeckt
 const HOLD = 5000;                    // Messwert gilt höchstens so lange bis zum nächsten (ms)
+const FIT_LATE = 24 * 60 * 60 * 1000; // FIT-Datei entsteht am Ende der Fahrt: später geschriebene gehören nicht dazu
 const STAND = 'stand.json';
 const ID = /^[0-9a-f]{12}$/;
 
@@ -93,6 +94,7 @@ function fitCache(zwiftDataDir) {
         let best = null;
         for (const f of files) {
             if (f.mtime < start) continue;   // vor dem Versuch zuletzt geschrieben: kann ihn nicht enthalten
+            if (f.mtime > end + FIT_LATE) continue;   // über 24 h danach geschrieben: andere Fahrt, nicht lesen
             const fit = load(f);
             if (!fit || !fit.records.length || fit.records[0].t > end || fit.records.at(-1).t < start) continue;
             const recs = fit.records.filter(r => r.t >= start && r.t <= end);
