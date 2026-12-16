@@ -300,6 +300,14 @@ function listIds(dir) {
 }
 
 // Alle Archivsätze ohne km/q, nach Start geordnet; id = Dateiname ohne .json
+// Zustand des Archivs für die Datenseite: running = ein Lauf ist im Gang (oder folgt gleich);
+// pending = ein Lauf steht aus, kann aber gerade nicht beginnen (während einer Fahrt): Neuaufbau nach
+// geänderter Vorgabe oder erster Lauf noch nicht geschehen. on = Archivierung überhaupt erlaubt.
+export function archiveState(a, on = true) {
+    const running = !!(a.running || a.again);
+    return {running, pending: !!on && !running && !!(a.rebuild || !a.ran)};
+}
+
 export function listRecords(dataDir) {
     const dir = path.join(dataDir, 'fahrten'), out = [];
     for (const id of listIds(dir)) {

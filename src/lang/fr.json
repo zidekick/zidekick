@@ -449,5 +449,7 @@
  "Für ältere Fahrten: FTP": "Pour les sorties plus anciennes : FTP",
  "Gewicht": "Poids",
  "Übernehmen": "Appliquer",
- "Daten öffnen ›": "Ouvrir les données ›"
+ "Daten öffnen ›": "Ouvrir les données ›",
+ "Werte werden nach der Fahrt neu berechnet.": "Les valeurs seront recalculées après la sortie.",
+ "Fahrten werden nach der Fahrt eingelesen.": "Les sorties seront lues après la sortie."
 }

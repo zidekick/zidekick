@@ -30,7 +30,7 @@ import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
-import {updateArchive, listRecords, readRecord, ownRoutesWithArchive} from './archive.mjs';
+import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState} from './archive.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -1003,7 +1003,7 @@ const handler = async (req, res) => {
         if (p === '/api/daten' && req.method === 'GET') {
             if (prefillOlderRides()) archive.rebuild = true;
             if (!archive.ran || archive.rebuild) requestArchive();
-            return sendJSON(res, 200, {...archiveOverview(), olderRides: olderRides(), running: archive.running || archive.again});
+            return sendJSON(res, 200, {...archiveOverview(), olderRides: olderRides(), ...archiveState(archive, ARCHIVE_ON)});
         }
         if (p === '/api/daten/route' && req.method === 'GET') {
             const r = archiveRoute(url.searchParams.get('key'));

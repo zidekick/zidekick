@@ -61,11 +61,11 @@ check(routeVersion(JSON.parse(JSON.stringify(wp))) === v1, 'gleiche Wegpunkte, g
 check(routeVersion([{...wp[0], x: 12340}, wp[1]]) === v1, 'unter 1 m verschoben: gleiche Version');
 check(routeVersion([{...wp[0], x: 12310 + 500}, wp[1]]) !== v1, 'Punkt um 5 m verschoben: andere Version');
 
-// 3. Zeilen der Mitschrift im Nachspielmodus (Server auf Testport 8812, eigener Datenordner ohne token.json)
+// 3. Zeilen der Mitschrift im Nachspielmodus (Server auf Testport 8812 (oder ZK_TEST_PORT), eigener Datenordner ohne token.json)
 const FIXTURE = path.join(ROOT, 'test', 'daten', 'fahrt-cruising.jsonl');
 let srv = null;
 try {
-    srv = await startReplay(FIXTURE, 8812);
+    srv = await startReplay(FIXTURE, +(process.env.ZK_TEST_PORT || 8812));
     const {call, step} = srv;
     const file = path.join(srv.dataDir, 'fahrt.jsonl');
     check(!fs.existsSync(path.join(srv.dataDir, 'token.json')), 'Datenordner ohne token.json');

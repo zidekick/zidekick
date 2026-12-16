@@ -5,9 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {ROOT, checker} from './replay.mjs';
+import {archiveState} from '../src/archive.mjs';
 
 const {check, abort, report} = checker('Datenseite-Schnittstellen');
-const PORT = 8812;
+const PORT = +(process.env.ZK_TEST_PORT || 8812); // anderer Port per ZK_TEST_PORT, falls 8812 belegt ist
 const MIN = 60000, STEP = 2000;
 const L = 200000;            // Runde 2 km (cm)
 const N = 120;               // Zeilen je Runde: 240 s
@@ -40,6 +41,12 @@ const s3 = rows('Lightning', 1);   // alte Zeilen ohne ownId: Zuordnung nur übe
 fs.writeFileSync(path.join(dataDir, 'fahrt.jsonl'), jsonl([...s1, ...s2, ...s3]));
 fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), JSON.stringify(OWN));
 
+// Port belegt (anderer ZIDEKICK läuft schon): abbrechen, statt dessen Archiv und Vorgaben zu verändern
+if (await fetch(`http://localhost:${PORT}/api/status`).then(() => true, () => false)) {
+    console.error(`Port ${PORT} ist belegt – anderen Server beenden oder ZK_TEST_PORT setzen.`);
+    process.exit(1);
+}
+
 // Kein Zwift-Ordner (nicht vorhandener Pfad): keine FIT-Dateien, keine Routendaten
 const srv = spawn(process.execPath, ['src/server.mjs', '--demo', '--daten', dataDir, '--port', String(PORT), '--https-port', String(PORT + 1),
     '--zwift-daten', path.join(dataDir, 'kein-zwift'), '--ohne-fenster'], {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']});
@@ -55,10 +62,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function settled() {
     for (let i = 0; i < 150; i++) {
         const r = await get('/api/daten');
-        if (r.code === 200 && !r.body.running) return r;
+        if (r.code === 200 && !r.body.running && !r.body.pending) return r;
         await sleep(200);
     }
     throw new Error('Archivierung endet nicht');
+}
+
+// Zustand für die Seite: während einer Fahrt kann ein Lauf nicht beginnen; ein ausstehender Neuaufbau
+// (Vorgabe geändert) muss als pending gemeldet werden, sonst hält die Seite ihn für erledigt
+{
+    const ran = {running: false, again: false, rebuild: false, ran: true};
+    check(JSON.stringify(archiveState(ran)) === '{"running":false,"pending":false}', 'Zustand: nichts zu tun', JSON.stringify(archiveState(ran)));
+    check(JSON.stringify(archiveState({...ran, rebuild: true})) === '{"running":false,"pending":true}', 'Zustand: Neuaufbau wartet (Fahrt läuft) → pending', JSON.stringify(archiveState({...ran, rebuild: true})));
+    check(archiveState({...ran, ran: false}).pending === true, 'Zustand: erster Lauf steht aus → pending');
+    check(JSON.stringify(archiveState({...ran, running: true, rebuild: true})) === '{"running":true,"pending":false}', 'Zustand: Lauf im Gang → running, nicht pending');
+    check(archiveState({...ran, again: true}).running === true, 'Zustand: Lauf folgt gleich → running');
+    check(archiveState({...ran, rebuild: true, ran: false}, false).pending === false, 'Zustand: Archivierung aus → nie pending');
 }
 
 try {
@@ -98,8 +117,11 @@ try {
 
     r = await post('/api/daten/aeltere', {ftp: 'viel', kg: 82});
     check(r.code === 400 && typeof r.body.error === 'string', 'ungültige FTP: 400', `${r.code} ${JSON.stringify(r.body)}`);
+    check(d.pending === false && d.running === false, 'nach dem Einlesen: weder running noch pending', JSON.stringify({running: d.running, pending: d.pending}));
     r = await post('/api/daten/aeltere', {ftp: 300, kg: 82});
     check(r.code === 200 && r.body.ok === true, 'Vorgabe gespeichert: {ok: true}', JSON.stringify(r.body));
+    const after = (await get('/api/daten')).body;
+    check(after.running === true || after.pending === true, 'direkt nach der Vorgabe: Neuaufbau läuft oder steht aus', JSON.stringify({running: after.running, pending: after.pending}));
     d = (await settled()).body;
     check(d.olderRides?.ftp === 300 && d.olderRides?.kg === 82, 'Vorgabe in /api/daten', JSON.stringify(d.olderRides));
     check(d.totals?.zones?.reduce((a, b) => a + b, 0) > 0, 'mit FTP: Zeit in Zonen', JSON.stringify(d.totals?.zones));
