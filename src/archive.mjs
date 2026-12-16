@@ -10,6 +10,8 @@ import {readFit, fitFiles} from './fit.mjs';
 import {stats, ascent} from './ridestats.mjs';
 
 export const ARCHIVE_VERSION = 1;
+// Zwifts courseId -> Nummer des Welt-Ordners (Welt einer Fahrt; im Server Ersatz, wenn das Log keine Welt nennt)
+export const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
 
 const SESSION_GAP = 10 * 60 * 1000;   // wie in attempts.mjs: längere Pause beendet die Sitzung
 const FIT_COVER = 0.8;                // FIT-Datei passt, wenn sie den Versuch zu 80 % mit Sekunden abdeckt
@@ -161,12 +163,15 @@ function buildRecord(a, rows, fitFor, defaults) {
     const step = (s, i) => (s && s[i] != null && s[i - 1] != null && s[i] >= s[i - 1] ? s[i] - s[i - 1] : null);
     for (let i = 1; i < len; i++) odo[i] = odo[i - 1] + (step(D.f, i) ?? step(D.l, i) ?? 0);
     const odoTotal = odo[len - 1];
-    // Rundenlänge aus der Mitschrift; volle Runde: Strecke = Rundenlänge, Position darauf skaliert
+    // Rundenlänge aus der Mitschrift; volle Runde: Strecke = Rundenlänge, Position darauf skaliert.
+    // Teilrunde: gefahren ab off (m, Lage beim Beginn der Mitschrift) bis zur Startlinie; pos ist immer
+    // die Lage in der Runde, damit km und q zu vollen Runden passen (fehlende erste km bleiben leer).
     const lapLen = (rs[0]?.track?.L ?? 0) / 100;
+    const off = a.partial && lapLen > 0 ? Math.min(lapLen, Math.max(0, (rs[0]?.track?.lapPos ?? 0) / 100)) : 0;
     const full = !a.nearly && lapLen > 0;
-    const dist = full ? lapLen : odoTotal;
-    const scale = full && odoTotal > 0 ? lapLen / odoTotal : 1;
-    const pos = odoTotal > 0 ? odo.map(d => Math.min(dist, d * scale)) : odo.map((_, i) => dist * i / len);
+    const dist = full ? lapLen - off : odoTotal;
+    const scale = full && odoTotal > 0 ? dist / odoTotal : 1;
+    const pos = odoTotal > 0 ? odo.map(d => off + Math.min(dist, d * scale)) : odo.map((_, i) => off + dist * i / len);
     const posAt = t => pos[Math.max(0, Math.min(len - 1, Math.floor((t - start) / 1000)))];
 
     // FTP und Gewicht: aus der Fahrt (Zwift-Profil), sonst Vorgabe für ältere Fahrten
@@ -190,7 +195,7 @@ function buildRecord(a, rows, fitFor, defaults) {
 
     // je Kilometer (laufende Zeit am Ende des km) und je 250 m (Watt fürs Zonenband)
     const bins = (size) => {
-        const n = Math.max(1, Math.ceil(dist / size - 1e-9)), from = new Array(n).fill(-1), to = new Array(n).fill(-1);
+        const n = Math.max(1, Math.ceil((off + dist) / size - 1e-9)), from = new Array(n).fill(-1), to = new Array(n).fill(-1);
         for (let i = 0; i < len; i++) {
             const k = Math.min(n - 1, Math.floor(pos[i] / size));
             if (from[k] < 0) from[k] = i;
@@ -199,7 +204,7 @@ function buildRecord(a, rows, fitFor, defaults) {
         return {n, from, to};
     };
     const K = bins(1000), km = [];
-    let lastT = 0;
+    let lastT = off > 0 ? null : 0;   // vor dem Beginn einer Teilrunde: keine Zeit
     for (let k = 0; k < K.n; k++) {
         const f = K.from[k], t = K.to[k];
         if (f < 0) { km.push({t: lastT, v: null, w: null, h: null, c: null, a: null}); continue; }
@@ -212,9 +217,14 @@ function buildRecord(a, rows, fitFor, defaults) {
     const Q = bins(250), q = [];
     for (let k = 0; k < Q.n; k++) q.push({w: hasW && Q.from[k] >= 0 ? round(mean(power, Q.from[k], Q.to[k])) : null});
 
+    // Welt aus Zwifts courseId der Zeilen (für den Weltfilter der Datenseite)
+    const course = rs.find(r => num(r.state?.courseId) != null)?.state.courseId;
+    const world = COURSE_TO_WORLD[course] ?? null;
+
     return {
         v: ARCHIVE_VERSION, key: a.key, group: a.group, name: a.name, ...(a.seenAs ? {seenAs: a.seenAs} : {}), routeKey: a.routeKey, version: a.version,
-        start, end, lap: a.lap, laps: a.laps, nearly: a.nearly, source: fit ? 'fit' : 'mitschrift',
+        start, end, lap: a.lap, laps: a.laps, nearly: a.nearly, ...(a.partial ? {partial: a.partial, from: round(off)} : {}), world,
+        source: fit ? 'fit' : 'mitschrift',
         ftp, kg, ftpFrom: num(ath?.ftp) > 0 ? 'fahrt' : 'vorgabe',
         time: round((end - start) / 1000), dist: round(dist), ascent: round(up),
         avg: {v: hasV ? round(mean(speed), 1) : null, w: hasW ? round(mean(power), 1) : null,
@@ -352,8 +362,8 @@ export function ownRoutesWithArchive(dataDir, ownRoutes = []) {
 const LEN_TOL = 0.01;
 const isLenVersion = v => typeof v === 'string' && /^L\d+$/.test(v);
 export function routeVersions(rides, fingerprint = null) {
-    // Rundenlänge in m: Strecke voller Runden, sonst die Länge aus der Version
-    const lenOf = r => (!r.nearly && r.dist > 0 ? r.dist : isLenVersion(r.version) ? +r.version.slice(1) : null);
+    // Rundenlänge in m: Strecke voller Runden (nicht fast vollständig, keine Teilrunde), sonst die Länge aus der Version
+    const lenOf = r => (!r.nearly && !r.partial && r.dist > 0 ? r.dist : isLenVersion(r.version) ? +r.version.slice(1) : null);
     const same = (a, b) => a != null && b != null && Math.abs(a - b) <= LEN_TOL * Math.max(a, b);
     const groups = [];   // {len, version}: erste Altfahrt einer Länge gibt den Namen
     for (const r of rides) {
@@ -365,7 +375,7 @@ export function routeVersions(rides, fingerprint = null) {
     }
     const current = fingerprint && rides.some(r => r.version === fingerprint) ? fingerprint : rides.at(-1)?.version ?? null;
     if (current && !isLenVersion(current)) {
-        const ref = rides.filter(r => r.version === current && !r.nearly && r.dist > 0).at(-1)?.dist;
+        const ref = rides.filter(r => r.version === current && !r.nearly && !r.partial && r.dist > 0).at(-1)?.dist;
         const join = new Set(groups.filter(g => same(g.len, ref)).map(g => g.version));
         for (const r of rides) if (join.has(r.version)) r.version = current;
     }

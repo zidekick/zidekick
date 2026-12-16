@@ -30,7 +30,7 @@ import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
-import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions} from './archive.mjs';
+import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions, COURSE_TO_WORLD} from './archive.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -293,8 +293,7 @@ async function refreshRouteMenu() {
     } finally { routeMenu.trying = false; }
 }
 
-// Zwifts courseId -> Nummer des Welt-Ordners (nur als Ersatz, wenn das Log keine Welt nennt).
-const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
+// Zwifts courseId -> Nummer des Welt-Ordners: COURSE_TO_WORLD aus archive.mjs (nur als Ersatz, wenn das Log keine Welt nennt).
 
 // Fahrt-Zustand (Navi-Route, Spur, Automatik, Aussetzer …): siehe ride.mjs
 const ride = new Ride();
@@ -373,31 +372,44 @@ function runArchive() {
 function requestArchive() {
     if (!runArchive() && archive.running) archive.again = true;
 }
-// Routenliste und Gesamtwerte für die Datenseite (ohne Werte je Fahrt)
+// Routenliste und Gesamtwerte für die Datenseite (ohne Werte je Fahrt).
+// Je Route die Welt (Nummer des Welt-Ordners, für den Weltfilter): eigene Route aus eigene-routen.json,
+// Zwift-Route aus Zwifts Routendaten (nach Namen), sonst aus der neuesten Fahrt (courseId der Mitschrift).
+// partial: Zahl der Teilrunden; partialFrom: ihr Anteil beim Beginn, wenn alle gleich (sonst null).
 const GROUP_ORDER = ['own', 'zwift', 'portal'];
+function zwiftWorlds() {
+    const m = new Map();
+    for (const r of db.byHash.values()) if (!r.own && !r.portal && r.name && !m.has(r.name)) m.set(r.name, r.world);
+    return m;
+}
 function archiveOverview() {
-    const ownNow = new Map(ownRoutesNow().map(r => [r.id, r]));
+    const ownNow = new Map(ownRoutesNow().map(r => [r.id, r])), zw = zwiftWorlds();
     const byKey = new Map(), totals = {time: 0, dist: 0, ascent: 0, zones: [0, 0, 0, 0, 0, 0]};
     for (const r of listRecords(DATA)) {   // nach Start geordnet: der zuletzt gesehene Name ist der neueste
         totals.time += r.time || 0; totals.dist += r.dist || 0; totals.ascent += r.ascent || 0;
         if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) totals.zones[i] += s || 0; });
         let e = byKey.get(r.routeKey);
-        if (!e) byKey.set(r.routeKey, e = {routeKey: r.routeKey, group: r.group, name: r.name, deleted: false, attempts: 0, laps: 0, nearly: 0});
+        if (!e) byKey.set(r.routeKey, e = {routeKey: r.routeKey, group: r.group, name: r.name, deleted: false, attempts: 0, laps: 0, nearly: 0, partial: 0, partialFrom: null, world: null});
         e.name = r.name;
+        if (r.world != null) e.world = r.world;
         e.attempts++;                                   // jeder Versuch (volle Runde) zählt
         e.laps = Math.max(e.laps, r.laps || 1);         // meiste Runden einer Fahrt („4 Runden“)
         if (r.nearly) e.nearly++;
+        if (r.partial) { e.partialFrom = e.partial && e.partialFrom !== r.partial ? null : r.partial; e.partial++; }
     }
     // eigene Routen: aktueller Name; nicht mehr vorhanden: gelöscht (Fahrten bleiben)
     for (const e of byKey.values()) if (e.group === 'own') {
         const o = ownNow.get(e.routeKey.slice(4));
-        if (o) e.name = o.name; else e.deleted = true;
-    }
+        if (o) { e.name = o.name; e.world = o.world ?? e.world; } else e.deleted = true;
+    } else if (e.group === 'zwift' && zw.has(e.name)) e.world = zw.get(e.name);
     const routes = [...byKey.values()].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
         || b.attempts - a.attempts || String(a.name).localeCompare(String(b.name)));
     for (const k of ['time', 'dist', 'ascent']) totals[k] = Math.round(totals[k]);
     totals.zones = totals.zones.map(Math.round);
-    return {routes, totals};
+    // Namen der Welten, die bei eigenen und Zwift-Routen vorkommen (Climb Portal wird nicht gefiltert)
+    const worlds = {};
+    for (const e of routes) if (e.group !== 'portal' && e.world != null) worlds[e.world] = WORLD_NAMES[e.world] ?? null;
+    return {routes, totals, worlds};
 }
 // Alle Fahrten einer Route mit allen Werten; null bei unbekannter Route
 function archiveRoute(key) {

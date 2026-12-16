@@ -79,11 +79,36 @@ try {
     a = find(r);
     check(a.length === 1 && a[0].firstRow === 50 && a[0].start === r[50].state.measuredAt, 'Start bei lapPos 0, nicht bei der Anfahrt', JSON.stringify(a[0]));
 
-    // Runde begonnen, ohne dass der Start mitgeschrieben ist (ZIDEKICK mitten in der Runde gestartet)
+    // Runde begonnen, ohne dass der Start mitgeschrieben ist (ZIDEKICK mitten in der Runde gestartet):
+    // ab höchstens 50 % der Runde bis ins Ziel zählt sie als Teilrunde (partial = Anteil beim Beginn)
     startAt(T0);
-    r = rows('Quick', 2).slice(N / 2);
+    r = rows('Quick', 2).slice(N * 0.6);
     a = find(r);
-    check(a.length === 1 && a[0].lap === 1 && a[0].laps === 1, 'halbe erste Runde zählt nicht', brief(a));
+    check(a.length === 1 && a[0].lap === 1 && a[0].laps === 1 && !('partial' in a[0]), 'Beginn bei 60 %: erste Runde zählt nicht', brief(a));
+    startAt(T0);
+    r = rows('Quick', 2).slice(N * 0.06);
+    a = find(r);
+    check(a.length === 2 && a[0].partial === 0.06 && a[0].lap === 1 && a[0].laps === 2, 'Beginn bei 6 %: Teilrunde mit partial 0.06 als Runde 1', brief(a) + ' ' + a[0]?.partial);
+    check(a[0]?.firstRow === 0 && a[0]?.lastRow === N - N * 0.06 && !a[0]?.nearly, 'Teilrunde: Zeilen ab dem Beginn bis zur Startlinie', `${a[0]?.firstRow}-${a[0]?.lastRow}`);
+    check(a[1] && !('partial' in a[1]) && a[1].lap === 2, 'Runde danach: volle Runde ohne partial', JSON.stringify(a[1] && {lap: a[1].lap, partial: a[1].partial}));
+    startAt(T0);
+    a = find(rows('Quick', 1).slice(N / 2));
+    check(a.length === 1 && a[0].partial === 0.5, 'Beginn bei 50 %: Teilrunde', brief(a) + ' ' + a[0]?.partial);
+    startAt(T0);
+    a = find(rows('Quick', 0.9).slice(N * 0.06));
+    check(a.length === 0, 'Beginn bei 6 %, nicht bis ins Ziel: kein Versuch', brief(a));
+    startAt(T0);
+    a = find([...rows('40k Watopia', 0.92).slice(N * 0.06), ...rows('Quick', 1)]);
+    check(a.length === 1 && a[0].name === 'Quick', 'Teilrunde bis 92 % vor eigener Route: kein Versuch (nie fast vollständig)', brief(a));
+    startAt(T0);
+    a = find(rows('Flat Route', 1).slice(N * 0.1));
+    check(a.length === 1 && a[0].group === 'zwift' && a[0].partial === 0.1, 'Zwift-Route: Teilrunde ab 10 %', brief(a) + ' ' + a[0]?.partial);
+    startAt(T0);
+    a = find([...rows('The Classic', 1).slice(N * 0.1), ...rows('Cruising', 1)]);
+    check(a.length === 1 && a[0].name === 'Cruising', 'Teilrunde einer Einstiegsroute zählt nicht', brief(a));
+    startAt(T0);
+    a = find(rows('Quick', 1).slice(N * 0.003));
+    check(a.length === 1 && a[0].firstRow === 0 && !('partial' in a[0]), 'Beginn innerhalb 300 m nach der Startlinie: volle Runde', brief(a) + ' ' + a[0]?.partial);
 
     // Abgeschlossen ab 99 %
     startAt(T0);
@@ -142,6 +167,9 @@ try {
     startAt(T0);
     a = find(rows(undefined, 0.6, {L: 300000, portal: 10054, loop: false}));
     check(a.length === 0, 'Portal-Anstieg nicht bis oben: kein Versuch', brief(a));
+    startAt(T0);
+    a = find(climb().slice(N * 0.2));
+    check(a.length === 1 && a[0].group === 'portal' && a[0].partial === 0.2, 'Portal-Anstieg ab 20 %: Teilrunde', brief(a) + ' ' + a[0]?.partial);
 
     // Gleicher Name als eigene Route und Zwift-Route
     startAt(T0);

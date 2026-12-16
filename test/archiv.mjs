@@ -170,6 +170,24 @@ try {
     res = await updateArchive({dataDir: d2, zwiftDataDir: path.join(d2, 'gibtsnicht'), ownRoutes: OWN, defaults: {}});
     check(res.added === 1, 'ersetzte fahrt.jsonl: neue Fahrt archiviert', JSON.stringify(res));
 
+    // --- Teilrunde (Mitschrift beginnt bei 50 % der Runde): Werte nur über den gefahrenen Teil, km und q nach
+    // Lage in der Runde (fehlender erster km leer), Welt aus Zwifts courseId ---
+    {
+        const d = tmp(); dirs.push(d);
+        startAt(T0);
+        const rr = rows('Quick', 1).slice(N / 2).map(x => ({...x, state: {...x.state, courseId: 6}}));
+        fs.writeFileSync(path.join(d, 'fahrt.jsonl'), jsonl(rr));
+        res = await updateArchive({dataDir: d, zwiftDataDir: path.join(d, 'gibtsnicht'), ownRoutes: OWN, defaults: DEF});
+        const t = readRecord(d, listRecords(d)[0]?.id);
+        check(res.added === 1 && t?.partial === 0.5 && t?.from === 1000, 'Teilrunde ab 50 %: partial 0.5, from 1000 m', JSON.stringify({res, p: t?.partial, f: t?.from}));
+        check(t?.dist === 1000 && near(t?.time, 120, 2), 'Teilrunde: Strecke und Zeit nur des gefahrenen Teils', JSON.stringify({d: t?.dist, t: t?.time}));
+        check(t?.km?.length === 2 && t.km[0].v === null && t.km[0].w === null && t.km[0].t === null, 'Teilrunde: km 1 fehlt (leer)', JSON.stringify(t?.km?.[0]));
+        check(near(t?.km?.[1]?.w, 200, 1) && near(t?.km?.[1]?.t, 120, 2), 'Teilrunde: km 2 mit Werten', JSON.stringify(t?.km?.[1]));
+        check(t?.q?.length === 8 && t.q.slice(0, 4).every(x => x.w === null) && t.q.slice(4).every(x => x.w === 200), 'Teilrunde: q je 250 m nach Lage in der Runde', JSON.stringify(t?.q));
+        check(t?.world === 1, 'Welt aus courseId 6 → 1', String(t?.world));
+        check(r1?.world === null && !('partial' in (r1 || {})) && !('from' in (r1 || {})), 'volle Runde ohne courseId: world null, ohne partial/from', JSON.stringify({w: r1?.world, p: r1?.partial}));
+    }
+
     // --- FIT deckt nur einen Teil ab: 50 % → Mitschrift; 85 % → FIT, Lücke aus der Mitschrift ---
     const partial = async (share, garbage = false, late = MIN) => {
         const d = tmp(), z = tmp(); dirs.push(d, z);
@@ -281,6 +299,10 @@ try {
         rides = [ride('L47000', 47000, 1), ride('L52000', 52000, 2)];
         v = routeVersions(rides, null);
         check(v.current === 'L52000' && v.versions.length === 2, 'ohne Fingerabdruck: neueste Fahrt', JSON.stringify(v));
+        // Teilrunde (Strecke nur ein Teil der Runde): Länge aus der Version, gehört zur aktuellen Version
+        rides = [{...ride('L52000', 49000, 1), partial: 0.06}, ride(FP, 52000, 2)];
+        v = routeVersions(rides, FP);
+        check(rides[0].version === FP && v.versions.length === 1, 'Teilrunde einer Altfahrt: Länge aus der Version, aktuelle Version', JSON.stringify({v, r: rides.map(r => r.version)}));
         // Fingerabdruck der Route heute noch nicht gefahren: neueste Fahrt
         rides = [ride('L52000', 52000, 1), ride(FP, 52000, 2)];
         v = routeVersions(rides, 'ffffffffff');

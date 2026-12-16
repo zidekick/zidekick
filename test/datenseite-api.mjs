@@ -25,7 +25,7 @@ function rows(route, laps) {
         clock += STEP;
         odo += i ? L / N / 100 : 0;
         out.push({t: clock, ms: 100, route, state: {measuredAt: clock - 500, distance: Math.round(odo), speed: 30, power: 200 + (i % 7) * 20, heartrate: 140,
-            cadence: 85, altitude: 1000, climbing: Math.floor(i / 10), x: 0, z: 0, roadId: 1, routeId: 1, portal: false, forward: true},
+            cadence: 85, altitude: 1000, climbing: Math.floor(i / 10), x: 0, z: 0, roadId: 1, routeId: 1, portal: false, forward: true, courseId: 8},
             track: {onRoute: true, phase: 'lap', lap: Math.floor(p) + 1, lapPos: (p % 1) * L, L, L0: 0, finished: false}, prog: null, offers: [], auto: null, zt: []});
     }
     return out;
@@ -36,7 +36,8 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zk-datenseite-'));
 clock = Date.now() - 2 * 24 * 60 * MIN;
 const s1 = rows('Quick', 2);
 clock += 60 * MIN; odo = 0;
-const s2 = rows('Flat Route', 1);
+// Zwift-Route ab 25 % der Runde (Mitschrift begann mitten in der Runde): Teilrunde
+const s2 = rows('Flat Route', 1).slice(N / 4);
 clock += 60 * MIN; odo = 0;
 const s3 = rows('Lightning', 1);   // alte Zeilen ohne ownId: Zuordnung nur über den Namen
 clock += 60 * MIN; odo = 0;
@@ -100,9 +101,13 @@ try {
     check(quick?.group === 'own' && quick?.name === 'Quick' && quick?.deleted === false, 'eigene Route Quick in der Liste', JSON.stringify(quick));
     check(quick?.attempts === 2 && quick?.laps === 2 && quick?.nearly === 0, 'Quick: 2 Versuche aus einer Fahrt mit 2 Runden', JSON.stringify(quick));
     check(flat?.group === 'zwift' && flat?.attempts === 1 && flat?.laps === 1, 'Zwift-Route Flat Route: 1 Versuch', JSON.stringify(flat));
+    check(flat?.partial === 1 && flat?.partialFrom === 0.25 && quick?.partial === 0, 'Teilrunde gezählt (partial, partialFrom)', JSON.stringify({flat, q: quick?.partial}));
+    check(quick?.world === 1 && flat?.world === 4, 'Welt je Route: eigene aus eigene-routen.json, Zwift-Route aus der Fahrt (courseId 8 → 4)', JSON.stringify({q: quick?.world, f: flat?.world}));
+    check(d.routes?.every(r => 'world' in r), 'jede Route mit world', JSON.stringify(d.routes?.map(r => r.world)));
+    check(d.worlds?.[1] === 'Watopia' && d.worlds?.[4] === 'New York' && Object.keys(d.worlds || {}).length === 2, 'Namen der vorkommenden Welten', JSON.stringify(d.worlds));
     check(d.routes?.length === 3, 'genau drei Routen', String(d.routes?.length));
     check(d.routes?.every(r => !('rides' in r) && !('km' in r)), 'Liste ohne Fahrtwerte');
-    check(Math.abs(d.totals?.time - 5 * 240) <= 10 && Math.abs(d.totals?.dist - 10000) <= 1, 'Gesamtwerte: 5 Runden, 20 min, 10 km', JSON.stringify(d.totals));
+    check(Math.abs(d.totals?.time - 4.75 * 240) <= 10 && Math.abs(d.totals?.dist - 9500) <= 1, 'Gesamtwerte: 4 Runden und 75 % einer Runde', JSON.stringify(d.totals));
     check(Array.isArray(d.totals?.zones) && d.totals.zones.length === 6 && d.totals.zones.every(z => z === 0), 'ohne FTP: Zonen leer', JSON.stringify(d.totals?.zones));
     check(d.olderRides?.ftp === null && d.olderRides?.kg === null, 'Vorgabe ältere Fahrten ohne Profil: leer', JSON.stringify(d.olderRides));
     check(/Fahrtenarchiv: 5 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 5 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
@@ -118,6 +123,10 @@ try {
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:bb22'));
     check(r.code === 200 && r.body.rides?.length === 2 && r.body.current === routeVersion(OWN[1].waypoints), 'Lightning: 2 Fahrten, aktuelle Version = Fingerabdruck', JSON.stringify({c: r.body.current, v: r.body.versions}));
     check(r.body.rides?.every(x => x.version === r.body.current) && r.body.versions?.length === 1, 'Altfahrt gleicher Länge zählt zur aktuellen Version', JSON.stringify({c: r.body.current, v: r.body.versions, r: r.body.rides?.map(x => x.version)}));
+
+    r = await get('/api/daten/route?key=' + encodeURIComponent('zwift:Flat Route'));
+    const fr = r.body.rides?.[0];
+    check(fr?.partial === 0.25 && fr?.from === 500 && fr?.dist === 1500 && fr?.km?.length === 2 && fr.km[0].w != null && fr.q?.[0]?.w === null && fr.q?.[2]?.w != null, 'Teilrunde mit partial, from und km nach Lage in der Runde', JSON.stringify(fr && {p: fr.partial, f: fr.from, km: fr.km?.length}));
 
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:gibtsnicht'));
     check(r.code === 404 && typeof r.body.error === 'string', 'unbekannte Route: 404', `${r.code} ${JSON.stringify(r.body)}`);

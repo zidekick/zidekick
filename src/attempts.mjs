@@ -2,7 +2,8 @@
 // Regeln wie in der Spec „Was als Fahrt zählt“ (plaene/2026-12-16-datenseite.md):
 // Sitzung = Zeilen ohne Pause über 10 min; Fahrt = zusammenhängender Abschnitt derselben Route in
 // einer Sitzung; Versuch = Runde ab der Startlinie (lapPos ≈ 0, nie die Anfahrt) bis zum Beginn der
-// nächsten Runde oder bis 99 % der Rundenlänge. Nur lesen, nichts schreiben.
+// nächsten Runde oder bis 99 % der Rundenlänge. Beginnt die Mitschrift mitten in der Runde (höchstens
+// bei 50 %) und erreicht sie das Ziel, zählt sie als Teilrunde (partial). Nur lesen, nichts schreiben.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {portalRoute} from './portal.mjs';
@@ -12,6 +13,7 @@ const FLICKER = 60 * 1000;            // kürzere Einschübe anderer Routennamen
 const DONE = 0.99;                    // Anteil der Runde, ab dem sie als abgeschlossen gilt
 const NEARLY = 0.90;                  // „fast vollständig“ bei direktem Wechsel auf eine andere eigene Route
 const START_TOL = 30000;              // Rundenbeginn mitgeschrieben: lapPos höchstens 300 m (cm)
+const PARTIAL_MAX = 0.5;              // Teilrunde: Mitschrift beginnt spätestens bei 50 % der Runde
 const BACK_TOL = 30000;               // kleine Rücksprünge der Positionsbestimmung (cm)
 const SLACK = 30000;                  // Spielraum für Sprünge nach vorn über die gefahrene Strecke hinaus (cm)
 const PORTAL_PREFIX = 'Climb Portal - ';
@@ -139,21 +141,22 @@ function segments(rows, ownByName, ownById) {
     return segs;
 }
 
-// Runden eines Abschnitts: [{first, last, frac, closed, L}] mit Zeilenindizes; nur Runden, deren
-// Beginn an der Startlinie mitgeschrieben ist. Die Rundennummer der Positionsbestimmung taugt nicht
+// Runden eines Abschnitts: [{first, last, frac, closed, L, started, from}] mit Zeilenindizes; started:
+// Beginn an der Startlinie mitgeschrieben, sonst from = Anteil der Runde bei der ersten Zeile
+// (Mitschrift mitten in der Runde begonnen, nur die erste Runde eines Abschnitts). Die Rundennummer der Positionsbestimmung taugt nicht
 // (springt bei Routenwechseln und Neustarts zurück); entscheidend ist, dass lapPos stetig zur
 // gefahrenen Strecke (state.distance) passt. Sprünge, die nicht dazu passen (Fehlortung für ein paar
 // Zeilen), werden übergangen. closed: die nächste Runde hat an der Startlinie begonnen.
 function lapsOf(rows, idx) {
     const laps = [];
     let cur = null, lastPos = 0, lastDist = null;
-    const finish = () => { if (cur?.started) laps.push({...cur, last: cur.closed ? cur.last : cur.peak}); cur = null; };
+    const finish = () => { if (cur) laps.push({...cur, last: cur.closed ? cur.last : cur.peak}); cur = null; };
     for (const i of idx) {
         const tr = rows[i].track, d = rows[i].state?.distance;
         if (!tr || tr.phase !== 'lap' || tr.onRoute === false || !(tr.L > 0) || !Number.isFinite(tr.lapPos)) continue;
         const pos = Math.min(tr.lapPos, tr.L), atStart = pos <= START_TOL;
         const newLap = () => {
-            cur = {started: atStart, first: i, peak: i, frac: pos / tr.L, L: tr.L, closed: false};
+            cur = {started: atStart, from: pos / tr.L, first: i, peak: i, frac: pos / tr.L, L: tr.L, closed: false};
             lastPos = pos; lastDist = Number.isFinite(d) ? d : null;
         };
         if (!cur || Math.abs(tr.L - cur.L) > cur.L * 0.01) { finish(); newLap(); continue; }
@@ -201,6 +204,11 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
         const laps = lapsOf(rows, s.idx), found = [];
         laps.forEach((l, j) => {
             const done = l.closed || l.frac >= DONE;
+            // Teilrunde: ab höchstens 50 % bis ins Ziel; Anteil beim Beginn auf 2 Stellen (mindestens 0,01)
+            if (!l.started) {
+                if (done && l.from <= PARTIAL_MAX) found.push({...l, nearly: false, partial: Math.max(0.01, Math.round(l.from * 100) / 100)});
+                return;
+            }
             // „fast vollständig“ nur für die letzte Runde direkt vor dem Wechsel
             const nearly = !done && j === laps.length - 1 && s.group === 'own' && toOtherOwn && l.frac >= NEARLY;
             if (done || nearly) found.push({...l, nearly});
@@ -211,6 +219,7 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
             const start = timeOf(first), end = timeOf(rows[l.last]);
             out.push({key: `${s.routeKey}|${start}|${j + 1}`, group: s.group, name, routeKey: s.routeKey, version,
                 start, end, lap: j + 1, laps: found.length, nearly: l.nearly, firstRow: l.first, lastRow: l.last,
+                ...(l.partial ? {partial: l.partial} : {}),
                 ...(s.group === 'own' && s.seenAs ? {seenAs: s.seenAs} : {})});
         });
     });
