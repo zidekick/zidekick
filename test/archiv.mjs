@@ -156,6 +156,44 @@ try {
     check(n1?.km?.[0]?.g === undefined, 'ohne Gang: kein g', JSON.stringify(n1?.km?.[0]));
     check(readRecord(d2, '../stand') === null && readRecord(d2, 'abcdefabcdef') === null, 'readRecord: ungültige/fehlende Kennung → null');
 
+    // --- fahrt.jsonl ersetzt (kleiner als der Merker): neu einlesen statt für immer stehen zu bleiben ---
+    startAt(T0 + 5 * 60 * MIN);
+    fs.writeFileSync(path.join(d2, 'fahrt.jsonl'), jsonl(rows('Quick', 0.995)));   // 119 statt 121 Zeilen
+    check(fs.statSync(path.join(d2, 'fahrt.jsonl')).size < JSON.parse(fs.readFileSync(path.join(d2, 'fahrten', 'stand.json'), 'utf8')).offset,
+        'Testaufbau: neue Datei kleiner als Merker');
+    res = await updateArchive({dataDir: d2, zwiftDataDir: path.join(d2, 'gibtsnicht'), ownRoutes: OWN, defaults: {}});
+    check(res.added === 1, 'ersetzte fahrt.jsonl: neue Fahrt archiviert', JSON.stringify(res));
+
+    // --- FIT deckt nur einen Teil ab: 50 % → Mitschrift; 85 % → FIT, Lücke aus der Mitschrift ---
+    const partial = async (share, garbage = false) => {
+        const d = tmp(), z = tmp(); dirs.push(d, z);
+        startAt(T0);
+        const rr = rows('Quick', 1);
+        fs.writeFileSync(path.join(d, 'fahrt.jsonl'), jsonl(rr));
+        fs.mkdirSync(path.join(z, 'Activities'));
+        const s = rr[0].state.measuredAt, e = rr.at(-1).state.measuredAt, recs = [];
+        for (let t = Math.ceil(s / 1000) * 1000, k = 0; t <= s + (e - s) * share; t += 1000, k++)
+            recs.push({t, power: 210, hr: 150, cad: 90, speed: 30, dist: 1000 + k * 30 / 3.6, alt: 100});
+        fs.writeFileSync(path.join(z, 'Activities', 'teil.fit'), encodeFit({start: s, records: recs}));
+        if (garbage) fs.writeFileSync(path.join(z, 'Activities', 'kaputt.fit'), Buffer.from('das ist keine FIT-Datei, nur Müll'));
+        const out = await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: OWN, defaults: DEF});
+        return {out, rec: readRecord(d, listRecords(d)[0]?.id)};
+    };
+    let p = await partial(0.5);
+    check(p.rec?.source === 'mitschrift', 'FIT deckt 50 %: Quelle Mitschrift', p.rec?.source);
+    p = await partial(0.85);
+    check(p.rec?.source === 'fit', 'FIT deckt 85 %: Quelle FIT', p.rec?.source);
+    check(p.rec?.q?.every(x => x.w >= 199), 'keine Null-Delle in der Lücke (q)', JSON.stringify(p.rec?.q));
+    check(p.rec?.q?.at(-1)?.w === 200, 'letzte 250 m: Watt aus der Mitschrift', JSON.stringify(p.rec?.q?.at(-1)));
+    check(near(p.rec?.avg?.w, 0.85 * 210 + 0.15 * 200, 1.5), 'Ø Watt aus FIT und Mitschrift', String(p.rec?.avg?.w));
+    check(p.rec?.km?.[1]?.h > 140 && p.rec?.km?.[1]?.h < 150 && p.rec?.km?.[1]?.c > 85 && near(p.rec?.km?.[1]?.v, 30, 0.5), 'km 2: Puls/Kadenz/Tempo in der Lücke aus der Mitschrift', JSON.stringify(p.rec?.km?.[1]));
+    check(p.rec?.dist === 2000 && near(p.rec?.km?.[0]?.t, 120, 4) && near(p.rec?.km?.[1]?.t, 240, 2), 'Strecke läuft in der Lücke weiter', JSON.stringify(p.rec?.km));
+    // kaputte FIT-Datei im Ordner: kein Abbruch, die gute wird trotzdem genommen bzw. Mitschrift
+    p = await partial(0.85, true);
+    check(p.out?.added === 1 && p.rec?.source === 'fit', 'kaputte FIT-Datei daneben: kein Abbruch', JSON.stringify(p.out) + ' ' + p.rec?.source);
+    p = await partial(0, true);
+    check(p.out?.added === 1 && p.rec?.source === 'mitschrift', 'nur kaputte FIT-Datei: Quelle Mitschrift', JSON.stringify(p.out) + ' ' + p.rec?.source);
+
     // --- laufende Sitzung: Offset bleibt am Sitzungsbeginn, Neuverarbeitung überschreibt ---
     const d3 = tmp(); dirs.push(d3);
     const f3 = path.join(d3, 'fahrt.jsonl');

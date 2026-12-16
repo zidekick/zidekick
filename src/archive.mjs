@@ -131,23 +131,31 @@ function buildRecord(a, rows, fitFor, defaults) {
     const len = Math.max(1, Math.round((end - start) / 1000));
     const fit = fitFor(start, end);
     const S = (list, get) => list.map(x => [x.t, get(x)]).filter(([, v]) => num(v) != null);
-    let src;
-    if (fit) src = fit.map(r => ({t: r.t, power: r.power ?? 0, hr: r.hr, cad: r.cad, speed: r.speed, dist: r.dist, alt: r.alt}));
-    else src = rs.map(r => ({t: timeOf(r), power: r.state?.power, hr: r.state?.heartrate, cad: r.state?.cadence, speed: r.state?.speed,
+    // Mitschrift immer; FIT (Sekundenwerte) geht vor. Deckt die FIT-Datei nur 80–99 % ab, kommen die
+    // Sekunden der Lücken aus der Mitschrift (keine Null-Delle bei Watt, Puls usw.).
+    const log = rs.map(r => ({t: timeOf(r), power: r.state?.power, hr: r.state?.heartrate, cad: r.state?.cadence, speed: r.state?.speed,
         dist: r.state?.distance, alt: num(r.state?.altitude) == null ? null : r.state.altitude / 100}));
-    const power = onGrid(S(src, x => x.power), start, len, 0);
-    const hr = onGrid(S(src, x => x.hr), start, len);
-    const cad = onGrid(S(src, x => x.cad), start, len);
-    const speed = onGrid(S(src, x => x.speed), start, len);
-    const alt = onGrid(S(src, x => x.alt), start, len);
+    const fsrc = fit ? fit.map(r => ({t: r.t, power: r.power ?? 0, hr: r.hr, cad: r.cad, speed: r.speed, dist: r.dist, alt: r.alt})) : [];
+    const grid = get => {
+        const l = onGrid(S(log, get), start, len);
+        if (!fit) return {g: l, f: null, l};
+        const f = onGrid(S(fsrc, get), start, len);
+        return {g: f.map((v, i) => v ?? l[i]), f, l};
+    };
+    const power = grid(x => x.power).g.map(v => v ?? 0);
+    const hr = grid(x => x.hr).g;
+    const cad = grid(x => x.cad).g;
+    const speed = grid(x => x.speed).g;
+    // Höhe: FIT und Mitschrift haben verschiedene Nullpunkte, daher nicht mischen; Lücken halten den letzten Wert
+    const alt = fit ? onGrid(S(fsrc, x => x.alt), start, len) : grid(x => x.alt).g;
+    if (fit) for (let i = 1; i < len; i++) if (alt[i] == null) alt[i] = alt[i - 1];
     const gear = onGrid(rs.map(r => [timeOf(r), num(r.gear)]).filter(([, v]) => v != null), start, len);
-    // gefahrene Strecke je Sekunde ab Start (m), aus Zwifts Zähler; springt er zurück, zählt er weiter
-    const distS = S(src, x => x.dist);
-    let acc = 0;
-    const cum = distS.map(([t, d], i) => { if (i && d > distS[i - 1][1]) acc += d - distS[i - 1][1]; return [t, acc]; });
-    const odo = onGrid(cum, start, len);
-    for (let i = 0; i < len; i++) if (odo[i] == null) odo[i] = i ? odo[i - 1] : 0;
-    const odoTotal = cum.length ? cum.at(-1)[1] : 0;
+    // gefahrene Strecke je Sekunde ab Start (m): Zuwachs aus dem FIT-Zähler, in Lücken aus Zwifts Zähler
+    // der Mitschrift; springt ein Zähler zurück (neue Aktivität), zählt diese Sekunde nicht
+    const D = grid(x => x.dist), odo = new Array(len).fill(0);
+    const step = (s, i) => (s && s[i] != null && s[i - 1] != null && s[i] >= s[i - 1] ? s[i] - s[i - 1] : null);
+    for (let i = 1; i < len; i++) odo[i] = odo[i - 1] + (step(D.f, i) ?? step(D.l, i) ?? 0);
+    const odoTotal = odo[len - 1];
     // Rundenlänge aus der Mitschrift; volle Runde: Strecke = Rundenlänge, Position darauf skaliert
     const lapLen = (rs[0]?.track?.L ?? 0) / 100;
     const full = !a.nearly && lapLen > 0;
@@ -247,7 +255,10 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
     fs.mkdirSync(dir, {recursive: true});
     const standFile = path.join(dir, STAND);
     const stand = readJSON(standFile);
-    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset);
+    let size = 0;
+    try { size = fs.statSync(path.join(dataDir, 'fahrt.jsonl')).size; } catch { /* noch keine Mitschrift */ }
+    // Mitschrift kleiner als der Merker: ersetzt oder zurückgesetzt, also von vorn
+    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset) || size < stand.offset;
     const ctx = {dir, ownRoutes, defaults, fitFor: fitCache(zwiftDataDir), added: 0};
     const from = full ? 0 : stand.offset;
     const before = full ? listIds(dir) : new Set(stand.openIds || []);   // dürfen wegfallen, wenn nicht neu erzeugt
