@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {checker} from './replay.mjs';
 import {encodeFit} from './fitencode.mjs';
-import {updateArchive, listRecords, readRecord, ARCHIVE_VERSION} from '../src/archive.mjs';
+import {updateArchive, listRecords, readRecord, routeVersions, ARCHIVE_VERSION} from '../src/archive.mjs';
 
 const {check, abort, report} = checker('Archiv');
 const MIN = 60000, STEP = 2000;
@@ -229,6 +229,35 @@ try {
     res = await updateArchive({dataDir: d4, zwiftDataDir: zw, ownRoutes: OWN, defaults: DEF});
     names = listRecords(d4).map(r => `${r.group}:${r.name}`);
     check(names.join() === 'own:Quick', 'eigene Route folgt: Zwift-Fahrt entfernt', names.join());
+
+    // --- Versionen einer eigenen Route: Altfahrten (L…) zählen zur aktuellen Version, wenn die Rundenlänge passt ---
+    {
+        const FP = 'abcdef1234';
+        const ride = (version, dist, start, nearly = false) => ({id: 'x' + start, version, dist, start, nearly});
+        // alte Runde (L52000) und neue Runde mit Fingerabdruck derselben Route: beide vergleichbar
+        let rides = [ride('L52000', 52000, 1), ride(FP, 52010, 2)];
+        let v = routeVersions(rides, FP);
+        check(v.current === FP && rides.every(r => r.version === v.current), 'alte und neue Runde gleicher Länge: beide aktuelle Version', JSON.stringify({v, r: rides.map(r => r.version)}));
+        check(v.versions.length === 1 && v.versions[0] === FP, 'alte und neue Runde: eine Version', JSON.stringify(v.versions));
+        // France one 47 km (alt) gegen 52 km (neu): bleibt frühere Version
+        rides = [ride('L47000', 47000, 1), ride('L52000', 52000, 2), ride(FP, 52000, 3)];
+        v = routeVersions(rides, FP);
+        check(rides[0].version !== v.current && rides[1].version === v.current && rides[2].version === v.current, '47 km alt bleibt frühere Version, 52 km alt zählt', rides.map(r => r.version).join(' '));
+        check(v.versions.length === 2, '47 km und 52 km: zwei Versionen', JSON.stringify(v.versions));
+        // zwei Altfahrten 0,3 % auseinander, die auf dem 1-%-Raster verschieden gerundet sind: eine Version
+        const a = 'L' + Math.round(1.01 ** 1000), b = 'L' + Math.round(1.01 ** 1001);
+        rides = [ride(a, 1.01 ** 1000.5 * 100 * 0.999, 1), ride(b, 1.01 ** 1000.5 * 100 * 1.002, 2)];
+        v = routeVersions(rides, null);
+        check(rides[0].version === rides[1].version && v.versions.length === 1 && v.current === rides[1].version, 'Altfahrten 0,3 % auseinander: eine Version', JSON.stringify({v, r: rides.map(r => r.version)}));
+        // ohne Fingerabdruck der Route: aktuelle Version = die der neuesten Fahrt (wie bisher)
+        rides = [ride('L47000', 47000, 1), ride('L52000', 52000, 2)];
+        v = routeVersions(rides, null);
+        check(v.current === 'L52000' && v.versions.length === 2, 'ohne Fingerabdruck: neueste Fahrt', JSON.stringify(v));
+        // Fingerabdruck der Route heute noch nicht gefahren: neueste Fahrt
+        rides = [ride('L52000', 52000, 1), ride(FP, 52000, 2)];
+        v = routeVersions(rides, 'ffffffffff');
+        check(v.current === FP && rides[0].version === FP, 'Route seither geändert: neueste Fahrt, Altfahrt gleicher Länge dazu', JSON.stringify({v, r: rides.map(r => r.version)}));
+    }
 } catch (e) {
     abort(e);
 } finally {

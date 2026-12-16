@@ -30,7 +30,7 @@ import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
-import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState} from './archive.mjs';
+import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions} from './archive.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -405,11 +405,11 @@ function archiveRoute(key) {
     const rides = listRecords(DATA).filter(r => r.routeKey === key).map(r => readRecord(DATA, r.id)).filter(Boolean);
     if (!rides.length) return null;
     const last = rides.at(-1);
-    const versions = [...new Set(rides.map(r => r.version))];
     const entry = last.group === 'own' ? ownRoutesNow().find(r => r.id === key.slice(4)) : null;
-    // aktuelle Version: die der eigenen Route heute, wenn sie schon gefahren wurde, sonst die der neuesten Fahrt
-    const v = entry ? routeVersion(entry.waypoints) : null;
-    return {name: entry?.name ?? last.name, group: last.group, versions, current: versions.includes(v) ? v : last.version, rides};
+    // aktuelle Version: die der eigenen Route heute, wenn sie schon gefahren wurde, sonst die der neuesten Fahrt;
+    // Altfahrten (Version aus der Rundenlänge) gleicher Länge gehören dazu (routeVersions in archive.mjs)
+    const {versions, current} = routeVersions(rides, entry ? routeVersion(entry.waypoints) : null);
+    return {name: entry?.name ?? last.name, group: last.group, versions, current, rides};
 }
 // Eingabe für FTP bzw. Gewicht: leer = null, sonst Zahl im Bereich, gerundet; ungültig: undefined
 function olderValue(v, lo, hi, digits) {

@@ -332,6 +332,34 @@ export function ownRoutesWithArchive(dataDir, ownRoutes = []) {
     return list;
 }
 
+// Versionen der Fahrten einer Route (nach Start geordnet) für die Datenseite; setzt r.version einheitlich,
+// ohne das Archiv zu ändern. Altfahrten haben nur die Rundenlänge als Version (L…, auf 1 % gerundet):
+// gleiche Länge ± 1 % ist eine Version, auch wenn das Raster sie verschieden rundet. Ist die aktuelle
+// Version ein Fingerabdruck, gehören Altfahrten gleicher Rundenlänge (± 1 %) zu ihr (Spec „Version eigener
+// Routen“). Aktuell: fingerprint (Version der eigenen Route heute), wenn schon gefahren, sonst die neueste Fahrt.
+const LEN_TOL = 0.01;
+const isLenVersion = v => typeof v === 'string' && /^L\d+$/.test(v);
+export function routeVersions(rides, fingerprint = null) {
+    // Rundenlänge in m: Strecke voller Runden, sonst die Länge aus der Version
+    const lenOf = r => (!r.nearly && r.dist > 0 ? r.dist : isLenVersion(r.version) ? +r.version.slice(1) : null);
+    const same = (a, b) => a != null && b != null && Math.abs(a - b) <= LEN_TOL * Math.max(a, b);
+    const groups = [];   // {len, version}: erste Altfahrt einer Länge gibt den Namen
+    for (const r of rides) {
+        if (!isLenVersion(r.version)) continue;
+        const len = lenOf(r);
+        let g = groups.find(x => same(x.len, len));
+        if (!g) groups.push(g = {len, version: r.version});
+        r.version = g.version;
+    }
+    const current = fingerprint && rides.some(r => r.version === fingerprint) ? fingerprint : rides.at(-1)?.version ?? null;
+    if (current && !isLenVersion(current)) {
+        const ref = rides.filter(r => r.version === current && !r.nearly && r.dist > 0).at(-1)?.dist;
+        const join = new Set(groups.filter(g => same(g.len, ref)).map(g => g.version));
+        for (const r of rides) if (join.has(r.version)) r.version = current;
+    }
+    return {versions: [...new Set(rides.map(r => r.version))], current};
+}
+
 // Ein Archivsatz mit allen Werten; ungültige oder fehlende Kennung: null
 export function readRecord(dataDir, id) {
     if (typeof id !== 'string' || !ID.test(id)) return null;
