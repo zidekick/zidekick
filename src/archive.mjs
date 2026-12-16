@@ -262,14 +262,15 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
     const stand = readJSON(standFile);
     let size = 0;
     try { size = fs.statSync(path.join(dataDir, 'fahrt.jsonl')).size; } catch { /* noch keine Mitschrift */ }
-    // Mitschrift kleiner als der Merker: ersetzt oder zurückgesetzt, also von vorn
-    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset) || size < stand.offset;
+    // Mitschrift kleiner als der Merker: ersetzt, gekürzt oder fehlt, also von vorn
+    const shrunk = !rebuild && stand?.version === ARCHIVE_VERSION && Number.isFinite(stand.offset) && size < stand.offset;
+    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset) || shrunk;
     const ctx = {dir, ownRoutes, defaults, fitFor: fitCache(zwiftDataDir), added: 0};
     const from = full ? 0 : stand.offset;
     const before = full ? listIds(dir) : new Set(stand.openIds || []);   // dürfen wegfallen, wenn nicht neu erzeugt
     const made = new Set();
 
-    let session = [], sessionStart = from, lastEnd = from, prevT = null, prevTime = null, lastT = null, n = 0;
+    let session = [], sessionStart = from, lastEnd = from, prevT = null, prevTime = null, lastT = null, firstTime = null, n = 0;
     for await (const {row, end} of readRows(path.join(dataDir, 'fahrt.jsonl'), from)) {
         // Sitzungsgrenze genau wie in attempts.mjs (Nachspielzeilen und Zeilen ohne Zeit zählen nicht)
         const time = timeOf(row);
@@ -281,6 +282,7 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
                 sessionStart = lastEnd;
             }
             prevT = t; prevTime = time; lastT = t;
+            if (firstTime == null) firstTime = time;
         }
         session.push(row);
         lastEnd = end;
@@ -289,8 +291,16 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
     const ids = storeSession(session, ctx);
     for (const id of ids) made.add(id);
     const finished = lastT == null || now - lastT > SESSION_GAP;
-    // Sätze, die beim erneuten Auswerten nicht mehr entstehen (z. B. Zwift-Route wird zur Einstiegsroute)
-    for (const id of before) if (!made.has(id)) fs.rmSync(path.join(dir, id + '.json'), {force: true});
+    // Sätze, die beim erneuten Auswerten nicht mehr entstehen (z. B. Zwift-Route wird zur Einstiegsroute).
+    // Gekürzte oder fehlende Mitschrift: ältere Fahrten bleiben (dafür ist das Archiv da), entfallen
+    // dürfen nur Sätze ab der ersten gelesenen Zeile; ohne Zeilen keiner.
+    const gone = id => {
+        if (made.has(id)) return false;
+        if (!shrunk) return true;
+        const start = readJSON(path.join(dir, id + '.json'))?.start;
+        return firstTime != null && Number.isFinite(start) && start >= firstTime;
+    };
+    for (const id of before) if (gone(id)) fs.rmSync(path.join(dir, id + '.json'), {force: true});
     writeJSON(standFile, {version: ARCHIVE_VERSION, offset: finished ? lastEnd : sessionStart, openIds: finished ? [] : ids});
     return {added: ctx.added};
 }

@@ -240,6 +240,24 @@ try {
     names = listRecords(d4).map(r => `${r.group}:${r.name}`);
     check(names.join() === 'own:Quick', 'eigene Route folgt: Zwift-Fahrt entfernt', names.join());
 
+    // --- Mitschrift gekürzt oder fehlt: nur Sätze ab der ersten gelesenen Zeile dürfen wegfallen ---
+    const d5 = tmp(); dirs.push(d5);
+    const f5 = path.join(d5, 'fahrt.jsonl'), none = path.join(d5, 'gibtsnicht');
+    startAt(T0);
+    const a5 = rows('Quick', 1), b5 = rows('Quick', 1, {gap: 60 * MIN});
+    fs.writeFileSync(f5, jsonl([...a5, ...b5]));
+    res = await updateArchive({dataDir: d5, zwiftDataDir: none, ownRoutes: OWN, defaults: DEF});
+    check(res.added === 2 && recFiles(d5).length === 2, 'gekürzt, Aufbau: 2 Fahrten', JSON.stringify(res));
+    // vorn gekürzt (alte Sitzung weg), von der zweiten nur die halbe Runde: erste bleibt, zweite entfällt
+    fs.writeFileSync(f5, jsonl(b5.slice(0, N / 2)));
+    res = await updateArchive({dataDir: d5, zwiftDataDir: none, ownRoutes: OWN, defaults: DEF});
+    list = listRecords(d5);
+    check(list.length === 1 && list[0].start === a5[0].state.measuredAt, 'gekürzte Mitschrift: Fahrt vor der ersten Zeile bleibt, spätere entfällt', JSON.stringify(list.map(r => r.start)) + ' ' + a5[0].state.measuredAt);
+    // Mitschrift fehlt ganz: nichts löschen
+    fs.unlinkSync(f5);
+    res = await updateArchive({dataDir: d5, zwiftDataDir: none, ownRoutes: OWN, defaults: DEF});
+    check(recFiles(d5).length === 1, 'fehlende Mitschrift: Archiv bleibt', recFiles(d5).join());
+
     // --- Versionen einer eigenen Route: Altfahrten (L…) zählen zur aktuellen Version, wenn die Rundenlänge passt ---
     {
         const FP = 'abcdef1234';
