@@ -62,7 +62,10 @@ im Ordner auf.
    schließt sich von selbst, ZIDEKICK läuft unsichtbar im Hintergrund weiter und der Browser öffnet
    automatisch die **Steuerung** (`http://localhost:8787/steuerung`). Klappt der Start nicht, bleibt
    das Fenster mit den letzten Protokollzeilen offen. (`npm start` startet wie bisher im Vordergrund
-   mit Ausgabe im Fenster.)
+   mit Ausgabe im Fenster.) Danach liegen im Ordner die Verknüpfungen **„ZIDEKICK“** und
+   **„ZIDEKICK Run“** mit dem ZIDEKICK-Symbol; über sie startet man ab dann. Eine `.cmd` kann kein
+   eigenes Symbol tragen, darum legt ZIDEKICK sie bei jedem Start an (auch nach dem Verschieben des Ordners).
+   Wer möchte, zieht sie mit gedrückter Alt-Taste auf den Desktop oder heftet sie an die Taskleiste.
 2. In der Steuerung einmal mit dem Zwift-Konto anmelden. Die Sprache steht oben rechts, Rad oder
    Laufen unter „Einstellungen“. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“. Steuerung versehentlich geschlossen?
    Ein erneuter Doppelklick öffnet sie wieder, ohne ZIDEKICK doppelt zu starten.
@@ -97,6 +100,13 @@ einer älteren Version übernehmen“** angeben. Das ergänzt nur, was fehlt.
 
 Im Git-Checkout (Ordner mit `.git`) bleibt es bei `data/` neben dem Programm, und `--daten <Ordner>` gibt
 für einen Start einen anderen Ordner vor. Wo hier `data/…` steht, ist der jeweilige Datenordner gemeint.
+
+### Neue Strecken in Zwift
+
+Bringt Zwift neue Routen, Straßen oder Karten heraus, reicht ein Neustart von ZIDEKICK: Zwift einmal
+starten, damit es sich aktualisiert, dann ZIDEKICK in der Steuerung mit „ZIDEKICK BEENDEN“ schließen
+und wieder starten. ZIDEKICK liest Zwifts Daten bei jedem Start neu ein. Eine neue ZIDEKICK-Version ist
+dafür nicht nötig; nur eine ganz neue Welt erscheint im Routenplaner erst nach einem ZIDEKICK-Update.
 
 ### Windows-Warnung beim ersten Start
 
@@ -453,7 +463,7 @@ nicht vermessen.
 
 ## Datenseite
 
-Unter `/daten` (Menü der Karte und Steuerung) zeigt ZIDEKICK die abgeschlossenen Fahrten seit Beginn
+Unter `/daten` (Menü der Karte, in der Steuerung unter „Meine Fahrten“) zeigt ZIDEKICK die abgeschlossenen Fahrten seit Beginn
 der Mitschrift in drei Gruppen: eigene Routen, Zwift-Routen und Climb Portal.
 Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindestens 90 % und dann direkt auf
 eine andere eigene Route gewechselt. Zwift-Routen in derselben Sitzung wie eine eigene Route
@@ -463,6 +473,9 @@ gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. B
 in der Runde (höchstens bei 50 %), zählt die Runde bis ins Ziel als Teilrunde, etwa „ab 6 %“; ihre Zeit
 ist mit vollen Runden nicht vergleichbar, daher ist sie nie vorausgewählt. Die Gruppen der Liste lassen
 sich zuklappen, und ein Weltfilter darüber zeigt nur eigene und Zwift-Routen einer Welt.
+Zuerst erscheint eine Übersicht: Gesamtzeit, Strecke und Höhenmeter, diese Woche, Bestwerte (ein Klick
+öffnet die Fahrt), Wochenbalken, Zeit in Zonen sowie zuletzt und meistgefahrene Routen. Teilrunden
+zählen überall mit, auch bei den Bestwerten. Hell oder dunkel folgt der Einstellung der Karte.
 
 Je Fahrt gibt es Ø, NP, IF, Maximum und die besten 5 s, 1 min, 5 min und 20 min (mit W/kg),
 Leistungszonen als Ringe, ein Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, ein Zonenband und
@@ -590,7 +603,14 @@ Nutzung der inoffiziellen API geschieht auf eigenes Risiko.
 
 - Das Passwort wird nur für die Anmeldung an Zwift weitergereicht und nirgends gespeichert.
 - In `data/token.json` liegt ein Erneuerungs-Token, damit man sich nicht bei jedem Start neu
-  anmelden muss. Die Datei löschen meldet ab.
+  anmelden muss. Die Datei löschen meldet ab. Unter Windows ist das Token verschlüsselt (DPAPI): Nur dein
+  Windows-Konto auf diesem PC kann es lesen, eine kopierte Datei nützt woanders nichts. Auf einem neuen
+  PC meldest du dich deshalb einmal neu an. Vor Programmen, die unter deinem eigenen Windows-Konto laufen,
+  schützt das nicht. Unter macOS und Linux ist das Token nicht verschlüsselt, aber nur für deinen Benutzer
+  lesbar.
+- Bis Version 0.7.1 lag das Token auch unter Windows unverschlüsselt. ZIDEKICK stellt die Datei beim
+  ersten Start von selbst um. In alten Programmordnern (0.6.1 oder älter) und in Backups kann noch eine
+  unverschlüsselte `token.json` liegen; alte Ordner am besten löschen.
 - Anmelden und Abmelden geht nur direkt am Zwift-PC über http://localhost:8787/steuerung (oder die
   Karte unter http://localhost:8787), nicht von anderen Geräten im Netz.
 - `data/einstellungen.json` hält Sportart, Sprache und Darstellung aus der Steuerung.

@@ -27,6 +27,19 @@ Vorschlag: 0.8.0
   Ziel als Teilrunde, etwa „ab 6 %“; sie ist wählbar, nie vorausgewählt, ihre Zeit ist nicht vergleichbar.
 - Datenseite: Die Gruppen der Routenliste lassen sich zuklappen, darüber filtert ein Weltfilter eigene und
   Zwift-Routen; beides merkt sich der Browser.
+- Datenseite: Startansicht ist eine Übersicht mit Gesamtzeit, Strecke, Höhenmetern, dieser Woche, Bestwerten
+  (ein Klick öffnet die Fahrt), Kilometern, Stunden oder Höhenmetern je Woche, Zeit in Zonen sowie den
+  zuletzt und meistgefahrenen Routen; der Weltfilter gilt auch hier. Teilrunden zählen überall mit, auch bei
+  den Bestwerten. Hell und dunkel folgen der Einstellung der Karte.
+- Steuerung: Die Datenseite hat unter „Meine Routen“ einen eigenen Bereich „Meine Fahrten“ mit Knopf.
+- Windows-Paket: Beim Start legt ZIDEKICK im Programmordner die Verknüpfungen „ZIDEKICK“ und
+  „ZIDEKICK Run“ mit dem ZIDEKICK-Symbol an. Die `.cmd`-Dateien selbst können kein eigenes Symbol tragen.
+- Anmeldung: Das gespeicherte Erneuerungs-Token ist unter Windows jetzt verschlüsselt (DPAPI), nur das
+  eigene Windows-Konto auf diesem PC kann es lesen. Eine vorhandene Anmeldung wird beim ersten Start
+  umgestellt, neu anmelden muss man sich nicht. Unter macOS und Linux ist die Datei nur für den eigenen
+  Benutzer lesbar.
+- README und FAQ: Neue Strecken, Routen oder Karten in Zwift lädt ZIDEKICK, wenn man es einmal beendet
+  und wieder startet.
 
 ## 0.7.1 – 2026-12-13
 

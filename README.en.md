@@ -61,7 +61,10 @@ in the folder.
    itself, ZIDEKICK keeps running invisibly in the background and the browser opens the **control
    panel** (`http://localhost:8787/steuerung`) automatically. If starting fails, the window stays
    open with the last log lines. (`npm start` still runs in the foreground with output in the
-   window.)
+   window.) Afterwards the folder contains the shortcuts **“ZIDEKICK”** and **“ZIDEKICK Run”** with
+   the ZIDEKICK icon; use them from then on. A `.cmd` file cannot have its own icon, so ZIDEKICK
+   creates them on every start (also after the folder has been moved). Alt-drag them to the desktop
+   or pin them to the taskbar if you like.
 2. In the control panel, sign in once with your Zwift account. The language is at the top right,
    cycling or running under “Settings”. To stop it: “QUIT ZIDEKICK” at the bottom of the control panel. Closed the control panel by
    accident? Double-clicking again reopens it without starting ZIDEKICK twice.
@@ -96,6 +99,13 @@ folder stays unchanged. If it is somewhere else, enter it in the control panel u
 
 In a Git checkout (folder with `.git`) the data stays in `data/` next to the program, and `--daten <folder>`
 sets a different folder for one start. Wherever this page says `data/…`, it means that data folder.
+
+### New roads in Zwift
+
+When Zwift releases new routes, roads or maps, restarting ZIDEKICK is enough: start Zwift once so it can
+update, then close ZIDEKICK with “QUIT ZIDEKICK” in the control panel and start it again. ZIDEKICK reads
+Zwift's data afresh on every start. You don't need a new ZIDEKICK version for this; only a completely new
+world needs a ZIDEKICK update before it appears in the route planner.
 
 ### Windows warning on first start
 
@@ -437,7 +447,7 @@ been measured yet.
 
 ## Data page
 
-At `/daten` (menu of the map and the control panel) ZIDEKICK shows the rides you have completed since
+At `/daten` (menu of the map, in the control panel under "My rides") ZIDEKICK shows the rides you have completed since
 ZIDEKICK started recording, in three groups: own routes, Zwift routes and Climb Portal.
 Each full lap is its own attempt; "almost complete" means at least 90 % and then switching straight to
 another own route. Zwift routes ridden in the same session as an own
@@ -447,6 +457,9 @@ rides and are marked "deleted". If the recording began mid-lap (at 50 % at most)
 the finish as a partial lap, e.g. "from 6 %"; its time is not comparable with full laps, so it is never
 preselected. The groups of the list can be collapsed, and a world filter above it shows only the own
 and Zwift routes of one world.
+An overview comes first: total time, distance and climbing, this week, best values (a click opens the
+ride), weekly bars, time in zones, and the most recently and most often ridden routes. Partial laps
+count everywhere, best values included. Light or dark follows the map setting.
 
 Each ride shows average, NP, IF, maximum and the best 5 s, 1 min, 5 min and 20 min (with W/kg), power
 zones as rings, an elevation profile with speed, power, heart rate, cadence and gear, a zone band and a
@@ -572,7 +585,13 @@ unofficial API is at your own risk.
 
 - The password is only passed on to Zwift for signing in and is not stored anywhere.
 - `data/token.json` holds a refresh token so you do not have to sign in on every start. Deleting
-  the file signs you out.
+  the file signs you out. On Windows the token is encrypted (DPAPI): only your Windows account on this PC
+  can read it, so a copied file is useless elsewhere. On a new PC you therefore sign in once again. It does
+  not protect against programs running under your own Windows account. On macOS and Linux the token is not
+  encrypted, but only your user can read it.
+- Up to version 0.7.1 the token was unencrypted on Windows too. ZIDEKICK converts the file by itself on the
+  first start. Old program folders (0.6.1 or older) and backups may still contain an unencrypted
+  `token.json`; it is best to delete old folders.
 - Signing in and out only works directly on the Zwift PC via http://localhost:8787/steuerung (or
   the map at http://localhost:8787), not from other devices on the network.
 - `data/einstellungen.json` holds sport, language and appearance from the control panel.

@@ -9,7 +9,7 @@
     "start": "node src/server.mjs",
     "demo": "node src/server.mjs --demo",
     "laufen": "node src/server.mjs --laufen",
-    "test": "node test/selftest.mjs && node test/dataage.mjs && node test/abbiegeart.mjs && node test/wiedereinstieg.mjs && node test/ride.mjs && node test/automatik.mjs && node test/hinweise.mjs && node test/anfahrt.mjs && node test/vorauswahl.mjs && node test/sprachen.mjs && node test/zwiftordner.mjs && node test/vorgaben.mjs && node test/datenordner.mjs && node test/portal.mjs && node test/portal-fahrt.mjs && node test/fit.mjs && node test/kennzahlen.mjs && node test/versuche.mjs && node test/archiv.mjs && node test/mitschrift.mjs && node test/datenseite-api.mjs",
+    "test": "node test/selftest.mjs && node test/dataage.mjs && node test/abbiegeart.mjs && node test/wiedereinstieg.mjs && node test/ride.mjs && node test/automatik.mjs && node test/hinweise.mjs && node test/anfahrt.mjs && node test/vorauswahl.mjs && node test/sprachen.mjs && node test/zwiftordner.mjs && node test/vorgaben.mjs && node test/datenordner.mjs && node test/anmeldung.mjs && node test/verknuepfung.mjs && node test/portal.mjs && node test/portal-fahrt.mjs && node test/fit.mjs && node test/kennzahlen.mjs && node test/versuche.mjs && node test/archiv.mjs && node test/mitschrift.mjs && node test/datenseite-api.mjs",
     "paket": "node tools/make-package.mjs"
   },
   "engines": {

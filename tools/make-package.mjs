@@ -160,6 +160,8 @@ So geht's los (Windows-PC, auf dem Zwift läuft):
    - In der Steuerung einmal mit dem Zwift-Konto anmelden.
    - Beenden: ganz unten in der Steuerung „ZIDEKICK BEENDEN“. Für Fehlerberichte: „Erweitert“ →
      Protokoll → „Kopieren“. Steuerung versehentlich geschlossen? Erneut doppelklicken öffnet sie wieder.
+   - Danach liegen im Ordner die Verknüpfungen „ZIDEKICK“ und „ZIDEKICK Run“ mit dem ZIDEKICK-Symbol.
+     Ab dann einfach diese doppelklicken (gern auch auf den Desktop oder in die Taskleiste ziehen).
 4. Aufs Handy: In der Steuerung steht oben unter „Navi öffnen“ ein QR-Code. Das Handy ins selbe
    WLAN bringen, den Code mit der Kamera scannen, fertig.
 
@@ -190,6 +192,7 @@ Quick start (English): extract the ZIP, double-click “ZIDEKICK starten.cmd” 
 ZIDEKICK runs in the background and the control page opens in your browser), allow private networks in the firewall prompt, sign in on the control page,
 then scan the QR code with your phone. “QUIT ZIDEKICK” is at the bottom of the
 control page, the log (“Copy” for bug reports) under “Advanced”. “Demo ohne Zwift.cmd” runs a demo.
+After the first start, the shortcuts “ZIDEKICK” and “ZIDEKICK Run” with the ZIDEKICK icon are in the folder; use them from then on.
 Updating: choose “QUIT ZIDEKICK” on the control page, extract the new ZIP and start it. Your routes, sign-in and
 settings are kept in %LOCALAPPDATA%\\ZIDEKICK (control page: “Advanced” → “Your data”). Coming from 0.6.1 or older, they
 are copied on the first start if the old folder is next to the new one; otherwise enter it there.

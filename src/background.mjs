@@ -20,6 +20,26 @@ const openBrowser = url => {
     catch { /* Adresse steht im Fenster */ }
 };
 
+// Verknüpfungen „ZIDEKICK“ und „ZIDEKICK Run“ mit ZIDEKICK-Icon im Programmordner des Pakets. Eine .cmd
+// kann kein eigenes Symbol tragen, und ins ZIP passen Verknüpfungen nicht (sie brauchen den vollen Pfad).
+// Darum bei jedem Start neu geschrieben: So stimmen sie auch, wenn der Ordner verschoben wurde.
+// Nur Windows und nur im Paket (erkennbar am mitgelieferten Node; der Git-Checkout hat die .cmd auch).
+// Läuft neben dem Serverstart; scheitert es, fehlen nur sie. Liefert ein Promise (true: geschrieben) oder null.
+export const SHORTCUTS = [['ZIDEKICK', 'ZIDEKICK starten.cmd'], ['ZIDEKICK Run', 'ZIDEKICK Run starten.cmd']];
+export function makeShortcuts(root) {
+    if (process.platform !== 'win32' || !fs.existsSync(path.join(root, 'node', 'node.exe')) || !SHORTCUTS.every(([, cmd]) => fs.existsSync(path.join(root, cmd)))) return null;
+    // Pfade über Umgebungsvariablen: kein Ärger mit Anführungszeichen im Ordnernamen
+    const ps = `$s=New-Object -ComObject WScript.Shell;$r=$env:ZK_ROOT;$i=Join-Path $r 'public\\zidekick.ico';`
+        + SHORTCUTS.map(([name, cmd], k) => `$l=$s.CreateShortcut((Join-Path $r '${name}.lnk'));$l.TargetPath=(Join-Path $r '${cmd}');`
+            + `$l.WorkingDirectory=$r;$l.IconLocation=$i+',0';$l.Description=$env:ZK_DESC${k};$l.Save();`).join('');
+    const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const env = {...process.env, ZK_ROOT: root, ZK_DESC0: 'ZIDEKICK starten', ZK_DESC1: 'ZIDEKICK Run starten (Laufen)'};
+    try {
+        const p = spawn(exe, ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', ps], {env, stdio: 'ignore', windowsHide: true});
+        return new Promise(r => { p.on('exit', code => r(code === 0)); p.on('error', () => r(false)); });
+    } catch { return Promise.resolve(false); } // nur Komfort
+}
+
 async function alive(port) {
     try {
         const r = await fetch(`http://localhost:${port}/api/status`, {signal: AbortSignal.timeout(1500)});
@@ -30,11 +50,14 @@ async function alive(port) {
 // Gibt den Exit-Code zurück: 0 = Navi läuft (Fenster darf zugehen), 1 = Fehler (Fenster bleibt offen)
 export async function launchInBackground({script, args, port, root, dataDir}) {
     const control = `http://localhost:${port}/steuerung`;
+    // Ein eigener Prozess stirbt mit dem Startfenster: darum vor dem Ende abwarten (höchstens 10 s)
+    const shortcuts = makeShortcuts(root);
+    const done = async code => { if (shortcuts) await Promise.race([shortcuts, new Promise(r => setTimeout(r, 10000))]); return code; };
     const showControl = !args.includes('--ohne-fenster');
     if (await alive(port)) {
         console.log(`ZIDEKICK läuft schon (Port ${port}).${showControl ? ' Die Steuerung öffnet sich im Browser.' : ''}`);
         if (showControl) openBrowser(control);
-        return 0;
+        return done(0);
     }
     console.log('ZIDEKICK startet … dieses Fenster schließt sich gleich von selbst.');
     const childArgs = [script, ...args.filter(a => a !== '--hintergrund' && a !== '--ohne-fenster'), '--ohne-fenster', '--im-hintergrund'];
@@ -48,7 +71,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
             child.unref();
             console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“.');
             if (showControl) openBrowser(control);
-            return 0;
+            return done(0);
         }
     }
     console.log('');
@@ -59,7 +82,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
         for (const l of lines) console.log('  ' + l);
     } catch { /* kein Protokoll */ }
     if (exited == null) { try { child.kill(); } catch { /* schon weg */ } }
-    return 1;
+    return done(1);
 }
 
 // console.* zusätzlich in Datei und Puffer schreiben. Liefert {lines(since)}.

@@ -1,7 +1,7 @@
 // Nur lesender Zugriff auf Zwifts (inoffizielle) API: Anmeldung, eigenes Profil, eigene Live-Position.
 // Es wird nichts an Zwift gesendet außer Anmeldung und Abfragen.
 import fs from 'node:fs';
-import path from 'node:path';
+import {loadToken, saveToken} from './tokenstore.mjs';
 
 const AUTH_HOST = 'secure.zwift.com';
 const API_HOST = 'us-or-rly101.zwift.com';
@@ -71,12 +71,8 @@ export class ZwiftAPI {
         this.tokenFile = tokenFile;
         this.token = null;      // {access_token, refresh_token, expires_at, refresh_expires_at}
         this.profile = null;
-        try {
-            const saved = JSON.parse(fs.readFileSync(tokenFile, 'utf8'));
-            if (saved.refresh_token && saved.refresh_expires_at > Date.now()) {
-                this.token = {...saved, access_token: null, expires_at: 0};
-            }
-        } catch { /* noch nie angemeldet */ }
+        const saved = loadToken(tokenFile);
+        if (saved) this.token = {...saved, access_token: null, expires_at: 0};
     }
 
     get loggedIn() { return !!this.token; }
@@ -101,12 +97,8 @@ export class ZwiftAPI {
             expires_at: now + body.expires_in * 1000,
             refresh_expires_at: now + body.refresh_expires_in * 1000,
         };
-        // Gespeichert wird nur das Erneuerungs-Token, nie das Passwort.
-        fs.mkdirSync(path.dirname(this.tokenFile), {recursive: true});
-        fs.writeFileSync(this.tokenFile, JSON.stringify({
-            refresh_token: this.token.refresh_token,
-            refresh_expires_at: this.token.refresh_expires_at,
-        }));
+        // Gespeichert wird nur das Erneuerungs-Token (unter Windows verschlüsselt), nie das Passwort.
+        saveToken(this.tokenFile, this.token);
     }
 
     async login(username, password) {
