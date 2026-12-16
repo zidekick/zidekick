@@ -1,0 +1,188 @@
+// Versuche aus der Mitschrift (fahrt.jsonl): jede volle Runde einer Route ist ein Versuch.
+// Regeln wie in der Spec „Was als Fahrt zählt“ (plaene/2026-12-16-datenseite.md):
+// Sitzung = Zeilen ohne Pause über 10 min; Fahrt = zusammenhängender Abschnitt derselben Route in
+// einer Sitzung; Versuch = Runde ab der Startlinie (lapPos ≈ 0, nie die Anfahrt) bis zum Beginn der
+// nächsten Runde oder bis 99 % der Rundenlänge. Nur lesen, nichts schreiben.
+import fs from 'node:fs';
+import {portalRoute} from './portal.mjs';
+
+const SESSION_GAP = 10 * 60 * 1000;   // längere Pause beendet die Sitzung
+const FLICKER = 60 * 1000;            // kürzere Einschübe anderer Routennamen gehören zur umgebenden Fahrt
+const DONE = 0.99;                    // Anteil der Runde, ab dem sie als abgeschlossen gilt
+const NEARLY = 0.90;                  // „fast vollständig“ bei direktem Wechsel auf eine andere eigene Route
+const START_TOL = 30000;              // Rundenbeginn mitgeschrieben: lapPos höchstens 300 m (cm)
+const BACK_TOL = 30000;               // kleine Rücksprünge der Positionsbestimmung (cm)
+const SLACK = 30000;                  // Spielraum für Sprünge nach vorn über die gefahrene Strecke hinaus (cm)
+const PORTAL_PREFIX = 'Climb Portal - ';
+
+// Zeilen einer JSONL-Datei ab Byte fromByte, je Zeile mit dem Byte-Offset nach ihr (für den nächsten
+// Lauf). Kaputte Zeilen werden übersprungen. Eine letzte Zeile ohne Zeilenende schreibt ZIDEKICK
+// gerade noch: sie wird nicht geliefert und beim nächsten Mal ab demselben Offset neu gelesen.
+export async function* readRows(file, fromByte = 0) {
+    let stream;
+    try {
+        stream = fs.createReadStream(file, {start: fromByte});
+        await new Promise((res, rej) => { stream.once('open', res); stream.once('error', rej); });
+    } catch (e) {
+        if (e.code === 'ENOENT') return;
+        throw e;
+    }
+    let rest = Buffer.alloc(0), pos = fromByte;
+    for await (const chunk of stream) {
+        let buf = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+        let from = 0, nl;
+        while ((nl = buf.indexOf(10, from)) !== -1) {
+            const line = buf.toString('utf8', from, nl).trim();
+            pos += nl + 1 - from;
+            from = nl + 1;
+            if (!line) continue;
+            let row;
+            try { row = JSON.parse(line); } catch { continue; }
+            if (row && typeof row === 'object') yield {row, end: pos};
+        }
+        rest = buf.subarray(from);
+    }
+}
+
+// Zeitpunkt einer Zeile: Zwifts Messzeit, sonst Schreibzeit
+const timeOf = row => row.state?.measuredAt ?? row.t;
+
+const portalNames = new Map();
+function portalName(id, row) {
+    if (!portalNames.has(id)) {
+        let name = null;
+        try { name = portalRoute(id)?.name ?? null; } catch { /* Portaldaten fehlen */ }
+        portalNames.set(id, name);
+    }
+    const r = row.route;
+    return portalNames.get(id) || (r?.startsWith(PORTAL_PREFIX) ? r.slice(PORTAL_PREFIX.length) : r) || `Portal ${id}`;
+}
+
+// Zu welcher Route gehört eine Zeile? group null: zählt nie (Zufahrt zum Portal, Abfahrt, ohne Route).
+function classify(row, ownByName) {
+    const s = row.state || {};
+    if (s.portal && s.roadId >= 10000) {
+        if (s.forward === false) return {seg: `portal-ab:${s.roadId}`, group: null};
+        return {seg: `portal:${s.roadId}`, group: 'portal', routeKey: `portal:${s.roadId}`, portalId: s.roadId};
+    }
+    const name = row.route;
+    if (!name) return {seg: '', group: null};
+    if (name.startsWith(PORTAL_PREFIX)) return {seg: `name:${name}`, group: null};
+    const own = ownByName.get(name);
+    if (own) return {seg: `own:${own.id}`, group: 'own', routeKey: `own:${own.id}`, name: own.name};
+    return {seg: `zwift:${name}`, group: 'zwift', routeKey: `zwift:${name}`, name};
+}
+
+// Rundenlänge in m, logarithmisch auf 1 % gerundet (gleiche Länge ± 1 % = gleiche Version)
+const lengthVersion = L => `L${Math.round(1.01 ** Math.round(Math.log(L / 100) / Math.log(1.01)))}`;
+
+// Abschnitte (Sitzung, Route) aus den Zeilen; Zeilen mit replay (Nachspielmodus) zählen nicht.
+// idx: Zeilen dieser Route; Einschübe anderer Routennamen unter FLICKER (Zwift meldet beim Fahren
+// kurz Nachbarrouten) werden in die umgebende Fahrt übernommen, ihre Zeilen aber nicht ausgewertet.
+function segments(rows, ownByName) {
+    const raw = [];
+    let session = 0, prevT = null, prevTime = null, cur = null;
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.replay) continue;
+        const time = timeOf(row);
+        if (!Number.isFinite(time)) continue;
+        const t = Number.isFinite(row.t) ? row.t : time;
+        if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) session++;
+        prevT = t; prevTime = time;
+        const c = classify(row, ownByName);
+        if (!cur || cur.session !== session || cur.seg !== c.seg) {
+            cur = {session, ...c, idx: [], from: t};
+            raw.push(cur);
+        }
+        cur.idx.push(i);
+    }
+    // Dauer eines Abschnitts: bis zum nächsten Abschnitt derselben Sitzung
+    raw.forEach((s, k) => { s.to = raw[k + 1]?.session === s.session ? raw[k + 1].from : s.from; });
+    const segs = [];
+    for (let k = 0; k < raw.length;) {
+        const seg = {...raw[k], idx: [...raw[k].idx]};
+        segs.push(seg);
+        let j = k + 1;
+        // kurze Einschübe überspringen, solange danach dieselbe Route wiederkommt
+        for (;;) {
+            let n = j, short = 0;
+            while (n < raw.length && raw[n].session === seg.session && raw[n].seg !== seg.seg && short + raw[n].to - raw[n].from < FLICKER) {
+                short += raw[n].to - raw[n].from;
+                n++;
+            }
+            if (n === j || raw[n]?.session !== seg.session || raw[n].seg !== seg.seg) break;
+            seg.idx.push(...raw[n].idx);
+            j = n + 1;
+        }
+        k = j;
+    }
+    return segs;
+}
+
+// Runden eines Abschnitts: [{first, last, frac, closed, L}] mit Zeilenindizes; nur Runden, deren
+// Beginn an der Startlinie mitgeschrieben ist. Die Rundennummer der Positionsbestimmung taugt nicht
+// (springt bei Routenwechseln und Neustarts zurück); entscheidend ist, dass lapPos stetig zur
+// gefahrenen Strecke (state.distance) passt. Sprünge, die nicht dazu passen (Fehlortung für ein paar
+// Zeilen), werden übergangen. closed: die nächste Runde hat an der Startlinie begonnen.
+function lapsOf(rows, idx) {
+    const laps = [];
+    let cur = null, lastPos = 0, lastDist = null;
+    const finish = () => { if (cur?.started) laps.push({...cur, last: cur.closed ? cur.last : cur.peak}); cur = null; };
+    for (const i of idx) {
+        const tr = rows[i].track, d = rows[i].state?.distance;
+        if (!tr || tr.phase !== 'lap' || tr.onRoute === false || !(tr.L > 0) || !Number.isFinite(tr.lapPos)) continue;
+        const pos = Math.min(tr.lapPos, tr.L), atStart = pos <= START_TOL;
+        const newLap = () => {
+            cur = {started: atStart, first: i, peak: i, frac: pos / tr.L, L: tr.L, closed: false};
+            lastPos = pos; lastDist = Number.isFinite(d) ? d : null;
+        };
+        if (!cur || Math.abs(tr.L - cur.L) > cur.L * 0.01) { finish(); newLap(); continue; }
+        // gefahrene Strecke seit der letzten passenden Zeile (cm); ohne Zwifts Zähler unbekannt.
+        // Springt der Zähler zurück (neue Zwift-Aktivität), zählt er ab hier neu.
+        if (Number.isFinite(d) && lastDist != null && d < lastDist) lastDist = d;
+        const ridden = Number.isFinite(d) && lastDist != null ? (d - lastDist) * 100 : Infinity;
+        const ahead = pos - lastPos, around = tr.L - lastPos + pos;
+        if (ahead >= -BACK_TOL && ahead <= ridden * 1.2 + SLACK) {
+            if (pos / tr.L > cur.frac) { cur.frac = pos / tr.L; cur.peak = i; }
+            if (ahead > 0) lastPos = pos;
+            if (Number.isFinite(d)) lastDist = d;
+        } else if (atStart && Number.isFinite(ridden) && around <= ridden * 1.2 + SLACK) {
+            cur.closed = true; cur.last = i;   // über die Startlinie in die nächste Runde
+            finish(); newLap();
+        }
+        // sonst: Fehlortung, Zeile übergehen
+    }
+    finish();
+    return laps;
+}
+
+// Versuche aus allen Zeilen der Mitschrift (in Dateireihenfolge). ownRoutes: Inhalt von eigene-routen.json.
+export function findAttempts(rows, {ownRoutes = []} = {}) {
+    const ownByName = new Map();
+    for (const r of ownRoutes || []) if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
+    const segs = segments(rows, ownByName);
+    // Einstiegsroute: Zwift-Routen in einer Sitzung mit eigener Route zählen nicht
+    const withOwn = new Set(segs.filter(s => s.group === 'own').map(s => s.session));
+    const out = [];
+    segs.forEach((s, k) => {
+        if (!s.group || (s.group === 'zwift' && withOwn.has(s.session))) return;
+        const next = segs[k + 1];
+        const toOtherOwn = next && next.session === s.session && next.group === 'own' && next.seg !== s.seg;
+        const laps = lapsOf(rows, s.idx), found = [];
+        laps.forEach((l, j) => {
+            const done = l.closed || l.frac >= DONE;
+            // „fast vollständig“ nur für die letzte Runde direkt vor dem Wechsel
+            const nearly = !done && j === laps.length - 1 && s.group === 'own' && toOtherOwn && l.frac >= NEARLY;
+            if (done || nearly) found.push({...l, nearly});
+        });
+        found.forEach((l, j) => {
+            const first = rows[l.first], name = s.group === 'portal' ? portalName(s.portalId, first) : s.name;
+            const version = s.group === 'own' && first.ownVersion ? String(first.ownVersion) : lengthVersion(l.L);
+            const start = timeOf(first), end = timeOf(rows[l.last]);
+            out.push({key: `${s.routeKey}|${start}|${j + 1}`, group: s.group, name, routeKey: s.routeKey, version,
+                start, end, lap: j + 1, laps: found.length, nearly: l.nearly, firstRow: l.first, lastRow: l.last});
+        });
+    });
+    return out;
+}
