@@ -6,6 +6,24 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.8.0
+
+- Neu: Datenseite unter `/daten` (Menü der Karte und Steuerung). Sie zeigt alle abgeschlossenen
+  Fahrten seit dem 13.11.2026, dem Beginn der Mitschrift, in drei Gruppen: eigene Routen, Zwift-Routen
+  und Climb Portal. Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindestens
+  90 % und dann direkt auf eine andere eigene Route gewechselt. Die Anfahrt einer Zwift-Route in
+  derselben Sitzung zählt nicht mit. Bei geänderten eigenen Routen vergleicht sie nur dieselbe Version,
+  ältere sind grau; gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert.
+- Datenseite: Je Fahrt Ø, NP, IF, Maximum und beste 5 s, 1 min, 5 min und 20 min mit W/kg,
+  Leistungszonen als Ringe, Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, Zonenband und
+  Kilometertabelle. Die Fahrten lassen sich umschalten. Die Werte stammen aus Zwifts FIT-Aktivitätsdatei,
+  wenn sie zur Fahrt passt, sonst aus ZIDEKICKs eigener Mitschrift. Alles bleibt auf dem PC, nichts wird
+  hochgeladen.
+- Neu: ZIDEKICK schreibt ab jetzt auch FTP, Gewicht, Gang und Segmentergebnisse mit. Für ältere Fahrten
+  lassen sich FTP und Gewicht auf der Datenseite unter „für ältere Fahrten“ eintragen; die Werte werden
+  neu berechnet, bei laufender Fahrt erst danach. Fahrten, deren Mitschrift mitten in der Runde begann
+  (vor der Startlinie), zählen nicht.
+
 ## 0.7.1 – 2026-12-13
 
 - Steuerung neu geordnet: Oben steht, was man zum Losfahren braucht (Anmeldung, QR-Code fürs Handy,

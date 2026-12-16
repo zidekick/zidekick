@@ -435,6 +435,25 @@ If the course does not match reliably, the navi shows the climb without a map. M
 The lead-in in France now runs all the way to the portal. The portal location in Watopia has not
 been measured yet.
 
+## Data page
+
+At `/daten` (menu of the map and the control panel) ZIDEKICK shows the rides you have completed since
+13 Nov 2026, when it started recording, in three groups: own routes, Zwift routes and Climb Portal.
+Each full lap is its own attempt; "almost complete" means at least 90 % and then switching straight to
+another own route. The lead-in to a Zwift route in the same session is not counted. For edited own
+routes only rides of the same version are compared, older ones are greyed out; deleted routes keep their
+rides and are marked "deleted". Rides whose recording began mid-lap (before the start line) are not
+counted.
+
+Each ride shows average, NP, IF, maximum and the best 5 s, 1 min, 5 min and 20 min (with W/kg), power
+zones as rings, an elevation profile with speed, power, heart rate, cadence and gear, a zone band and a
+km table. You can switch between rides. The values come from Zwift's FIT activity file when it matches
+the ride, otherwise from ZIDEKICK's own recording. Everything stays on your PC; nothing is uploaded.
+
+From now on ZIDEKICK also records FTP, weight, gear and segment results. For older rides you can enter
+FTP and weight on the data page under "for older rides"; the values are recalculated, after the ride if
+you are riding.
+
 ## Ride time and averages
 
 - At the top right, next to a stopwatch icon, is the time of the whole ride (h:mm:ss), from

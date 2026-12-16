@@ -451,6 +451,26 @@ Anstieg ohne Karte. Kartendaten: © OpenStreetMap-Mitwirkende, ODbL 1.0
 Die Zufahrt in Frankreich führt jetzt bis ans Portal. Für Watopia ist die Stelle des Portals noch
 nicht vermessen.
 
+## Datenseite
+
+Unter `/daten` (Menü der Karte und Steuerung) zeigt ZIDEKICK die abgeschlossenen Fahrten seit dem
+13.11.2026, dem Beginn der Mitschrift, in drei Gruppen: eigene Routen, Zwift-Routen und Climb Portal.
+Jede volle Runde ist ein eigener Versuch; „fast vollständig“ heißt mindestens 90 % und dann direkt auf
+eine andere eigene Route gewechselt. Die Anfahrt einer Zwift-Route in derselben Sitzung zählt nicht.
+Bei geänderten eigenen Routen werden nur Fahrten derselben Version verglichen, ältere sind grau;
+gelöschte Routen behalten ihre Fahrten und sind als „gelöscht“ markiert. Fahrten, deren Mitschrift
+mitten in der Runde begann (vor der Startlinie), zählen nicht.
+
+Je Fahrt gibt es Ø, NP, IF, Maximum und die besten 5 s, 1 min, 5 min und 20 min (mit W/kg),
+Leistungszonen als Ringe, ein Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, ein Zonenband und
+eine Kilometertabelle. Die Fahrten lassen sich umschalten. Die Werte kommen aus Zwifts
+FIT-Aktivitätsdatei, wenn sie zur Fahrt passt, sonst aus ZIDEKICKs eigener Mitschrift. Alles bleibt
+auf deinem PC, nichts wird hochgeladen.
+
+ZIDEKICK schreibt ab jetzt auch FTP, Gewicht, Gang und Segmentergebnisse mit. Für ältere Fahrten kannst
+du FTP und Gewicht auf der Datenseite unter „für ältere Fahrten“ eintragen; die Werte werden neu
+berechnet, bei laufender Fahrt erst danach.
+
 ## Fahrtzeit und Durchschnittswerte
 
 - Oben rechts steht mit Stoppuhrsymbol die Zeit der ganzen Fahrt (h:mm:ss), aus Zwifts Zähler seit
