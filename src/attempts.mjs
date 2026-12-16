@@ -60,17 +60,24 @@ function portalName(id, row) {
 }
 
 // Zu welcher Route gehört eine Zeile? group null: zählt nie (Zufahrt zum Portal, Abfahrt, ohne Route).
-function classify(row, ownByName) {
+// Eigene Route: Kennung aus der Zeile (ownId, seit der Datenseite mitgeschrieben) geht vor dem Namen;
+// Name immer der aktuelle aus eigene-routen.json, bei gelöschter Route der aus der Zeile.
+// seenAs: Name zur Fahrtzeit (für spätere Neubauten nach Umbenennen, siehe ownRoutesWithArchive).
+function classify(row, ownByName, ownById) {
     const s = row.state || {};
     if (s.portal && s.roadId >= 10000) {
         if (s.forward === false) return {seg: `portal-ab:${s.roadId}`, group: null};
         return {seg: `portal:${s.roadId}`, group: 'portal', routeKey: `portal:${s.roadId}`, portalId: s.roadId};
     }
     const name = row.route;
+    if (row.ownId != null && row.ownId !== '') {
+        const id = String(row.ownId);
+        return {seg: `own:${id}`, group: 'own', routeKey: `own:${id}`, name: ownById.get(id)?.name ?? name ?? id, seenAs: name};
+    }
     if (!name) return {seg: '', group: null};
     if (name.startsWith(PORTAL_PREFIX)) return {seg: `name:${name}`, group: null};
     const own = ownByName.get(name);
-    if (own) return {seg: `own:${own.id}`, group: 'own', routeKey: `own:${own.id}`, name: own.name};
+    if (own) return {seg: `own:${own.id}`, group: 'own', routeKey: `own:${own.id}`, name: ownById.get(String(own.id))?.name ?? own.name, seenAs: name};
     return {seg: `zwift:${name}`, group: 'zwift', routeKey: `zwift:${name}`, name};
 }
 
@@ -88,7 +95,7 @@ const lengthVersion = L => `L${Math.round(1.01 ** Math.round(Math.log(L / 100) /
 // Abschnitte (Sitzung, Route) aus den Zeilen; Zeilen mit replay (Nachspielmodus) zählen nicht.
 // idx: Zeilen dieser Route; Einschübe anderer Routennamen unter FLICKER (Zwift meldet beim Fahren
 // kurz Nachbarrouten) werden in die umgebende Fahrt übernommen, ihre Zeilen aber nicht ausgewertet.
-function segments(rows, ownByName) {
+function segments(rows, ownByName, ownById) {
     const raw = [];
     let session = 0, prevT = null, prevTime = null, cur = null;
     for (let i = 0; i < rows.length; i++) {
@@ -99,7 +106,7 @@ function segments(rows, ownByName) {
         const t = Number.isFinite(row.t) ? row.t : time;
         if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) session++;
         prevT = t; prevTime = time;
-        const c = classify(row, ownByName);
+        const c = classify(row, ownByName, ownById);
         if (!cur || cur.session !== session || cur.seg !== c.seg) {
             cur = {session, ...c, idx: [], from: t};
             raw.push(cur);
@@ -173,8 +180,12 @@ function lapsOf(rows, idx) {
 // Wer nur einen Teil der Mitschrift auswertet (Archiv-Import), setzt daher an einer Sitzungsgrenze auf.
 export function findAttempts(rows, {ownRoutes = []} = {}) {
     const ownByName = new Map();
-    for (const r of ownRoutes || []) if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
-    const segs = segments(rows, ownByName);
+    const ownById = new Map();   // erster Eintrag je Kennung (die echte Route vor Platzhaltern aus dem Archiv)
+    for (const r of ownRoutes || []) {
+        if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
+        if (r?.id != null && !ownById.has(String(r.id))) ownById.set(String(r.id), r);
+    }
+    const segs = segments(rows, ownByName, ownById);
     // Einstiegsroute: Zwift-Routen in einer Sitzung mit eigener Route zählen nicht
     const withOwn = new Set(segs.filter(s => s.group === 'own').map(s => s.session));
     const out = [];
@@ -197,7 +208,8 @@ export function findAttempts(rows, {ownRoutes = []} = {}) {
             const version = s.group === 'own' && first.ownVersion ? String(first.ownVersion) : lengthVersion(l.L);
             const start = timeOf(first), end = timeOf(rows[l.last]);
             out.push({key: `${s.routeKey}|${start}|${j + 1}`, group: s.group, name, routeKey: s.routeKey, version,
-                start, end, lap: j + 1, laps: found.length, nearly: l.nearly, firstRow: l.first, lastRow: l.last});
+                start, end, lap: j + 1, laps: found.length, nearly: l.nearly, firstRow: l.first, lastRow: l.last,
+                ...(s.group === 'own' && s.seenAs ? {seenAs: s.seenAs} : {})});
         });
     });
     return out;

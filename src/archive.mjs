@@ -211,7 +211,7 @@ function buildRecord(a, rows, fitFor, defaults) {
     for (let k = 0; k < Q.n; k++) q.push({w: hasW && Q.from[k] >= 0 ? round(mean(power, Q.from[k], Q.to[k])) : null});
 
     return {
-        v: ARCHIVE_VERSION, key: a.key, group: a.group, name: a.name, routeKey: a.routeKey, version: a.version,
+        v: ARCHIVE_VERSION, key: a.key, group: a.group, name: a.name, ...(a.seenAs ? {seenAs: a.seenAs} : {}), routeKey: a.routeKey, version: a.version,
         start, end, lap: a.lap, laps: a.laps, nearly: a.nearly, source: fit ? 'fit' : 'mitschrift',
         ftp, kg, ftpFrom: num(ath?.ftp) > 0 ? 'fahrt' : 'vorgabe',
         time: round((end - start) / 1000), dist: round(dist), ascent: round(up),
@@ -309,6 +309,19 @@ export function listRecords(dataDir) {
         out.push({id, ...rest});
     }
     return out.sort((a, b) => a.start - b.start);
+}
+
+// Eigene Routen für updateArchive, ergänzt um Namen aus dem Archiv: gelöschte eigene Routen (Platzhalter
+// {id, name} mit dem gespeicherten Namen) und frühere Namen umbenannter Routen. So bleiben alte Zeilen
+// ohne ownId auch bei einem Neubau unter ihrer Kennung. Echte Routen stehen vorn und gehen vor.
+export function ownRoutesWithArchive(dataDir, ownRoutes = []) {
+    const list = [...(ownRoutes || [])], names = new Set(list.map(r => r?.name));
+    for (const r of listRecords(dataDir)) {
+        if (r.group !== 'own' || typeof r.routeKey !== 'string' || !r.routeKey.startsWith('own:')) continue;
+        const id = r.routeKey.slice(4);
+        for (const n of [r.seenAs, r.name]) if (n && !names.has(n)) { names.add(n); list.push({id, name: n}); }
+    }
+    return list;
 }
 
 // Ein Archivsatz mit allen Werten; ungültige oder fehlende Kennung: null

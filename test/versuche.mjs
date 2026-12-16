@@ -21,7 +21,7 @@ const OWN = [
 const N = 1000, STEP = 2000;
 let clock = 0, odo = 0;   // Uhr (ms) und Zwifts Streckenzähler state.distance (m)
 const startAt = t => { clock = t; odo = 0; };
-function rows(route, laps, {L = 1000000, gap = STEP, approach = 0, portal = null, forward = true, loop = true, ownVersion, replay} = {}) {
+function rows(route, laps, {L = 1000000, gap = STEP, approach = 0, portal = null, forward = true, loop = true, ownVersion, ownId, replay} = {}) {
     const out = [];
     clock += gap - STEP;
     let prevPos = null;
@@ -33,6 +33,7 @@ function rows(route, laps, {L = 1000000, gap = STEP, approach = 0, portal = null
             cadence: 85, altitude: 0, climbing: 0, x: 0, z: 0, roadId: portal ?? 1, routeId: 1, portal: portal != null, forward},
             track, prog: null, offers: [], auto: null, zt: []};
         if (ownVersion) row.ownVersion = ownVersion;
+        if (ownId) row.ownId = ownId;
         if (replay) row.replay = true;
         out.push(row);
     };
@@ -200,6 +201,20 @@ try {
     startAt(T0);
     a = find(rows('France one', 1, {ownVersion: 'abc123'}));
     check(a[0]?.version === 'abc123', 'Version aus ownVersion', a[0]?.version);
+
+    // Kennung der eigenen Route in der Zeile (ownId) geht vor dem Namen
+    startAt(T0);
+    a = find(rows('Quick alt', 1, {ownId: 'aa11'}));
+    check(a.length === 1 && a[0].routeKey === 'own:aa11' && a[0].group === 'own' && a[0].name === 'Quick', 'ownId: umbenannte Route unter ihrer Kennung, aktueller Name', brief(a) + ' ' + a[0]?.routeKey);
+    startAt(T0);
+    a = find(rows('Lightning', 1, {ownId: 'cc33'}));
+    check(a.length === 1 && a[0].routeKey === 'own:cc33' && a[0].name === 'Cruising', 'ownId geht vor gleichnamiger anderer eigener Route', brief(a) + ' ' + a[0]?.routeKey);
+    startAt(T0);
+    a = find(rows('Weg damit', 1, {ownId: 'zz99'}));
+    check(a.length === 1 && a[0].routeKey === 'own:zz99' && a[0].group === 'own' && a[0].name === 'Weg damit', 'ownId einer gelöschten Route: Name aus der Zeile', brief(a) + ' ' + a[0]?.routeKey);
+    // frühere Namen (Platzhalter aus dem Archiv) führen zur selben Kennung, Name bleibt der aktuelle
+    a = findAttempts(rows('Quick alt', 1, {gap: 60 * MIN}), {ownRoutes: [...OWN, {id: 'aa11', name: 'Quick alt'}]});
+    check(a.length === 1 && a[0].routeKey === 'own:aa11' && a[0].name === 'Quick' && a[0].seenAs === 'Quick alt', 'früherer Name: dieselbe Kennung, seenAs', brief(a) + ' ' + a[0]?.seenAs);
 
     // Nachspielen
     startAt(T0);

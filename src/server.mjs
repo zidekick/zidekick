@@ -30,7 +30,7 @@ import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
-import {updateArchive, listRecords, readRecord} from './archive.mjs';
+import {updateArchive, listRecords, readRecord, ownRoutesWithArchive} from './archive.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -356,7 +356,7 @@ function runArchive() {
     const rebuild = archive.rebuild;
     Object.assign(archive, {running: true, rebuild: false, ran: true});
     let job;
-    try { job = updateArchive({dataDir: DATA, zwiftDataDir: zwift.data, ownRoutes: ownRoutesNow(), defaults: olderRides(), rebuild}); }
+    try { job = updateArchive({dataDir: DATA, zwiftDataDir: zwift.data, ownRoutes: ownRoutesWithArchive(DATA, ownRoutesNow()), defaults: olderRides(), rebuild}); }
     catch (e) { job = Promise.reject(e); }
     job.then(r => {
         if (r.added || rebuild) console.log(`Fahrtenarchiv: ${r.added} neue Fahrt${r.added === 1 ? '' : 'en'}${rebuild ? ' (neu aufgebaut)' : ''}`);
@@ -756,11 +756,11 @@ function applyState(state, user) {
     // Mitschrift der eigenen Fahrt für die Fehlersuche (nur lokal, data/fahrt.jsonl bzw. data/lauf.jsonl).
     try {
         fs.mkdirSync(DATA, {recursive: true});
-        // Für die Datenseite: FTP/Gewicht, Gang (hinten, wie im HUD), Version der eigenen Route,
+        // Für die Datenseite: FTP/Gewicht, Gang (hinten, wie im HUD), Kennung und Version der eigenen Route,
         // Wertungen seit der letzten Zeile, Kennzeichen fürs Nachspielen (zählt nicht als Fahrt)
         const entry = route?.own ? own.get(route.ownId) : null;
         const extra = {athlete: rideAthlete(), gear: log?.gear?.rear ?? null,
-            ...(entry ? {ownVersion: routeVersion(entry.waypoints)} : {}),
+            ...(entry ? {ownId: entry.id, ownVersion: routeVersion(entry.waypoints)} : {}),
             ...(segPending.length ? {seg: segPending.splice(0)} : {}),
             ...(replay ? {replay: true} : {})};
         fs.appendFileSync(path.join(DATA,RUN ? 'lauf.jsonl' : 'fahrt.jsonl'), JSON.stringify({t: Date.now(), ms: fetchMs, route: route?.name, state, track, prog: nav.prog, offers: nav.offers.map(o => o.name),

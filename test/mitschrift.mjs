@@ -1,5 +1,5 @@
 // Prüft die ergänzte Mitschrift (fahrt.jsonl): Wertungen aus Zwifts Log ('segment'), Fingerabdruck
-// eigener Routen (routeVersion) und die neuen Felder je Zeile (athlete, gear, ownVersion, seg, replay).
+// eigener Routen (routeVersion) und die neuen Felder je Zeile (athlete, gear, ownId, ownVersion, seg, replay).
 // Aufruf: node test/mitschrift.mjs
 import fs from 'node:fs';
 import os from 'node:os';
@@ -78,6 +78,7 @@ try {
     check(rows.every(r => r.gear === null), 'ohne Schaltung gear null');
     check(rows.every(r => !('seg' in r)), 'ohne Wertung kein seg');
     check(rows.every(r => !('ownVersion' in r)), 'ohne eigene Route kein ownVersion');
+    check(rows.every(r => !('ownId' in r)), 'ohne eigene Route kein ownId');
 
     // eigene Route wählen, Gang und Wertung einspeisen
     const sel = await call('/api/select', {own: ownId});
@@ -94,6 +95,7 @@ try {
     const [a, b, c, d] = rows.slice(3);
     const own = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'daten', 'eigene-routen.json'), 'utf8')).find(r => r.id === ownId);
     check(a?.ownVersion === routeVersion(own.waypoints), 'ownVersion bei eigener Route', a?.ownVersion);
+    check(a?.ownId === ownId, 'ownId bei eigener Route', a?.ownId);
     check(a?.gear === 16, 'gear aus dem Log (hinten)', JSON.stringify(a?.gear));
     check(a?.seg?.length === 1 && a.seg[0].name === 'Testberg' && a.seg[0].phase === 'start' && Number.isFinite(a.seg[0].t), 'Start in seg', JSON.stringify(a?.seg));
     const f = b?.seg?.[0];

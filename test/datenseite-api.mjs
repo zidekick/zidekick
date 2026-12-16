@@ -11,7 +11,8 @@ const PORT = 8812;
 const MIN = 60000, STEP = 2000;
 const L = 200000;            // Runde 2 km (cm)
 const N = 120;               // Zeilen je Runde: 240 s
-const OWN = [{id: 'aa11', name: 'Quick', world: 1, sport: 'ride', loop: true, distance: 200000, waypoints: [{road: 1, rt: 0.1}]}];
+const OWN = [{id: 'aa11', name: 'Quick', world: 1, sport: 'ride', loop: true, distance: 200000, waypoints: [{road: 1, rt: 0.1}]},
+    {id: 'bb22', name: 'Lightning', world: 1, sport: 'ride', loop: true, distance: 200000, waypoints: [{road: 2, rt: 0.2}]}];
 
 // Erfundene Zeilen im Format von fahrt.jsonl (ohne athlete: FTP/Gewicht kommen aus der Vorgabe)
 let clock = 0, odo = 0;
@@ -34,7 +35,9 @@ clock = Date.now() - 2 * 24 * 60 * MIN;
 const s1 = rows('Quick', 2);
 clock += 60 * MIN; odo = 0;
 const s2 = rows('Flat Route', 1);
-fs.writeFileSync(path.join(dataDir, 'fahrt.jsonl'), jsonl([...s1, ...s2]));
+clock += 60 * MIN; odo = 0;
+const s3 = rows('Lightning', 1);   // alte Zeilen ohne ownId: Zuordnung nur über den Namen
+fs.writeFileSync(path.join(dataDir, 'fahrt.jsonl'), jsonl([...s1, ...s2, ...s3]));
 fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), JSON.stringify(OWN));
 
 // Kein Zwift-Ordner (nicht vorhandener Pfad): keine FIT-Dateien, keine Routendaten
@@ -74,12 +77,12 @@ try {
     check(quick?.group === 'own' && quick?.name === 'Quick' && quick?.deleted === false, 'eigene Route Quick in der Liste', JSON.stringify(quick));
     check(quick?.attempts === 2 && quick?.laps === 2 && quick?.nearly === 0, 'Quick: 2 Versuche aus einer Fahrt mit 2 Runden', JSON.stringify(quick));
     check(flat?.group === 'zwift' && flat?.attempts === 1 && flat?.laps === 1, 'Zwift-Route Flat Route: 1 Versuch', JSON.stringify(flat));
-    check(d.routes?.length === 2, 'genau zwei Routen', String(d.routes?.length));
+    check(d.routes?.length === 3, 'genau drei Routen', String(d.routes?.length));
     check(d.routes?.every(r => !('rides' in r) && !('km' in r)), 'Liste ohne Fahrtwerte');
-    check(Math.abs(d.totals?.time - 3 * 240) <= 6 && Math.abs(d.totals?.dist - 6000) <= 1, 'Gesamtwerte: 3 Runden, 12 min, 6 km', JSON.stringify(d.totals));
+    check(Math.abs(d.totals?.time - 4 * 240) <= 8 && Math.abs(d.totals?.dist - 8000) <= 1, 'Gesamtwerte: 4 Runden, 16 min, 8 km', JSON.stringify(d.totals));
     check(Array.isArray(d.totals?.zones) && d.totals.zones.length === 6 && d.totals.zones.every(z => z === 0), 'ohne FTP: Zonen leer', JSON.stringify(d.totals?.zones));
     check(d.olderRides?.ftp === null && d.olderRides?.kg === null, 'Vorgabe ältere Fahrten ohne Profil: leer', JSON.stringify(d.olderRides));
-    check(/Fahrtenarchiv: 3 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 3 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
+    check(/Fahrtenarchiv: 4 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 4 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
 
     let r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
     check(r.code === 200 && r.body.name === 'Quick' && r.body.group === 'own', 'Route Quick abrufbar', JSON.stringify(r.body).slice(0, 200));
@@ -105,11 +108,21 @@ try {
     check(r0?.ftp === 300 && r0?.kg === 82 && r0?.ftpFrom === 'vorgabe', 'nach Neubau: FTP 300, Gewicht 82', JSON.stringify({ftp: r0?.ftp, kg: r0?.kg, from: r0?.ftpFrom}));
     check(r0?.stats?.if > 0, 'nach Neubau: IF berechnet', String(r0?.stats?.if));
 
-    // Eigene Route gelöscht: Fahrten bleiben, mit Zusatz „gelöscht“ unter dem gespeicherten Namen
-    fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), '[]');
+    // Eigene Route gelöscht, andere umbenannt, dann Neubau (neue Vorgabe): Fahrten bleiben unter ihrer Kennung
+    fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), JSON.stringify([{...OWN[1], name: 'Blitz'}]));
     d = (await get('/api/daten')).body;
-    const gone = d.routes?.find(x => x.routeKey === 'own:aa11');
+    let gone = d.routes?.find(x => x.routeKey === 'own:aa11');
     check(gone?.deleted === true && gone?.name === 'Quick', 'gelöschte eigene Route: deleted', JSON.stringify(gone));
+    r = await post('/api/daten/aeltere', {ftp: 310, kg: 82});
+    check(r.code === 200 && r.body.ok === true, 'zweite Vorgabe gespeichert');
+    d = (await settled()).body;
+    gone = d.routes?.find(x => x.routeKey === 'own:aa11');
+    const renamed = d.routes?.find(x => x.routeKey === 'own:bb22');
+    check(gone?.deleted === true && gone?.name === 'Quick' && gone?.attempts === 2, 'nach Neubau: gelöschte Route bleibt own:aa11, deleted', JSON.stringify(gone));
+    check(renamed?.deleted === false && renamed?.name === 'Blitz' && renamed?.attempts === 1, 'nach Neubau: umbenannte Route bleibt own:bb22 mit neuem Namen', JSON.stringify(renamed));
+    check(!d.routes?.some(x => x.routeKey === 'zwift:Quick' || x.routeKey === 'zwift:Lightning') && d.routes?.length === 3, 'nach Neubau: keine Abspaltung als Zwift-Route', JSON.stringify(d.routes?.map(x => x.routeKey)));
+    r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
+    check(r.code === 200 && r.body.rides?.length === 2 && r.body.rides[0].ftp === 310, 'nach Neubau: Fahrten der gelöschten Route mit neuer Vorgabe', `${r.code} ${r.body.rides?.[0]?.ftp}`);
 } catch (e) {
     abort(e);
 } finally {
