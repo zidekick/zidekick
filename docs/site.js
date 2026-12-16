@@ -53,7 +53,7 @@
   /* 2. Screenshots antippen: groß ansehen, wischen zum Blättern, nach unten wischen zum Schließen */
   (function lightbox() {
     if (!window.HTMLDialogElement) return;
-    var imgs = Array.prototype.slice.call(document.querySelectorAll('.shot img, .auto-shot img, .portal-media figure > img'));
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('.shot img, .auto-shot img, .portal-media figure > img, .dash-shot img'));
     if (!imgs.length) return;
     var items = imgs.map(function (img) {
       var btn = document.createElement('button');
@@ -81,7 +81,7 @@
     function show(i) {
       idx = (i + items.length) % items.length;
       var it = items[idx];
-      big.src = it.img.currentSrc || it.img.src;
+      big.src = it.img.dataset.full || it.img.currentSrc || it.img.src;
       big.alt = it.img.alt;
       big.width = it.img.naturalWidth || it.img.width;
       big.height = it.img.naturalHeight || it.img.height;
@@ -387,5 +387,30 @@
       }, { threshold: 0.6 });
       io.observe(frame);
     });
+  })();
+
+  /* Erklärpunkte auf den Screenshots der Auswertung: Maus zeigt per CSS, Antippen und Tastatur hier */
+  (function hotspots() {
+    var spots = Array.prototype.slice.call(document.querySelectorAll('[data-hs] .hs'));
+    if (!spots.length) return;
+    function shut(except) {
+      spots.forEach(function (s) {
+        if (s === except) return;
+        s.classList.remove('open');
+        s.querySelector('button').setAttribute('aria-expanded', 'false');
+      });
+    }
+    spots.forEach(function (s) {
+      var b = s.querySelector('button');
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = !s.classList.contains('open');
+        shut(s);
+        s.classList.toggle('open', open);
+        b.setAttribute('aria-expanded', String(open));
+      });
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.hs')) shut(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
   })();
 })();

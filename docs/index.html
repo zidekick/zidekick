@@ -36,6 +36,7 @@
       <nav class="nav" aria-label="Hauptmenü">
         <a class="hide-sm" href="#funktionen">Funktionen</a>
         <a class="hide-sm" href="#automatik">Automatik</a>
+        <a class="hide-sm" href="#auswertung">Auswertung</a>
         <a class="hide-sm" href="#download">Download</a>
         <a class="lang" href="en/" hreflang="en" lang="en">EN</a>
       </nav>
@@ -165,6 +166,11 @@
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-11 4 6 3-4 5 9z"/><path d="M14.5 6.5 16 5l1.5 1.5"/></svg></div>
             <h3>Climb Portal mit echter Karte</h3>
             <p>Bei allen 55 Climb-Portal-Anstiegen fährst du auf einer echten OpenStreetMap-Karte, mit Steigung und Höhenprofil. <a href="#portal">Mehr dazu</a></p>
+          </article>
+          <article class="card card-new">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+            <h3>Auswertung deiner Fahrten</h3>
+            <p>Bestwerte, Wochen, Zonen und jede Runde einer Route im Vergleich. Alles bleibt auf deinem PC. <a href="#auswertung">Mehr dazu</a></p>
           </article>
           <article class="card">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
@@ -302,6 +308,52 @@
             </div>
             <figcaption><strong>Probier es aus:</strong> Tippe auf den orangen Abbiege-Knopf. Genau dieser Knopf schaltet die Automatik auch auf der Karte ein und aus.</figcaption>
           </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="dash-section" id="auswertung">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Neu in Version 0.8</span>
+          <h2>Deine Fahrten auf einen Blick</h2>
+          <p>Jede Fahrt mit ZIDEKICK landet in der Auswertung: Übersicht, Bestwerte, Wochen und Zonen, dazu jede Runde einer Route im direkten Vergleich. Sie läuft im Browser, wie die Karte.</p>
+        </div>
+        <p class="hs-hint">Zeig mit der Maus auf die Punkte oder tippe sie an. Ein Tipp aufs Bild zeigt es groß.</p>
+        <figure class="dash-shot" data-hs>
+          <div class="hs-frame">
+            <img src="img/daten-uebersicht-de-960.webp" srcset="img/daten-uebersicht-de-960.webp 960w, img/daten-uebersicht-de-1920.webp 1920w" sizes="(max-width: 1160px) 100vw, 1120px" data-full="img/daten-uebersicht-de-1920.webp" alt="Übersicht der Datenseite: Gesamtzeit, diese Woche, acht Bestwerte, Kilometer je Woche, Zeit in Zonen sowie zuletzt und meistgefahrene Routen" width="1920" height="1814" loading="lazy">
+              <span class="hs" style="left:62.5%;top:11%"><button type="button" aria-describedby="auswertung-ov-1" aria-expanded="false">1</button><span class="hs-tip" role="tooltip" id="auswertung-ov-1"><b>Seit Beginn der Mitschrift:</b> Fahrzeit, Strecke, Höhenmeter, Zahl der Fahrten und Ø-Tempo.</span></span>
+              <span class="hs hs-l" style="left:93.5%;top:6.6%"><button type="button" aria-describedby="auswertung-ov-2" aria-expanded="false">2</button><span class="hs-tip" role="tooltip" id="auswertung-ov-2"><b>Diese Woche:</b> Kilometer und Zeit, verglichen mit dem Schnitt der Wochen davor.</span></span>
+              <span class="hs" style="left:52%;top:24.6%"><button type="button" aria-describedby="auswertung-ov-3" aria-expanded="false">3</button><span class="hs-tip" role="tooltip" id="auswertung-ov-3"><b>Bestwerte:</b> Max. Watt, Höchsttempo, beste 5 s, 1, 5 und 20 min mit W/kg, längste Fahrt, max. Puls. Ein Klick öffnet die Fahrt dazu.</span></span>
+              <span class="hs" style="left:41.7%;top:51.5%"><button type="button" aria-describedby="auswertung-ov-4" aria-expanded="false">4</button><span class="hs-tip" role="tooltip" id="auswertung-ov-4"><b>Je Woche:</b> Kilometer, Stunden oder Höhenmeter, getrennt nach eigenen Routen und Zwift-Routen.</span></span>
+              <span class="hs hs-l" style="left:83.3%;top:51.3%"><button type="button" aria-describedby="auswertung-ov-5" aria-expanded="false">5</button><span class="hs-tip" role="tooltip" id="auswertung-ov-5"><b>Zeit in Zonen:</b> wie lange du in welcher Leistungszone warst, gerechnet mit deiner FTP.</span></span>
+              <span class="hs hs-up" style="left:46.9%;top:77.2%"><button type="button" aria-describedby="auswertung-ov-6" aria-expanded="false">6</button><span class="hs-tip" role="tooltip" id="auswertung-ov-6"><b>Zuletzt und meistgefahren:</b> deine letzten Fahrten und die Routen, auf denen du die meiste Zeit verbringst.</span></span>
+              <span class="hs hs-r" style="left:17.2%;top:11.8%"><button type="button" aria-describedby="auswertung-ov-7" aria-expanded="false">7</button><span class="hs-tip" role="tooltip" id="auswertung-ov-7"><b>Alle Routen:</b> eigene Routen, Zwift-Routen und Climb Portal, darüber ein Filter nach Welt.</span></span>
+          </div>
+          <figcaption><strong>Übersicht</strong> mit Gesamtwerten, dieser Woche, Bestwerten, Wochen und Zonen.</figcaption>
+        </figure>
+        <div class="dash-grid">
+          <figure class="dash-shot" data-hs>
+            <div class="hs-frame">
+              <img src="img/daten-fahrt-de-960.webp" srcset="img/daten-fahrt-de-960.webp 960w, img/daten-fahrt-de-1920.webp 1920w" sizes="(max-width: 860px) 100vw, 640px" data-full="img/daten-fahrt-de-1920.webp" alt="Eine eigene Route auf der Datenseite: zwei Fahrten im Vergleich mit Kennzahlen, Zonenringen und Tempo über dem Höhenprofil" width="1920" height="1350" loading="lazy">
+                <span class="hs hs-l" style="left:95.8%;top:13.2%"><button type="button" aria-describedby="auswertung-ride-1" aria-expanded="false">1</button><span class="hs-tip" role="tooltip" id="auswertung-ride-1"><b>Fahrten vergleichen:</b> alle Fahrten einer Route, zwei davon nebeneinander, Orange gegen Blau.</span></span>
+                <span class="hs hs-l" style="left:93.7%;top:29.6%"><button type="button" aria-describedby="auswertung-ride-2" aria-expanded="false">2</button><span class="hs-tip" role="tooltip" id="auswertung-ride-2"><b>Kennzahlen:</b> Ø, NP, IF, Maximum und die besten 5 s bis 20 min mit W/kg, darunter der Wert der Vergleichsfahrt.</span></span>
+                <span class="hs" style="left:60%;top:46.7%"><button type="button" aria-describedby="auswertung-ride-3" aria-expanded="false">3</button><span class="hs-tip" role="tooltip" id="auswertung-ride-3"><b>Leistungszonen</b> als Ringe und in Minuten je Zone, für beide Fahrten.</span></span>
+                <span class="hs hs-up" style="left:52%;top:56.2%"><button type="button" aria-describedby="auswertung-ride-4" aria-expanded="false">4</button><span class="hs-tip" role="tooltip" id="auswertung-ride-4"><b>Profil:</b> Tempo, Watt, Puls, Kadenz oder Gang über dem Höhenprofil, das Farbband zeigt die Zone je 250 m. Darunter folgt eine Kilometertabelle.</span></span>
+            </div>
+            <figcaption><strong>Eine Route, zwei Fahrten:</strong> Wo warst du schneller, wo hast du mehr getreten?</figcaption>
+          </figure>
+          <div class="dash-info">
+            <ul class="dash-facts">
+              <li><strong>Jede Runde zählt.</strong> Jede volle Runde einer Route ist ein eigener Versuch. Bist du später eingestiegen, steht die Runde als Teilrunde da, etwa „ab 20 %“.</li>
+              <li><strong>Genaue Werte.</strong> Sie kommen aus Zwifts FIT-Datei der Fahrt, wenn sie passt, sonst aus der Mitschrift von ZIDEKICK.</li>
+              <li><strong>Eigene Routen im Blick.</strong> Ändert sich eine eigene Route, vergleicht ZIDEKICK nur Fahrten derselben Version.</li>
+              <li><strong>Bleibt auf deinem PC.</strong> Nichts wird hochgeladen, kein Dienst im Internet ist beteiligt.</li>
+            </ul>
+            <p class="dash-open">Zu finden im Menü der Karte und in der Steuerung unter „Meine Fahrten“.</p>
+            <p><a href="https://github.com/zidekick/zidekick#datenseite">Alles zur Datenseite in der Anleitung →</a></p>
+          </div>
         </div>
       </div>
     </section>

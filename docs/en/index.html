@@ -36,6 +36,7 @@
       <nav class="nav" aria-label="Main menu">
         <a class="hide-sm" href="#features">Features</a>
         <a class="hide-sm" href="#auto-steer">Auto-steer</a>
+        <a class="hide-sm" href="#stats">Stats</a>
         <a class="hide-sm" href="#download">Download</a>
         <a class="lang" href="../" hreflang="de" lang="de">DE</a>
       </nav>
@@ -165,6 +166,11 @@
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-11 4 6 3-4 5 9z"/><path d="M14.5 6.5 16 5l1.5 1.5"/></svg></div>
             <h3>Climb Portal with a real map</h3>
             <p>On all 55 Climb Portal climbs you ride on a real OpenStreetMap map, with gradient and elevation profile. <a href="#portal">Learn more</a></p>
+          </article>
+          <article class="card card-new">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+            <h3>Stats for your rides</h3>
+            <p>Best values, weeks, zones and every lap of a route compared. Everything stays on your PC. <a href="#stats">More</a></p>
           </article>
           <article class="card">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
@@ -302,6 +308,52 @@
             </div>
             <figcaption><strong>Try it:</strong> tap the orange turn button. It’s the same button that switches auto-steer on and off on the map.</figcaption>
           </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="dash-section" id="stats">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">New in version 0.8</span>
+          <h2>All your rides at a glance</h2>
+          <p>Every ride with ZIDEKICK ends up in your stats: overview, best values, weeks and zones, plus every lap of a route in a direct comparison. It runs in the browser, just like the map.</p>
+        </div>
+        <p class="hs-hint">Hover over the dots or tap them. Tap the picture to see it full size.</p>
+        <figure class="dash-shot" data-hs>
+          <div class="hs-frame">
+            <img src="../img/daten-uebersicht-en-960.webp" srcset="../img/daten-uebersicht-en-960.webp 960w, ../img/daten-uebersicht-en-1920.webp 1920w" sizes="(max-width: 1160px) 100vw, 1120px" data-full="../img/daten-uebersicht-en-1920.webp" alt="Overview of the data page: total time, this week, eight best values, distance per week, time in zones and recently and most ridden routes" width="1920" height="1814" loading="lazy">
+              <span class="hs" style="left:62.5%;top:11%"><button type="button" aria-describedby="stats-ov-1" aria-expanded="false">1</button><span class="hs-tip" role="tooltip" id="stats-ov-1"><b>Since recording began:</b> riding time, distance, elevation, number of rides and average speed.</span></span>
+              <span class="hs hs-l" style="left:93.5%;top:6.6%"><button type="button" aria-describedby="stats-ov-2" aria-expanded="false">2</button><span class="hs-tip" role="tooltip" id="stats-ov-2"><b>This week:</b> distance and time compared with your average of the weeks before.</span></span>
+              <span class="hs" style="left:52%;top:24.6%"><button type="button" aria-describedby="stats-ov-3" aria-expanded="false">3</button><span class="hs-tip" role="tooltip" id="stats-ov-3"><b>Best values:</b> max power, top speed, best 5 s, 1, 5 and 20 min with W/kg, longest ride, max heart rate. One click opens the ride behind it.</span></span>
+              <span class="hs" style="left:41.7%;top:51.5%"><button type="button" aria-describedby="stats-ov-4" aria-expanded="false">4</button><span class="hs-tip" role="tooltip" id="stats-ov-4"><b>Per week:</b> kilometres, hours or elevation, split into your own routes and Zwift routes.</span></span>
+              <span class="hs hs-l" style="left:83.3%;top:51.3%"><button type="button" aria-describedby="stats-ov-5" aria-expanded="false">5</button><span class="hs-tip" role="tooltip" id="stats-ov-5"><b>Time in zones:</b> how long you spent in each power zone, based on your FTP.</span></span>
+              <span class="hs hs-up" style="left:46.9%;top:77.2%"><button type="button" aria-describedby="stats-ov-6" aria-expanded="false">6</button><span class="hs-tip" role="tooltip" id="stats-ov-6"><b>Recent and most ridden:</b> your latest rides and the routes you spend the most time on.</span></span>
+              <span class="hs hs-r" style="left:17.2%;top:11.8%"><button type="button" aria-describedby="stats-ov-7" aria-expanded="false">7</button><span class="hs-tip" role="tooltip" id="stats-ov-7"><b>All routes:</b> own routes, Zwift routes and Climb Portal, with a world filter on top.</span></span>
+          </div>
+          <figcaption><strong>Overview</strong> with totals, this week, best values, weeks and zones.</figcaption>
+        </figure>
+        <div class="dash-grid">
+          <figure class="dash-shot" data-hs>
+            <div class="hs-frame">
+              <img src="../img/daten-fahrt-en-960.webp" srcset="../img/daten-fahrt-en-960.webp 960w, ../img/daten-fahrt-en-1920.webp 1920w" sizes="(max-width: 860px) 100vw, 640px" data-full="../img/daten-fahrt-en-1920.webp" alt="An own route on the data page: two rides compared, with key numbers, zone rings and speed over the elevation profile" width="1920" height="1350" loading="lazy">
+                <span class="hs hs-l" style="left:95.8%;top:13.2%"><button type="button" aria-describedby="stats-ride-1" aria-expanded="false">1</button><span class="hs-tip" role="tooltip" id="stats-ride-1"><b>Compare rides:</b> every ride of a route, two of them side by side, orange against blue.</span></span>
+                <span class="hs hs-l" style="left:93.7%;top:29.6%"><button type="button" aria-describedby="stats-ride-2" aria-expanded="false">2</button><span class="hs-tip" role="tooltip" id="stats-ride-2"><b>Key numbers:</b> average, NP, IF, max and best 5 s to 20 min with W/kg, with the other ride's value below.</span></span>
+                <span class="hs" style="left:60%;top:46.7%"><button type="button" aria-describedby="stats-ride-3" aria-expanded="false">3</button><span class="hs-tip" role="tooltip" id="stats-ride-3"><b>Power zones</b> as rings and in minutes per zone, for both rides.</span></span>
+                <span class="hs hs-up" style="left:52%;top:56.2%"><button type="button" aria-describedby="stats-ride-4" aria-expanded="false">4</button><span class="hs-tip" role="tooltip" id="stats-ride-4"><b>Profile:</b> speed, power, heart rate, cadence or gear over the elevation profile; the colour band shows the zone every 250 m. A per-kilometre table follows below.</span></span>
+            </div>
+            <figcaption><strong>One route, two rides:</strong> Where were you faster, where did you push harder?</figcaption>
+          </figure>
+          <div class="dash-info">
+            <ul class="dash-facts">
+              <li><strong>Every lap counts.</strong> Each full lap of a route is its own attempt. If you joined later, the lap is shown as a partial lap, e.g. "from 20 %".</li>
+              <li><strong>Precise numbers.</strong> They come from Zwift's FIT file of the ride when it matches, otherwise from ZIDEKICK's own recording.</li>
+              <li><strong>Your own routes in view.</strong> If you change one of your own routes, ZIDEKICK only compares rides of the same version.</li>
+              <li><strong>Stays on your PC.</strong> Nothing is uploaded, no online service involved.</li>
+            </ul>
+            <p class="dash-open">Open it from the map menu or in the control panel under "My rides".</p>
+            <p><a href="https://github.com/zidekick/zidekick/blob/main/README.en.md#data-page">All about the data page in the guide →</a></p>
+          </div>
         </div>
       </div>
     </section>
