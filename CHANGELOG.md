@@ -6,6 +6,8 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+- Datenseite: Kein doppelter Punkt mehr im Hinweis unter dem Profil („Fahrt vom 15.12.“).
+
 ## 0.8.0 – 2026-12-16
 
 - Neu: Datenseite unter `/daten` (Menü der Karte und Steuerung). Sie zeigt alle abgeschlossenen

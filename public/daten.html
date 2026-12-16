@@ -870,7 +870,7 @@ function drawBig() {
             if (hi === z) s += `<rect x="${x0}" y="10" width="${Math.max(.5, x1 - x0) + .5}" height="${H - 44}" fill="${ZONES[z][1]}" opacity=".16"/>`;
         });
     }
-    $('bandNote').textContent = ZR ? tx('Farbiges Band unter dem Profil: Leistungszone je 250 m der Fahrt vom {d}.', 'Coloured band below the profile: power zone per 250 m of the ride on {d}.', {d: day(ZR)})
+    $('bandNote').textContent = ZR ? tx('Farbiges Band unter dem Profil: Leistungszone je 250 m der Fahrt vom {d}.', 'Coloured band below the profile: power zone per 250 m of the ride on {d}.', {d: day(ZR)}).replace(/\.\.$/, '.') // „15.12.“ bringt den Punkt schon mit
         : tx('Kein Zonenband: keine der gewählten Fahrten hat Leistungsdaten und FTP.', 'No zone band: none of the selected rides has power data and an FTP.');
     // Linien des gewählten Werts, Hauptfahrt oben
     const k = metric, vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i)));
