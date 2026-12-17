@@ -180,10 +180,11 @@ On a phone the page shows only the “Open map” button instead of the QR code.
   and control panel, including auto-steer messages. The French, Spanish and Italian translations
   live in `src/lang/` (German text → translation); improvements are welcome. Text missing there
   appears in English. `node tools/texte.mjs` lists missing entries.
-- **Header and footer of the map:** Light, Dark or Like device. With “Dark” the header, elevation profile and
-  the buttons on the map turn slate grey like the stats bar; the map itself stays light. “Like
-  device” follows the light or dark mode of the phone or PC. Applies to all devices and switches
-  at once, without a reload.
+- **Appearance (map, control panel, planner, data):** Light, Dark or Like device. With “Dark” the header,
+  elevation profile and the buttons on the map turn slate grey like the stats bar; the map itself stays
+  light. The control panel, route planner (except the map area) and data page turn fully dark. “Like
+  device” follows the light or dark mode of the phone or PC. Applies to all devices; the map and the
+  control panel switch at once, other open pages on their next load.
 - **HUD (values at the top of the map):** show or hide it and pick up to 5 values: speed, power,
   W/kg, % FTP with power zone (coloured as in Zwift: Z1 grey, Z2 blue, Z3 green, Z4 yellow, Z5
   orange, Z6 red), cadence, heart rate, gear, gradient, climbing (metres climbed on this ride, the same value as in Zwift's FIT file). Set the order in the preview below: drag a

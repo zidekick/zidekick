@@ -260,6 +260,24 @@ try {
         let ctlSyntax = null;
         try { for (const s of ctlScripts) new Function(s); } catch (e) { ctlSyntax = e.message; }
         check(!ctlSyntax, 'Skript der Steuerung ohne Syntaxfehler', ctlSyntax || '');
+        // Vergleich: höchstens 5 Fahrten, weitere Fahrten in Kennzahlen, Ringen und Tabelle
+        check(html.includes('const MAX_SEL = 5;') && html.includes("tx('Höchstens 5 Fahrten im Vergleich.'") && html.includes('.slice(0, MAX_SEL)'),
+            'Datenseite: Vergleich auf 5 Fahrten begrenzt (Klick, Vorauswahl, Adresse)');
+        check(!html.includes('second()') && html.includes('statHtml(kpiMain)'), 'Datenseite: Kennzahlen, Zonen und Tabelle für alle gewählten Fahrten');
+        // Darstellung hell/dunkel auch in Steuerung und Planer; die Steuerung schaltet sofort um
+        const plan = await (await fetch(base + '/planer')).text();
+        for (const [name, h] of [['Steuerung', ctl], ['Planer', plan]]) {
+            check(h.includes('html[data-theme="dark"]') && h.includes('prefers-color-scheme: dark') && h.includes('color-scheme: dark') && h.includes('--bg: #1c2733')
+                && h.includes('meta[name="theme-color"]') && h.includes('function applyTheme('), `${name}: Farbsätze hell/dunkel/auto`);
+            check(/<html lang="de" data-sport="ride" data-theme="(light|dark|auto)">/.test(h), `${name}: Darstellung (data-theme) vom Server`);
+        }
+        check(ctl.includes('<h3 data-t="Darstellung (Karte, Steuerung, Planer, Daten)|Appearance (map, control panel, planner, data)">') && !ctl.includes('Kopf- und Fußleiste der Karte'),
+            'Steuerung: Überschrift „Darstellung (Karte, Steuerung, Planer, Daten)“');
+        check(/button\[data-theme\]'\)\) b\.addEventListener\('click', \(\) => \{\s*\/\/[^\n]*\n\s*applyTheme\(b\.dataset\.theme\)/.test(ctl), 'Steuerung: Klick auf Hell/Dunkel schaltet sofort um');
+        const planScripts = [...plan.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+        let planSyntax = null;
+        try { for (const s of planScripts) new Function(s); } catch (e) { planSyntax = e.message; }
+        check(!planSyntax, 'Skript des Planers ohne Syntaxfehler', planSyntax || '');
     }
 } catch (e) {
     abort(e);

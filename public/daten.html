@@ -150,7 +150,8 @@
   .st .l em { font-style:normal; color:var(--dim); }
   .st .warn { color:var(--warn); font-size:11px; white-space:nowrap; cursor:help; }
   .partnote { color:var(--warn); font-size:12px; margin:0 0 6px; }
-  .st .c { font-size:12px; white-space:nowrap; }
+  .st .c { font-size:12px; white-space:nowrap; line-height:1.35; }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .row2 .st .v { font-size:18px; }
   .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
   .st .v.none { font-size:13px; color:var(--muted); line-height:2.2; font-weight:400; }
@@ -380,8 +381,12 @@ const hasK = (R, k) => !!R && (k === 'g' ? R.km.some(e => e.g != null) : R.avg?.
 const kmVal = (R, k, i) => (hasK(R, k) ? R.km[i]?.[k] ?? null : null);
 const num = (R, k, i) => { const v = kmVal(R, k, i); return v == null ? '–' : METRICS[k][2].format(v); };
 const wkg = (R, w) => (R?.kg > 0 && w != null ? nf1.format(w / R.kg) + NB + 'W/kg' : '');
-const main = () => byId(sel[0]), second = () => byId(sel[1]) || null;
+const main = () => byId(sel[0]);
 const shown = () => sel.map(byId).filter(Boolean);
+// Höchstens so viele Fahrten gleichzeitig im Vergleich (Kennzahlen, Ringe, Tabelle, Profil)
+const MAX_SEL = 5;
+// Kurzname einer Fahrt für Spaltenköpfe: Datum, bei mehreren Runden „R2“
+const dayLap = R => day(R) + (R.laps > 1 ? NB + tx('R{n}', 'L{n}', {n: R.lap}) : '');
 
 // --- Adresse: route, fahrten, wert ---
 function readUrl() {
@@ -420,11 +425,11 @@ function ringSvg(secs, size, hi = null) {
     let off = 0, s = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><g transform="rotate(-90 ${mid} ${mid})">`;
     secs.forEach((v, i) => {
         const len = v / tot * c;
-        s += `<circle cx="${mid}" cy="${mid}" r="${r}" fill="none" stroke="${ZONES[i][1]}" stroke-width="${hi === i ? 12 : 8}" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" opacity="${hi == null || hi === i ? 1 : .25}" data-z="${i}"/>`;
+        s += `<circle cx="${mid}" cy="${mid}" r="${r}" fill="none" stroke="${ZONES[i][1]}" stroke-width="${(hi === i ? 12 : 8) * (size < 60 ? .8 : 1)}" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" opacity="${hi == null || hi === i ? 1 : .25}" data-z="${i}"/>`;
         off += len;
     });
     const top = hi ?? secs.indexOf(Math.max(...secs));
-    return s + `</g><text x="50%" y="47%" text-anchor="middle" style="font-size:12px;fill:${ZONES[top][1]};font-weight:700">${nf0.format(Math.round(secs[top] / tot * 100))}${NB}%</text><text x="50%" y="62%" text-anchor="middle">Z${top + 1}</text></svg>`;
+    return s + `</g><text x="50%" y="47%" text-anchor="middle" style="font-size:${size < 60 ? 10 : 12}px;fill:${ZONES[top][1]};font-weight:700">${nf0.format(Math.round(secs[top] / tot * 100))}${NB}%</text><text x="50%" y="62%" text-anchor="middle">Z${top + 1}</text></svg>`;
 }
 const emptyRing = (size, text) => `<svg width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 7}" fill="none" class="empty" stroke-width="8" stroke-dasharray="4 4"/><text x="50%" y="54%" text-anchor="middle">${esc(text)}</text></svg>`;
 
@@ -599,8 +604,8 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
     const url = readUrl();
     const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
-    sel = [...new Set(want)].filter(id => comparable(byId(id)));
-    if (!sel.length) sel = def.map(x => x.id);
+    sel = [...new Set(want)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
+    if (!sel.length) sel = def.map(x => x.id).slice(0, MAX_SEL);
     if (initial && url.metric && METRICS[url.metric]) metric = url.metric;
     if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
     pinZone = hoverZone = null; curKm = null;
@@ -616,7 +621,7 @@ window.addEventListener('popstate', () => {
     if (!u.route) { if (route || $('ov').hidden) showOverview(); return; }
     if (u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
     if (!route) return;
-    const s = u.rides.filter(id => comparable(byId(id)));
+    const s = [...new Set(u.rides)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
     if (s.length) sel = s;
     if (u.metric && METRICS[u.metric]) metric = u.metric;
     render();
@@ -674,16 +679,14 @@ function drawRides() {
             + (R.partial ? `<span id="part-${esc(R.id)}" hidden>${esc(partialHint(R))}</span>` : '');
     }).join('');
     // Teilrunden unter den gezeigten Fahrten: Hinweis als sichtbarer Text
-    const parts = [main(), second()].filter(R => R?.partial);
+    const parts = shown().filter(R => R.partial);
     $('partNote').textContent = parts.map(R => day(R) + ': ' + partialHint(R)).join(' ');
     $('partNote').hidden = !parts.length;
-    // FTP und Gewicht der gezeigten Fahrten (Haupt- und Vergleichsfahrt)
-    const M = main(), C = second();
+    // FTP und Gewicht der gezeigten Fahrten: einmal, wenn alle gleich sind, sonst je Fahrt
+    const list = shown(), M = list[0];
     const fk = R => 'FTP ' + (R.ftp > 0 ? nf0.format(R.ftp) + NB + 'W' : '–') + ' · ' + (R.kg > 0 ? nfKg.format(R.kg) + NB + 'kg' : '–');
-    let s = fk(M);
-    if (C && (C.ftp !== M.ftp || C.kg !== M.kg)) s = day(M) + ': ' + s + ' · ' + day(C) + ': ' + fk(C);
-    $('ftpShown').textContent = s;
-    const lines = [M, C].filter(Boolean).map(R => esc(day(R) + ': ' + (R.ftpFrom === 'fahrt'
+    $('ftpShown').textContent = list.every(R => R.ftp === M.ftp && R.kg === M.kg) ? fk(M) : list.map(R => dayLap(R) + ': ' + fk(R)).join(' · ');
+    const lines = list.map(R => esc(day(R) + ': ' + (R.ftpFrom === 'fahrt'
         ? tx('FTP und Gewicht aus dem Zwift-Profil zur Zeit der Fahrt.', 'FTP and weight from the Zwift profile at the time of the ride.')
         : tx('Fahrt ohne gespeicherte Werte: FTP und Gewicht aus den Feldern „für ältere Fahrten“.', 'Ride without stored values: FTP and weight from the fields “for older rides”.'))));
     lines.push(esc(tx('Fahrten aus der Zeit, bevor ZIDEKICK FTP und Gewicht mitschrieb, haben keine eigenen Werte; für sie gelten die Felder. Ändern rechnet W/kg, IF und Zonen dieser Fahrten neu. Neuere Fahrten nehmen die Werte aus deinem Zwift-Profil.',
@@ -702,6 +705,11 @@ $('rides').addEventListener('click', e => {
             return;
         }
         sel = sel.filter(x => x !== id);
+    } else if (sel.length >= MAX_SEL) {
+        setStatus(tx('Höchstens 5 Fahrten im Vergleich.', 'At most 5 rides in the comparison.'));
+        clearTimeout(drawRides.t);
+        drawRides.t = setTimeout(() => { if (!overview?.running && !overview?.pending) setStatus(''); }, 4000);
+        return;
     } else sel.push(id);
     if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
     render();
@@ -715,15 +723,21 @@ $('ftpInfoBtn').addEventListener('click', e => {
     $('ftpInfoBtn').setAttribute('aria-expanded', String(open));
 });
 
-// --- Kennzahlen im Strava-Stil: Zahl groß in der Farbe der Hauptfahrt, Einheit klein, Bezeichnung darunter, zweite Fahrt klein ---
-function statHtml(list, cmp, sepAt) {
-    const M = main(), C = second();
+// --- Kennzahlen im Strava-Stil: Zahl groß in der Farbe der Hauptfahrt, Einheit klein, Bezeichnung darunter;
+// darunter je weitere gewählte Fahrt eine kleine Zeile in ihrer Farbe, ohne Datum (das steht im title und für Screenreader)
+function statHtml(kpis, sepAt) {
+    const [M, ...rest] = shown(), list = kpis(M), cmps = rest.map(R => [R, kpis(R)]);
+    const small = (R, c) => {
+        const val = c.v == null ? '–' : c.v + (c.u ? NB + c.u : '') + (c.warn ? ' (' + esc(c.warnTag) + ')' : '');
+        const t = dfLong.format(new Date(R.start)) + (c.warn ? ' – ' + c.warn : '');
+        return `<div class="c" style="color:${colorOf(R)}" title="${esc(t)}"><span class="vh">${esc(dayLap(R))}: </span>${val}</div>`;
+    };
     return list.map((s, i) => (sepAt === i ? '<div class="sep" aria-hidden="true"></div>' : '') + '<div class="st">'
         + (s.v == null ? `<div class="v none">${esc(s.none || tx('keine Daten', 'no data'))}</div>`
             : `<div class="v" style="color:${colorOf(M)}"${s.warn ? ` title="${esc(s.warn)}"` : ''}>${s.v}${s.u ? `<u>${NB}${s.u}</u>` : ''}</div>`)
         + `<div class="l">${esc(s.l)}${s.x ? ` <em>· ${s.x}</em>` : ''}</div>`
         + (s.warn && s.v != null ? `<div class="warn" title="${esc(s.warn)}" aria-describedby="partNote">ⓘ ${esc(s.warnShort)}</div>` : '')
-        + (C ? `<div class="c" style="color:${colorOf(C)}"${cmp[i].warn ? ` title="${esc(cmp[i].warn)}"` : ''}>${esc(day(C))}: ${cmp[i].v == null ? '–' : cmp[i].v + (cmp[i].u ? NB + cmp[i].u : '') + (cmp[i].warn ? ' (' + esc(cmp[i].warnTag) + ')' : '')}</div>` : '')
+        + cmps.map(([R, c]) => small(R, c[i])).join('')
         + '</div>').join('');
 }
 function kpiMain(R) {
@@ -752,14 +766,14 @@ function kpiSecond(R) {
 }
 
 // --- Zonen: Ringe je Fahrt und Legende mit Minuten ---
-function ringFor(R, hi) {
-    const label = `<div>${esc(day(R))}</div>`;
+function ringFor(R, hi, size = 64) {
+    const label = `<div style="color:${colorOf(R)}">${esc(dayLap(R))}</div>`;
     if (!R.zones) {
         const why = hasK(R, 'w') ? tx('Ohne FTP keine Zonen: FTP für ältere Fahrten oben eintragen.', 'No zones without FTP: enter the FTP for older rides above.')
             : tx('Für diese Fahrt gibt es keine Leistungsdaten.', 'There is no power data for this ride.');
-        return `<div class="ring" title="${esc(why)}">${emptyRing(64, tx('keine', 'none'))}${label}</div>`;
+        return `<div class="ring" title="${esc(why)}">${emptyRing(size, tx('keine', 'none'))}${label}</div>`;
     }
-    return `<div class="ring">${ringSvg(R.zones, 64, hi)}${label}</div>`;
+    return `<div class="ring">${ringSvg(R.zones, size, hi)}${label}</div>`;
 }
 let drawingZones = false; // beim Neuzeichnen der Legende keine Fokus-Ereignisse auswerten (sonst Endlosschleife)
 function drawZones() {
@@ -767,8 +781,9 @@ function drawZones() {
     try { drawZonesNow(); } finally { drawingZones = false; }
 }
 function drawZonesNow() {
-    const list = [main(), second()].filter(Boolean), hi = hoverZone ?? pinZone;
-    $('rings').innerHTML = list.map(R => ringFor(R, hi)).join('');
+    // Ein Ring je gewählter Fahrt; ab drei Fahrten kleiner, damit Ringe und Legende neben die Kennzahlen passen
+    const list = shown(), hi = hoverZone ?? pinZone, size = list.length <= 2 ? 64 : list.length === 3 ? 56 : 50;
+    $('rings').innerHTML = list.map(R => ringFor(R, hi, size)).join('');
     const lg = $('legend');
     // Legende nur bei anderen Fahrten bzw. FTP neu aufbauen, sonst Knöpfe behalten (Fokus bleibt erhalten)
     const sig = list.map(R => R.id + ':' + (R.zones || []).join(',')).join('|');
@@ -949,41 +964,40 @@ function hideKm() {
     });
 }
 
-// --- Tabelle je Kilometer: Hauptfahrt und klein die zweite, Spalte des gewählten Werts hervorgehoben ---
+// --- Tabelle je Kilometer: nur der Wert des Umschalters über dem Profil, eine Spalte je gewählter Fahrt
+// (Kopf in Fahrtfarbe), die Spalte der Hauptfahrt hervorgehoben ---
 function drawTable() {
-    const M = main(), C = second();
-    const cols = [['v', 'km/h'], ['w', tx('Watt', 'Power')], ['h', tx('Puls', 'HR')], ['c', tx('Kadenz', 'Cadence')]];
-    if (hasK(M, 'g') || hasK(C, 'g')) cols.push(['g', tx('Gang', 'Gear')]);
-    const n = Math.max(M.km.length, C ? C.km.length : 0);
-    const sel_ = k => (k === metric ? ' class="sel"' : '');
-    const dates = `<small><span style="color:${colorOf(M)}">${esc(day(M))}</span>${C ? ` <span style="color:${colorOf(C)}">${esc(day(C))}</span>` : ''}</small>`;
-    const cell = (k, i) => (C ? `${num(M, k, i)} <small style="color:${colorOf(C)}">${num(C, k, i)}</small>` : `<span style="color:${colorOf(M)}">${num(M, k, i)}</span>`);
-    let t = '<table><thead><tr><th scope="col">km</th>' + cols.map(([k, h]) => `<th scope="col"${sel_(k)}>${esc(h)}${dates}</th>`).join('') + '</tr></thead><tbody>';
-    for (let i = 0; i < n; i++) t += `<tr><td>${i + 1}</td>` + cols.map(([k]) => `<td${sel_(k)}>${cell(k, i)}</td>`).join('') + '</tr>';
+    const list = shown(), k = metric, [name, u] = METRICS[k];
+    const n = Math.max(...list.map(R => R.km.length));
+    const sel_ = j => (j === 0 ? ' class="sel"' : '');
+    let t = `<table><thead><tr><th scope="col">km<small>${esc(name)}${u ? ' (' + esc(u) + ')' : ''}</small></th>`
+        + list.map((R, j) => `<th scope="col"${sel_(j)} style="color:${colorOf(R)}" title="${esc(dfLong.format(new Date(R.start)))}">${esc(day(R))}${R.laps > 1 ? `<small>${esc(tx('R{n}', 'L{n}', {n: R.lap}))}</small>` : ''}</th>`).join('')
+        + '</tr></thead><tbody>';
+    for (let i = 0; i < n; i++) t += `<tr><td>${i + 1}</td>` + list.map((R, j) => `<td${sel_(j)}>${num(R, k, i)}</td>`).join('') + '</tr>';
     $('table').innerHTML = t + '</tbody></table>';
 }
 
-// --- Wertungen (sobald Fahrten sie haben): Name, Zeit, Ø Watt, Bestzeit, Vergleich zur zweiten Fahrt ---
+// --- Wertungen (sobald Fahrten sie haben): Name, Zeit, Ø Watt, Bestzeit, je weitere gewählte Fahrt deren Zeit und Abstand ---
 function drawSegs() {
-    const M = main(), C = second(), box = $('segs');
-    if (!M.segs?.length && !C?.segs?.length) { box.hidden = true; box.innerHTML = ''; return; }
-    const R = M.segs?.length ? M : C, other = R === M ? C : M;
+    const list = shown(), box = $('segs');
+    // Bezugsfahrt: die Hauptfahrt, sonst die erste gewählte mit Wertungen
+    const R = list.find(x => x.segs?.length);
+    if (!R) { box.hidden = true; box.innerHTML = ''; return; }
+    const others = list.filter(x => x !== R);
     const seen = new Map();
-    let t = `<h3>${esc(tx('Wertungen', 'Segments'))}</h3><table><thead><tr><th scope="col">${esc(tx('Name', 'Name'))}</th><th scope="col">${esc(tx('Zeit', 'Time'))} <small style="display:inline;color:${colorOf(R)}">${esc(day(R))}</small></th><th scope="col">${esc(tx('Ø Watt', 'Avg power'))}</th>`
-        + (other ? `<th scope="col"><small style="display:inline;color:${colorOf(other)}">${esc(day(other))}</small></th>` : '') + '</tr></thead><tbody>';
+    let t = `<h3>${esc(tx('Wertungen', 'Segments'))}</h3><table><thead><tr><th scope="col">${esc(tx('Name', 'Name'))}</th><th scope="col">${esc(tx('Zeit', 'Time'))} <small style="display:inline;color:${colorOf(R)}">${esc(dayLap(R))}</small></th><th scope="col">${esc(tx('Ø Watt', 'Avg power'))}</th>`
+        + others.map(o => `<th scope="col"><small style="display:inline;color:${colorOf(o)}">${esc(dayLap(o))}</small></th>`).join('') + '</tr></thead><tbody>';
     for (const g of R.segs) {
         const k = (seen.get(g.name) || 0) + 1;
         seen.set(g.name, k);
-        const o = other?.segs?.filter(x => x.name === g.name)[k - 1];
         const pr = g.pr ? ` <span title="${esc(tx('Persönliche Bestzeit', 'Personal record'))}">★</span>` : '';
-        let cmp = '';
-        if (other) {
-            if (o?.seconds != null && g.seconds != null) {
-                const dlt = g.seconds - o.seconds;
-                cmp = `${fmt(o.seconds)} <span class="${dlt < 0 ? 'faster' : dlt > 0 ? 'slower' : ''}">${dlt > 0 ? '+' : dlt < 0 ? '−' : '±'}${nf0.format(Math.abs(Math.round(dlt)))}${NB}s</span>`;
-            } else cmp = '–';
-        }
-        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? fmt(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${other ? `<td>${cmp}</td>` : ''}</tr>`;
+        const cmp = other => {
+            const o = other.segs?.filter(x => x.name === g.name)[k - 1];
+            if (o?.seconds == null || g.seconds == null) return '–';
+            const dlt = g.seconds - o.seconds;
+            return `${fmt(o.seconds)} <span class="${dlt < 0 ? 'faster' : dlt > 0 ? 'slower' : ''}">${dlt > 0 ? '+' : dlt < 0 ? '−' : '±'}${nf0.format(Math.abs(Math.round(dlt)))}${NB}s</span>`;
+        };
+        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? fmt(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${others.map(o => `<td>${cmp(o)}</td>`).join('')}</tr>`;
     }
     box.innerHTML = t + '</tbody></table>';
     box.hidden = false;
@@ -1137,10 +1151,9 @@ $('ov').addEventListener('click', e => {
 
 function render() {
     if (!route || !main()) return;
-    const M = main(), C = second();
     drawRides();
-    $('kpi1').innerHTML = statHtml(kpiMain(M), C ? kpiMain(C) : null);
-    $('kpi2').innerHTML = statHtml(kpiSecond(M), C ? kpiSecond(C) : null, 5);
+    $('kpi1').innerHTML = statHtml(kpiMain);
+    $('kpi2').innerHTML = statHtml(kpiSecond, 5);
     drawZones();
     drawTabs();
     drawTable();

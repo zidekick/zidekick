@@ -7,10 +7,25 @@
 <title>ZIDEKICK</title>
 <link rel="icon" href="/icon-192.png">
 <style>
-  :root {
-    --bg: #f4f6f8; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368; --ink: #3c4043;
+  /* Farben hell und dunkel wie Karte und Datenseite: <html data-theme> (light, dark, auto) setzt der Server aus der
+     Steuerung. Nur Leisten, Panel, Knöpfe und Höhenprofil wechseln; die Kartenfläche (Gelände, Straßen, Beschriftung)
+     zeichnet das Skript in festen Farben (MAP) und bleibt in beiden Modi gleich. */
+  :root { color-scheme: light;
+    --bg: #f1f3f4; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368; --ink: #3c4043;
     --todo: #f06418; --done: #1a73e8; --warn: #c26401; --kom: #d93025; --ok: #188038;
-    --net: #ffffff; --netEdge: #bdc1c6; --water: #aadaff;
+    --grid: rgba(60, 64, 67, .14); --gridText: rgba(60, 64, 67, .75);
+  }
+  html[data-theme="dark"] { color-scheme: dark;
+    --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --ink: #d5dce3;
+    --done: #6ea8fe; --warn: #f0b36a; --kom: #ff8a6b; --ok: #7fd17f;
+    --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7);
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] { color-scheme: dark;
+      --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --ink: #d5dce3;
+      --done: #6ea8fe; --warn: #f0b36a; --kom: #ff8a6b; --ok: #7fd17f;
+      --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7);
+    }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
@@ -40,7 +55,7 @@
   a.btn:focus-visible, .sw:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
   /* Sportart als Wasserzeichen links oben in der Karte, der Hilfetext darunter */
   #sportMark { position: absolute; left: 12px; top: 12px; font-size: .78rem; font-weight: 650; padding: 3px 9px; border-radius: 999px;
-    background: var(--line); pointer-events: none; user-select: none; z-index: 1; }
+    background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--text); border: 1px solid var(--line); pointer-events: none; user-select: none; z-index: 1; }
   main { position: relative; min-height: 0; }
   #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
   #map.drag { cursor: grabbing; }
@@ -168,7 +183,20 @@ document.title = tx('Routenplaner', 'Route planner') + ' – ' + document.title;
 $('sportMark').textContent = RUN ? tx('🏃 Laufen', '🏃 Running') : tx('🚴 Rad', '🚴 Cycling');
 const km = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C = {todo: css('--todo'), done: css('--done'), warn: css('--warn'), ink: css('--ink'), text: css('--text'), net: css('--net'), netEdge: css('--netEdge'), water: css('--water'), muted: css('--muted')};
+// Kartenfläche: feste Farben, in hell und dunkel gleich (Gelände, Straßen, Beschriftung mit weißem Rand)
+const MAP = {todo: '#f06418', done: '#1a73e8', warn: '#c26401', ink: '#3c4043', text: '#202124', ok: '#188038', net: '#ffffff', netEdge: '#bdc1c6', water: '#aadaff'};
+// Leisten und Höhenprofil: Farben aus dem CSS, nach jedem Wechsel der Darstellung neu gelesen
+let C = {};
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(theme) {
+    const root = document.documentElement;
+    if (theme) root.dataset.theme = theme;
+    const t = root.dataset.theme || 'light', dark = t === 'dark' || (t === 'auto' && darkMq.matches);
+    C = {text: css('--text'), muted: css('--muted'), grid: css('--grid'), gridText: css('--gridText')};
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#263442' : '#ffffff';
+}
+applyTheme();
+darkMq.addEventListener('change', () => { applyTheme(); drawProfile(); });
 const post = async (url, body, method = 'POST') => (await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined})).json();
 
 // --- Zustand ---
@@ -218,7 +246,7 @@ function draw() {
     const cv = $('map'), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = terrain && terrain.fine ? 'rgb(156, 192, 249)' : C.water; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = terrain && terrain.fine ? 'rgb(156, 192, 249)' : MAP.water; ctx.fillRect(0, 0, w, h);
     if (terrain) {
         const o = T(terrain.x0, terrain.z0), a = T(terrain.x0 + terrain.w, terrain.z0), b = T(terrain.x0, terrain.z0 + terrain.h);
         ctx.save(); ctx.transform((a[0] - o[0]) / terrain.nx, (a[1] - o[1]) / terrain.nx, (b[0] - o[0]) / terrain.nz, (b[1] - o[1]) / terrain.nz, o[0], o[1]);
@@ -227,7 +255,7 @@ function draw() {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const rw = Math.max(2.5, 900 * view.scale);
     const lines = L => { ctx.beginPath(); for (const ln of L) for (let i = 0; i < ln.length; i += 2) { const p = T(ln[i], ln[i + 1]); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); } };
-    lines(network); ctx.strokeStyle = C.netEdge; ctx.lineWidth = rw + 2; ctx.stroke(); ctx.strokeStyle = C.net; ctx.lineWidth = rw; ctx.stroke();
+    lines(network); ctx.strokeStyle = MAP.netEdge; ctx.lineWidth = rw + 2; ctx.stroke(); ctx.strokeStyle = MAP.net; ctx.lineWidth = rw; ctx.stroke();
     if (bridges.length) { ctx.lineCap = 'butt'; lines(bridges); ctx.strokeStyle = '#80868b'; ctx.lineWidth = rw + 5; ctx.stroke(); lines(bridges); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = rw + 1; ctx.stroke(); ctx.lineCap = 'round'; }
     // Ortsnamen
     if (terrain && terrain.labels.length) {
@@ -242,7 +270,7 @@ function draw() {
             if (used.some(u => bx[0] < u[2] && bx[2] > u[0] && bx[1] < u[3] && bx[3] > u[1])) continue;
             used.push(bx);
             ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3.5; ctx.strokeText(text, p[0], p[1]);
-            ctx.fillStyle = l.kind === 'water' ? '#1967d2' : l.kind === 'peak' ? '#5f4b32' : C.ink; ctx.fillText(text, p[0], p[1]);
+            ctx.fillStyle = l.kind === 'water' ? '#1967d2' : l.kind === 'peak' ? '#5f4b32' : MAP.ink; ctx.fillText(text, p[0], p[1]);
         }
     }
     // Sprint- und Bergwertungen (gelten für jeden, der den Abschnitt in dieser Richtung fährt)
@@ -258,7 +286,7 @@ function draw() {
                 const e = T(P[P.length - 2], P[P.length - 1]), f = T(P[P.length - 4], P[P.length - 3]);
                 const n = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, ux = (e[0] - f[0]) / n, uy = (e[1] - f[1]) / n, q = sw + 4;
                 ctx.beginPath(); ctx.moveTo(e[0] - uy * q, e[1] + ux * q); ctx.lineTo(e[0] + uy * q, e[1] - ux * q);
-                ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.stroke();
+                ctx.strokeStyle = MAP.ink; ctx.lineWidth = 3; ctx.stroke();
             }
         }
         // Beschriftung ab mittlerem Zoom, ohne Überlappung
@@ -281,7 +309,7 @@ function draw() {
     const lw = Math.max(4, Math.min(9, view.scale * 1200));
     if (plan && plan.x && plan.x.length > 1) {
         ctx.beginPath(); plan.x.forEach((x, i) => { const p = T(x, plan.z[i]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = lw + 4; ctx.stroke(); ctx.strokeStyle = C.todo; ctx.lineWidth = lw; ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = lw + 4; ctx.stroke(); ctx.strokeStyle = MAP.todo; ctx.lineWidth = lw; ctx.stroke();
         // Richtungspfeile alle ~1,5 km
         const step = Math.max(1, Math.round(150000 / 1000));
         ctx.fillStyle = '#ffffff';
@@ -290,22 +318,22 @@ function draw() {
             ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(lw * 0.7, 0); ctx.lineTo(-lw * 0.5, lw * 0.55); ctx.lineTo(-lw * 0.5, -lw * 0.55); ctx.closePath(); ctx.fill(); ctx.restore();
         }
         for (const u of plan.uturns || []) { const p = T(u.x, u.z); ctx.font = '700 16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('↶', p[0] + 14, p[1] - 14); ctx.fillStyle = C.warn; ctx.fillText('↶', p[0] + 14, p[1] - 14); }
+            ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('↶', p[0] + 14, p[1] - 14); ctx.fillStyle = MAP.warn; ctx.fillText('↶', p[0] + 14, p[1] - 14); }
         if (hoverS != null) {
             const i = Math.max(0, Math.min(plan.x.length - 1, Math.round(hoverS / 1000))), p = T(plan.x[i], plan.z[i]);
-            ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI * 2); ctx.fillStyle = C.text; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI * 2); ctx.fillStyle = MAP.text; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
         }
     }
     // Startpunkte der Zwift-Routen
     for (const s of starts) {
         const p = T(s.x, s.z), hot = markStart && markStart.x === s.x && markStart.z === s.z;
         const top = hot ? 22 : 15, len = hot ? 13 : 9, half = hot ? 4 : 3;
-        ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - top); ctx.stroke();
+        ctx.strokeStyle = MAP.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - top); ctx.stroke();
         // Fahne zeigt in die Richtung, in die die Zwift-Route vom Start wegfährt (auf der Karte gedreht)
         let ux = 1, uy = 0;
         if (s.dir) { const q = T(s.x + s.dir[0] * 10000, s.z + s.dir[1] * 10000); const n = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 0.01) { ux = (q[0] - p[0]) / n; uy = (q[1] - p[1]) / n; } }
         const cx = p[0], cy = p[1] - top + half; // Mitte der Fahne am Mast
-        ctx.fillStyle = hot ? C.done : '#ffffff'; ctx.beginPath();
+        ctx.fillStyle = hot ? MAP.done : '#ffffff'; ctx.beginPath();
         ctx.moveTo(cx - uy * half, cy + ux * half); ctx.lineTo(cx + ux * len, cy + uy * len); ctx.lineTo(cx + uy * half, cy - ux * half);
         ctx.closePath(); ctx.fill(); ctx.stroke();
     }
@@ -314,9 +342,9 @@ function draw() {
     wps.forEach((wp, i) => {
         const p = T(wp.x, wp.z), first = i === 0, last = i === wps.length - 1 && !loop;
         ctx.beginPath(); ctx.arc(p[0], p[1], 10, 0, Math.PI * 2);
-        ctx.fillStyle = first ? C.ok || '#188038' : last ? C.ink : '#ffffff'; if (first) ctx.fillStyle = '#188038';
-        ctx.fill(); ctx.strokeStyle = first || last ? '#ffffff' : C.todo; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = first || last ? '#ffffff' : C.todo; ctx.fillText(first ? 'S' : last ? 'Z' : String(i + 1), p[0], p[1] + 0.5);
+        ctx.fillStyle = first ? MAP.ok : last ? MAP.ink : '#ffffff'; if (first) ctx.fillStyle = '#188038';
+        ctx.fill(); ctx.strokeStyle = first || last ? '#ffffff' : MAP.todo; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = first || last ? '#ffffff' : MAP.todo; ctx.fillText(first ? 'S' : last ? 'Z' : String(i + 1), p[0], p[1] + 0.5);
     });
 }
 
@@ -396,9 +424,9 @@ function drawProfile() {
         ctx.fillStyle = gradeColor((ys[b] - ys[a]) / ((plan.d[b] - plan.d[a]) || 1) * 100);
         ctx.beginPath(); ctx.moveTo(X(plan.d[i]), h); ctx.lineTo(X(plan.d[i]), Y(ys[i])); ctx.lineTo(X(plan.d[j]) + 0.6, Y(ys[j])); ctx.lineTo(X(plan.d[j]) + 0.6, h); ctx.fill();
     }
-    ctx.font = '10px system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(60,64,67,.75)';
+    ctx.font = '10px system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = C.gridText;
     const kmTot = total / 1e5, stepX = [1, 2, 5, 10, 20, 50].find(v => kmTot / v <= 10) || 100;
-    for (let q = stepX; q < kmTot; q += stepX) { const x = q / kmTot * w; ctx.fillStyle = 'rgba(60,64,67,.14)'; ctx.fillRect(Math.round(x), 0, 1, h); ctx.fillStyle = 'rgba(60,64,67,.75)'; ctx.fillText(q + ' km', x, 6); }
+    for (let q = stepX; q < kmTot; q += stepX) { const x = q / kmTot * w; ctx.fillStyle = C.grid; ctx.fillRect(Math.round(x), 0, 1, h); ctx.fillStyle = C.gridText; ctx.fillText(q + ' km', x, 6); }
     ctx.textAlign = 'right'; ctx.fillText(`${tx('Höhe', 'Height')} ${Math.round(span / 100)} m`, w - 4, h - 10);
     // Wertungen auf dem geplanten Weg: farbiges Band am unteren Rand
     for (const s of plan.segments || []) {
@@ -635,6 +663,7 @@ addEventListener('beforeunload', ev => { if (dirty && wps.length) ev.preventDefa
 const es = new EventSource('/api/events');
 es.onmessage = ev => {
     const s = JSON.parse(ev.data);
+    if (s.theme && s.theme !== document.documentElement.dataset.theme) { applyTheme(s.theme); drawProfile(); }
     if ((s.sport && s.sport !== PAGE_SPORT) || (s.lang && s.lang !== PAGE_LANG)) {
         if (dirty && wps.length) msg(tx('Sportart oder Sprache wurde gewechselt – nach dem Speichern die Seite neu laden.', 'Sport or language changed – reload the page after saving.'), 8000);
         else location.reload();

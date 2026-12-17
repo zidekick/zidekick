@@ -6,7 +6,15 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-- Datenseite: Kein doppelter Punkt mehr im Hinweis unter dem Profil („Fahrt vom 15.12.“).
+Vorschlag: 0.9.0
+
+- Steuerung und Routenplaner folgen jetzt auch der Darstellung hell/dunkel/wie Gerät. Die Kartenfläche im
+  Planer bleibt unverändert; dunkel werden Leisten, Listen, Knöpfe und Höhenprofil. Die Einstellung in der
+  Steuerung heißt deshalb „Darstellung (Karte, Steuerung, Planer, Daten)“ und schaltet die Steuerung sofort um.
+- Datenseite: Bis zu 5 Fahrten lassen sich vergleichen. Kennzahlen zeigen unter dem großen Wert je weitere
+  Fahrt eine kleine Zeile in ihrer Farbe, ohne Datum; je Fahrt ein Zonenring.
+- Datenseite: Die Kilometertabelle zeigt den Wert, der über dem Profil gewählt ist (Tempo, Watt, Puls, Kadenz,
+  Gang), mit einer Spalte je gewählter Fahrt. Auch Wertungen und Teilrunden-Hinweise gelten für alle gewählten Fahrten.
 
 ## 0.8.0 – 2026-12-16
 
