@@ -488,5 +488,8 @@
  "durchgezogen im Profil": "trait plein dans le profil",
  "gestrichelt im Profil": "en pointillés dans le profil",
  "Woche ab {d}: {km} km": "Semaine du {d} : {km} km",
- "Schnitt {km} km": "moyenne {km} km"
+ "Schnitt {km} km": "moyenne {km} km",
+ "abgebrochene Runden (heller)": "tours interrompus (plus clair)",
+ "abgebrochene Runden": "tours interrompus",
+ "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Roulé sur un parcours, mais pas un tour complet : dernier tour commencé ou tour avant un changement. Couleur du groupe de parcours, plus claire et hachurée."
 }

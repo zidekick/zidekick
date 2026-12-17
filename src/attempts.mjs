@@ -50,6 +50,7 @@ export async function* readRows(file, fromByte = 0) {
 
 // Zeitpunkt einer Zeile: Zwifts Messzeit, sonst Schreibzeit
 const timeOf = row => row.state?.measuredAt ?? row.t;
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 const portalNames = new Map();
 function portalName(id, row) {
@@ -180,24 +181,65 @@ function lapsOf(rows, idx) {
     return laps;
 }
 
+// Nachschlagetabellen der eigenen Routen: nach Name (erster Eintrag) und Kennung (erster Eintrag je Kennung,
+// die echte Route vor Platzhaltern aus dem Archiv)
+function ownMaps(ownRoutes) {
+    const ownByName = new Map(), ownById = new Map();
+    for (const r of ownRoutes || []) {
+        if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
+        if (r?.id != null && !ownById.has(String(r.id))) ownById.set(String(r.id), r);
+    }
+    return {ownByName, ownById};
+}
+// Zählt der Abschnitt s als Route? Zwift-Routen in einer Sitzung mit eigener Route sind Einstiegsroute (Anfahrt)
+const counted = (s, withOwn) => !!s.group && !(s.group === 'zwift' && withOwn.has(s.session));
+// Zeile auf der Route in einer Runde (nicht Anfahrt, Einrollen oder „Leaving Route“)
+const onLap = row => { const tr = row?.track; return !!tr && tr.phase === 'lap' && tr.onRoute !== false && tr.offRoute !== true; };
+
+// Strecke auf zählbaren Routen (für die abgebrochenen Runden der Datenseite): je Zeile i der Zuwachs seit der
+// vorigen Zeile desselben Abschnitts, wenn beide in einer Runde auf der Route liegen; Regeln wie findAttempts
+// (Gruppen, Einstiegsroute, Flackern: Einschübe unter FLICKER zählen zur umgebenden Route). Liefert ein Feld
+// gleicher Länge wie rows mit {g, d (m), t (s), a (m)} oder undefined. Strecke aus Zwifts Zähler state.distance,
+// Zeit aus state.time (sonst Messzeit), Höhenmeter aus state.climbing; springt ein Zähler zurück, zählt die Zeile nicht.
+export function routeShares(rows, {ownRoutes = []} = {}) {
+    const {ownByName, ownById} = ownMaps(ownRoutes);
+    const segs = segments(rows, ownByName, ownById);
+    const withOwn = new Set(segs.filter(s => s.group === 'own').map(s => s.session));
+    const out = new Array(rows.length);
+    for (const s of segs) {
+        if (!counted(s, withOwn)) continue;
+        let prev = null;
+        for (const i of s.idx) {
+            const row = rows[i];
+            if (!onLap(row)) { prev = null; continue; }
+            if (prev != null) {
+                const a = rows[prev].state || {}, b = row.state || {};
+                const d = num(b.distance) != null && num(a.distance) != null ? b.distance - a.distance : null;
+                if (d != null && d >= 0) {
+                    const st = num(b.time) != null && num(a.time) != null ? b.time - a.time : (timeOf(row) - timeOf(rows[prev])) / 1000;
+                    const up = num(b.climbing) != null && num(a.climbing) != null ? b.climbing - a.climbing : 0;
+                    out[i] = {g: s.group, d, t: Math.max(0, st), a: Math.max(0, up)};
+                }
+            }
+            prev = i;
+        }
+    }
+    return out;
+}
+
 // Versuche aus allen Zeilen der Mitschrift (in Dateireihenfolge). ownRoutes: Inhalt von eigene-routen.json.
 // Die Zeilen müssen an einer Sitzungsgrenze beginnen (und enden): Nummerierung der Runden, Ausschluss
 // der Einstiegsroute und „fast vollständig“ hängen von den Nachbarzeilen derselben Sitzung ab.
 // Wer nur einen Teil der Mitschrift auswertet (Archiv-Import), setzt daher an einer Sitzungsgrenze auf.
 export function findAttempts(rows, {ownRoutes = []} = {}) {
-    const ownByName = new Map();
-    const ownById = new Map();   // erster Eintrag je Kennung (die echte Route vor Platzhaltern aus dem Archiv)
-    for (const r of ownRoutes || []) {
-        if (r?.name && !ownByName.has(r.name)) ownByName.set(r.name, r);
-        if (r?.id != null && !ownById.has(String(r.id))) ownById.set(String(r.id), r);
-    }
+    const {ownByName, ownById} = ownMaps(ownRoutes);
     const segs = segments(rows, ownByName, ownById);
     // Einstiegsroute: Zwift-Routen in einer Sitzung mit eigener Route zählen nicht
     const withOwn = new Set(segs.filter(s => s.group === 'own').map(s => s.session));
     const out = [];
     const seen = new Set();   // Sitzung|Route schon in einem früheren Abschnitt gefahren
     segs.forEach((s, k) => {
-        if (!s.group || (s.group === 'zwift' && withOwn.has(s.session))) return;
+        if (!counted(s, withOwn)) return;
         // nächster Abschnitt nach kurzen Einschüben (Zwift meldet beim Wechsel kurz andere Routen)
         let m = k + 1;
         while (segs[m + 1]?.session === s.session && segs[m].to - segs[m].from < FLICKER) m++;

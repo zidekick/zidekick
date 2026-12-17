@@ -24,6 +24,7 @@ Vorschlag: 0.9.0
 - Datenseite: Das Profil zeichnet alle gewählten Werte, je Fahrt in ihrer Farbe; der zuletzt gewählte durchgezogen, die
   anderen gestrichelt, Gang als Treppe. Darunter eine Legende mit Linienart und Spanne je Wert, der Hinweis nennt alle Werte.
 - Datenseite und Steuerung: Die Wochenbalken „Diese Woche“ zeigen Wochenbeginn, km je Woche und „Ø … km“ an der Linie.
+- Datenseite: Abgebrochene Runden (auf einer Route gefahren, aber keine volle Runde) stehen in „Je Woche“ heller und schraffiert in der Farbe ihrer Routengruppe statt grau.
 
 ## 0.8.0 – 2026-12-16
 

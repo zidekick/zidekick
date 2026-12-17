@@ -479,7 +479,9 @@ Zuerst erscheint eine Übersicht: Gesamtzeit, Strecke und Höhenmeter, diese Woc
 zählen überall mit, auch bei den Bestwerten. Hell oder dunkel folgt der Einstellung der Karte.
 Gesamtzahlen, „Diese Woche“, Wochenbalken und Zeit in Zonen umfassen alle Zwift-Fahrten aus Zwifts
 FIT-Dateien (Ordner `Activities`), auch die vor Beginn der Mitschrift, samt Anfahrt, Strecken zwischen
-zwei Routen und Freeride; dieser Teil erscheint in den Wochenbalken grau als „ohne Route“. Bestwerte,
+zwei Routen und Freeride; dieser Teil erscheint in den Wochenbalken grau als „ohne Route“. Wurde auf einer
+Route gefahren, aber keine volle Runde (angefangene letzte Runde, Runde vor einem Wechsel), steht diese Strecke
+heller und schraffiert in der Farbe der Routengruppe („abgebrochene Runden“). Bestwerte,
 „Zuletzt gefahren“ und „Meistgefahren“ kommen aus den Routenfahrten. In der Steuerung zeigen kleine Balken
 neben „Daten öffnen“ die km der letzten 8 Wochen.
 

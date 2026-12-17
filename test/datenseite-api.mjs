@@ -171,6 +171,28 @@ const U = ctx.zkUebersicht;
         [act(at(2026, 4, 7, 11), {dist: 58000, time: 5400, ascent: 1000, end: at(2026, 4, 7, 14)})]);
     check(Math.abs(U.weekSum(WL[0], 'd') - 58000) < 1e-6 && WL[0].none.d === 0 && Math.abs(WL[0].own.d - 58000) < 1e-6, 'Runden länger als Aktivität: Strecke gekürzt, Summe = Aktivität', JSON.stringify(WL[0]));
     check(Math.abs(U.weekSum(WL[0], 't') - 5400) < 1e-6 && WL[0].none.a === 400, 'Zeit gekürzt, Höhenmeter-Rest ohne Route', JSON.stringify(WL[0]));
+    // Abgebrochene Runden: Strecke auf zählbaren Routen (on) minus volle Runden derselben Gruppe, Rest grau
+    {
+        const a1 = act(at(2026, 4, 7, 11), {dist: 70000, time: 7200, ascent: 800, end: at(2026, 4, 7, 14),
+            on: {own: {d: 45000, t: 4800, a: 500}, zwift: {d: 10000, t: 900, a: 50}, portal: {d: 3000, t: 600, a: 200}}});
+        const laps = [ride(at(2026, 4, 7, 12)), ride(at(2026, 4, 7, 13), {group: 'zwift', key: 'zwift:B', dist: 12000, time: 1000, ascent: 80})];
+        const [w] = U.weeks(laps, at(2026, 4, 9), [a1]);
+        check(U.GROUPS.every(g => w.ab?.[g] && 'd' in w.ab[g]) && U.WGROUPS.join() === 'own,zwift,portal,none', 'Woche: abgebrochene Anteile je Gruppe (ab)', JSON.stringify(w));
+        check(w.own.d === 30000 && w.ab.own.d === 15000 && w.ab.own.t === 1200 && w.ab.own.a === 200, 'abgebrochen = on minus volle Runden derselben Gruppe', JSON.stringify(w.ab));
+        check(w.zwift.d === 12000 && w.ab.zwift.d === 0 && w.ab.portal.d === 3000, 'nie unter 0; Gruppe ohne volle Runde ganz abgebrochen', JSON.stringify(w.ab));
+        check(w.none.d === 70000 - 30000 - 12000 - 15000 - 3000 && U.weekSum(w, 'd') === 70000 && U.weekSum(w, 't') === 7200 && U.weekSum(w, 'a') === 800,
+            'grau = Rest; Summe voll + abgebrochen + grau = Aktivität', JSON.stringify(w));
+        // on größer als die Aktivität (Rundung, Skalierung): abgebrochen höchstens bis zur Aktivität
+        const [w2] = U.weeks([], at(2026, 4, 9), [act(at(2026, 4, 7, 11), {dist: 10000, time: 1000, ascent: 0, on: {own: {d: 12000, t: 1100, a: 5}}})]);
+        check(w2.ab.own.d === 10000 && w2.none.d === 0 && w2.ab.own.t === 1000 && w2.ab.own.a === 0, 'abgebrochen nie mehr als die Aktivität', JSON.stringify(w2));
+        const [w3] = U.weeks([], at(2026, 4, 9), [act(at(2026, 4, 7, 11), {dist: 10000})]);
+        check(w3.none.d === 10000 && U.GROUPS.every(g => w3.ab[g].d === 0), 'ohne on (FIT ohne Mitschrift): alles grau', JSON.stringify(w3));
+        // Weltfilter: Portal-Anteil (volle und abgebrochene Runden) fällt heraus, on.portal auch
+        const pl = ride(at(2026, 4, 7, 12, 30), {group: 'portal', key: 'portal:1', dist: 2000, time: 300, ascent: 150, zones: null});
+        const [rest] = U.without([a1], [pl]);
+        check(rest && rest.dist === 67000 && rest.time === 6600 && rest.ascent === 600 && !rest.on.portal && rest.on.own.d === 45000 && a1.on.portal,
+            'without: Portal-Anteil inkl. abgebrochener Strecke abgezogen, on.portal entfällt (Kopie)', JSON.stringify(rest));
+    }
 }
 
 try {
@@ -224,12 +246,18 @@ try {
     const ovAll = await get('/api/daten/uebersicht');
     const ov = {code: ovAll.code, body: ovAll.body?.rides};
     const KEYS = ['id', 'routeKey', 'group', 'name', 'world', 'start', 'time', 'dist', 'ascent', 'partial', 'nearly', 'avg', 'stats', 'zones', 'ftp', 'kg'];
-    const AKEYS = ['id', 'start', 'end', 'time', 'dist', 'ascent', 'world', 'zones', 'source', 'ftp', 'kg'];
+    const AKEYS = ['id', 'start', 'end', 'time', 'dist', 'ascent', 'world', 'zones', 'source', 'ftp', 'kg', 'on'];
     check(ov.code === 200 && Array.isArray(ov.body) && ov.body.length === 5, 'Übersicht: rides mit allen 5 Fahrten', `${ov.code} ${JSON.stringify(ovAll.body).slice(0, 200)}`);
     const oa = ovAll.body?.activities;
     check(Array.isArray(oa) && oa.length === 4 && oa.every(a => AKEYS.every(k => k in a) && Object.keys(a).every(k => AKEYS.includes(k)) && a.source === 'log'),
         'Übersicht: activities (4 Mitschrift-Sitzungen, ohne FIT) mit genau den Feldern', JSON.stringify(oa?.[0]));
     check(oa?.every(a => a.world === 4) && Math.abs(oa.reduce((x, a) => x + a.dist, 0) - d.totals.dist) <= 1, 'Übersicht: Welt der Aktivitäten, Summe = totals', JSON.stringify(oa?.map(a => a.world)));
+    const onOf = k => oa?.find(a => Math.abs(a.start - k) < 5000)?.on;
+    check(Math.abs(onOf(s1[0].state.measuredAt)?.own?.d - 4000) <= 20 && !onOf(s1[0].state.measuredAt)?.zwift,
+        'Übersicht: on je Aktivität (Quick: 2 Runden auf der eigenen Route)', JSON.stringify(oa?.map(a => a.on)));
+    check(oa?.every(a => a.on && typeof a.on === 'object') && Math.abs(oa.reduce((x, a) => x + (a.on.zwift?.d || 0), 0) - 1500) <= 20,
+        'Übersicht: Flat Route (Teilrunde ab 25 %) 1,5 km auf der Zwift-Route', JSON.stringify(oa?.map(a => a.on)));
+    check(U.weeks(ov.body, Date.now(), oa).every(w => U.GROUPS.every(g => w.ab[g].d <= 20)), 'Übersicht: nur volle Runden gefahren → (fast) nichts abgebrochen');
     check(U.weeks(ov.body, Date.now(), oa).every(w => w.none.d >= 0) && Math.abs(U.totals(ov.body, oa).dist - d.totals.dist) <= 1, 'Seite und Server rechnen dieselbe Strecke');
     check(ov.body.every?.(x => KEYS.every(k => k in x) && Object.keys(x).every(k => KEYS.includes(k))), 'Übersicht: genau die Felder der Übersicht (ohne km, q, Wertungen)', JSON.stringify(ov.body?.[0]));
     check(ov.body.every?.(x => 'w' in x.avg && ['maxW', 'maxV', 'maxH', 'best'].every(k => k in x.stats)), 'Übersicht: avg.w und stats', JSON.stringify(ov.body?.[0]?.stats));
@@ -308,6 +336,9 @@ try {
         check(html.includes('data-t="Gesamt|Total"') && !html.includes('Seit Beginn der Mitschrift'), 'Datenseite: Kachel „Gesamt“ statt „Seit Beginn der Mitschrift“');
         check(html.includes('#weeks .bar-none') && html.includes("none: tx('ohne Route', 'no route')") && html.includes('U.weeks(list, Date.now(), acts)') && html.includes('id="zMissing"'),
             'Datenseite: Wochen mit grauer Gruppe „ohne Route“ aus den Aktivitäten, Hinweis auf Fahrten ohne Zonen');
+        check(html.includes('fill="url(#ab-${g})"') && html.includes('<pattern id="ab-${g}"') && html.includes("tx('abgebrochene Runden (heller)'") && html.includes('title="${esc(AB_HINT)}"')
+            && /\[\.\.\.U\.GROUPS\.flatMap\(g => \[\[g, false\], \[g, true\]\]\), \['none', false\]\]/.test(html),
+            'Datenseite: Wochenbalken je Gruppe voll, dann abgebrochen (schraffiert), dann grau; ein Legendeneintrag mit Erklärung');
         check(html.includes('html[data-theme="dark"]') && html.includes('prefers-color-scheme: dark') && html.includes('meta[name="theme-color"]'), 'Datenseite: Farbsätze hell/dunkel/auto');
         const js = await fetch(base + '/uebersicht.js');
         check(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), '/uebersicht.js ausgeliefert', `${js.status} ${js.headers.get('content-type')}`);

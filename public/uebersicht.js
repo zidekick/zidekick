@@ -4,6 +4,8 @@
 // acts = ganze Zwift-Aktivitäten (FIT-Dateien und Mitschrift). Gesamtzahlen, Wochen und Zonen kommen aus
 // den Aktivitäten; was darin nicht auf einer Route gefahren ist (Anfahrt, Zwischenstrecken, Freeride,
 // alte Fahrten), ist die Gruppe „none“. Ohne acts (oder leer) zählen nur die Runden, wie früher.
+// Aktivitäten mit Mitschrift tragen on = {Gruppe: {d, t, a}}: Strecke, Zeit, Höhenmeter auf zählbaren Routen.
+// Was davon nicht in vollen Runden liegt, sind abgebrochene Runden (ab je Gruppe).
 'use strict';
 (function (g) {
     const GROUPS = ['own', 'zwift', 'portal'];
@@ -45,16 +47,23 @@
         }
         return {inside, orphans};
     }
-    // Aktivitäten ohne den Anteil der Runden laps (Kopien): für den Weltfilter, bei dem Climb Portal ganz
-    // herausfällt. Strecke, Zeit, Höhenmeter und Zonen abgezogen (nie negativ); bleibt keine Strecke, fällt sie weg.
+    // Aktivitäten ohne die Gruppe der Runden laps (Kopien): für den Weltfilter, bei dem Climb Portal ganz
+    // herausfällt. Abgezogen wird je Gruppe der Runden das Größere aus vollen Runden und Anteil auf der Route
+    // (on, schließt abgebrochene Runden ein); Zonen nur die der Runden. Nie negativ; on verliert die Gruppe.
+    // Bleibt keine Strecke, fällt die Aktivität weg.
+    const KEY = {dist: 'd', time: 't', ascent: 'a'};
     function without(acts, laps) {
         const {inside} = assign(laps, acts);
+        const gs = new Set(laps.map(r => r.group));
         const out = [];
         for (const [a, ls] of inside) {
-            if (!ls.length) { out.push(a); continue; }
-            const sub = k => Math.max(0, (a[k] || 0) - ls.reduce((s, r) => s + (r[k] || 0), 0));
+            const hit = [...gs].filter(g => ls.some(r => r.group === g) || a.on?.[g]);
+            if (!hit.length) { out.push(a); continue; }
+            const part = k => hit.reduce((s, g) => s + Math.max(ls.filter(r => r.group === g).reduce((x, r) => x + (r[k] || 0), 0), a.on?.[g]?.[KEY[k]] || 0), 0);
+            const sub = k => Math.max(0, (a[k] || 0) - part(k));
             const zones = Array.isArray(a.zones) ? a.zones.map((z, i) => Math.max(0, z - ls.reduce((s, r) => s + (r.zones?.[i] || 0), 0))) : a.zones;
             const b = {...a, dist: sub('dist'), time: sub('time'), ascent: sub('ascent'), zones};
+            if (a.on) { b.on = {...a.on}; for (const g of hit) delete b.on[g]; }
             if (b.dist > 0) out.push(b);
         }
         return out;
@@ -75,8 +84,10 @@
     }
 
     // Wochen vom Montag der ersten Fahrt bis zur Woche von now, leere Wochen dazwischen eingeschlossen;
-    // je Woche und Gruppe Strecke d (m), Zeit t (s), Höhenmeter a. Runden zählen in ihrer Gruppe (in der Woche
-    // ihrer Aktivität), der Rest jeder Aktivität als „none“; Summe je Woche = Aktivitäten plus Runden ohne Aktivität.
+    // je Woche und Gruppe Strecke d (m), Zeit t (s), Höhenmeter a. Volle Runden zählen in ihrer Gruppe (in der Woche
+    // ihrer Aktivität), abgebrochene Runden in ab[Gruppe]: Anteil der Aktivität auf Routen dieser Gruppe (on) minus
+    // ihre vollen Runden, nie unter 0 und höchstens bis zur Aktivität. Der Rest jeder Aktivität ist „none“.
+    // Summe je Woche (weekSum) = Aktivitäten plus Runden ohne Aktivität.
     function weeks(rides, now, acts) {
         const {inside, orphans} = assign(rides, acts);
         const starts = [...inside.keys(), ...orphans].map(r => r.start);
@@ -85,8 +96,9 @@
         const last = weekStart(Math.max(now, ...starts));
         const out = [], at = new Map();
         for (let w = first; w <= last; w = nextWeek(w)) {
-            const e = {start: w};
+            const e = {start: w, ab: {}};
             for (const k of WGROUPS) e[k] = {d: 0, t: 0, a: 0};
+            for (const k of GROUPS) e.ab[k] = {d: 0, t: 0, a: 0};
             at.set(w, e);
             out.push(e);
         }
@@ -100,17 +112,28 @@
             const D = a.dist || 0, T = a.time || 0, A = a.ascent || 0;
             const fd = fit(D, laps.map(r => r.dist || 0)), ft = fit(T, laps.map(r => r.time || 0)), fa = fit(A, laps.map(r => r.ascent || 0));
             let d = D, t = T, up = A;
+            const full = {};
+            for (const g of GROUPS) full[g] = {d: 0, t: 0, a: 0};
             for (const r of laps) {
-                const rd = (r.dist || 0) * fd, rt = (r.time || 0) * ft, ra = (r.ascent || 0) * fa;
+                const rd = (r.dist || 0) * fd, rt = (r.time || 0) * ft, ra = (r.ascent || 0) * fa, f = full[grp(r)];
                 add(e, grp(r), rd, rt, ra); d -= rd; t -= rt; up -= ra;
+                f.d += rd; f.t += rt; f.a += ra;
             }
-            add(e, 'none', Math.max(0, d), Math.max(0, t), Math.max(0, up));
+            d = Math.max(0, d); t = Math.max(0, t); up = Math.max(0, up);
+            for (const g of GROUPS) {
+                const on = a.on?.[g];
+                if (!on) continue;
+                const bd = Math.min(d, Math.max(0, (on.d || 0) - full[g].d)), bt = Math.min(t, Math.max(0, (on.t || 0) - full[g].t)), ba = Math.min(up, Math.max(0, (on.a || 0) - full[g].a));
+                if (e) { e.ab[g].d += bd; e.ab[g].t += bt; e.ab[g].a += ba; }
+                d -= bd; t -= bt; up -= ba;
+            }
+            add(e, 'none', d, t, up);
         }
         for (const r of orphans) add(at.get(weekStart(r.start)), grp(r), r.dist || 0, r.time || 0, r.ascent || 0);
         return out;
     }
-    // Summe einer Woche über alle Gruppen; m: 'd', 't' oder 'a'
-    const weekSum = (w, m) => WGROUPS.reduce((s, k) => s + (w[k]?.[m] || 0), 0);
+    // Summe einer Woche über alle Gruppen, abgebrochene Runden eingeschlossen; m: 'd', 't' oder 'a'
+    const weekSum = (w, m) => WGROUPS.reduce((s, k) => s + (w[k]?.[m] || 0), 0) + GROUPS.reduce((s, k) => s + (w.ab?.[k]?.[m] || 0), 0);
     // Diese Woche (letzte der Liste) und Schnitt der Strecke der Wochen davor; ohne Vorwoche avg = null
     function thisWeek(list) {
         const cur = list.at(-1);

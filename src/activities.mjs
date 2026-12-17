@@ -9,7 +9,7 @@ import path from 'node:path';
 import {readFit, fitFiles} from './fit.mjs';
 import {zoneOf, ascent} from './ridestats.mjs';
 
-export const ACTIVITY_VERSION = 1;
+export const ACTIVITY_VERSION = 2;   // 2: Anteile auf zählbaren Routen (on)
 // Zwifts courseId -> Nummer des Welt-Ordners (Welt einer Fahrt; im Server Ersatz, wenn das Log keine Welt nennt)
 export const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
 // Grobe Rechtecke der Zwift-Welten in Grad (Zwift legt jede Welt an einen festen realen Ort):
@@ -96,12 +96,13 @@ const fitZones = (fit, ftp) => zonesOf((fit?.records || []).map(r => [r.t, r.pow
 // Zähler zurückspringen, die Welt (courseId) wechselt oder es keine Zähler gibt. Zeilen mit altem
 // Messzeitpunkt (Zwift liefert manchmal einen früheren Stand erneut) zählen nicht. Die letzte Aktivität
 // ist offen, solange ihre letzte Zeile keine 10 min alt ist.
+// share (routeShares in attempts.mjs): Zuwachs dieser Zeile auf einer zählbaren Route; summiert je Gruppe in on.
 export function logCollector() {
     const out = [];
     let cur = null, prevT = null, prevTime = null, gap = false;
     const close = () => { cur = null; };
     return {
-        add(row) {
+        add(row, share) {
             if (!row || row.replay) return;
             const time = timeOf(row);
             if (!Number.isFinite(time)) return;
@@ -114,7 +115,8 @@ export function logCollector() {
             if (cur && ((d != null && cur.d != null && d < cur.d - BACK) || (tm != null && cur.tm != null && tm < cur.tm - 5))) close();
             if (cur && gap && ((d == null && tm == null) || (course != null && cur.course != null && course !== cur.course))) close();
             gap = false;
-            if (!cur) { cur = {first: time, last: time, t0: tm, d: null, tm: null, climb: null, power: [], ftp: null, kg: null, courses: new Map(), lastT: t}; out.push(cur); }
+            if (!cur) { cur = {first: time, last: time, t0: tm, d: null, tm: null, climb: null, power: [], ftp: null, kg: null, courses: new Map(), lastT: t, on: {}}; out.push(cur); }
+            if (share?.g) { const o = cur.on[share.g] ||= {d: 0, t: 0, a: 0}; o.d += share.d || 0; o.t += share.t || 0; o.a += share.a || 0; }
             cur.last = time; cur.lastT = t;
             if (d != null) cur.d = d;
             if (tm != null) cur.tm = tm;
@@ -136,11 +138,31 @@ export function logCollector() {
                 const ftp = s.ftp ?? num(defaults.ftp) ?? null;
                 acts.push({id: 'log:' + s.first, start, end: s.last, from: s.first, time: Math.round(s.tm ?? (s.last - s.first) / 1000), dist: round(s.d ?? 0),
                     ascent: round(s.climb ?? 0), world: COURSE_TO_WORLD[course] ?? null, zones: zonesOf(s.power, ftp), source: 'log',
-                    ftp, kg: s.kg ?? num(defaults.kg) ?? null, ftpFrom: s.ftp ? 'fahrt' : ftp ? 'vorgabe' : null});
+                    ftp, kg: s.kg ?? num(defaults.kg) ?? null, ftpFrom: s.ftp ? 'fahrt' : ftp ? 'vorgabe' : null, on: roundOn(s.on)});
             }
             return acts.filter(a => a.time >= MIN_TIME && a.dist >= MIN_DIST);
         },
     };
+}
+
+// Anteile auf Routen gerundet (Strecke, Höhenmeter auf 1 m, Zeit auf 1 s); Gruppen ohne Strecke entfallen
+function roundOn(on, f = {}) {
+    const out = {};
+    for (const [g, o] of Object.entries(on || {})) {
+        const d = round((o.d || 0) * (f.d ?? 1));
+        if (d > 0) out[g] = {d, t: round((o.t || 0) * (f.t ?? 1)), a: round((o.a || 0) * (f.a ?? 1))};
+    }
+    return out;
+}
+// Summe der Anteile zweier Teile derselben Aktivität
+function addOn(x, y) {
+    if (!x || !y) return x || y || null;
+    const out = {};
+    for (const g of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        const a = x[g] || {}, b = y[g] || {};
+        out[g] = {d: (a.d || 0) + (b.d || 0), t: (a.t || 0) + (b.t || 0), a: (a.a || 0) + (b.a || 0)};
+    }
+    return out;
 }
 
 function readJSON(file) {
@@ -203,7 +225,7 @@ export async function updateActivities({dataDir, zwiftDataDir, logActs = [], rea
 
 // Mitschrift-Aktivitäten, die sich zeitlich überschneiden, sind dieselbe Zwift-Aktivität (in zwei Läufen
 // gelesen, z. B. nach einem Neustart von ZIDEKICK mitten in der Fahrt): zusammenführen. Zeit, Strecke und
-// Höhenmeter vom Teil mit den höheren Zählern (Zwift zählt ab Fahrtbeginn), Zonen beider Teile addiert.
+// Höhenmeter vom Teil mit den höheren Zählern (Zwift zählt ab Fahrtbeginn), Zonen und Anteile auf Routen beider Teile addiert.
 function joinLog(list) {
     const out = [];
     for (const a of [...list].sort((x, y) => x.start - y.start)) {
@@ -211,13 +233,15 @@ function joinLog(list) {
         if (!p || a.start >= p.end) { out.push({...a}); continue; }
         const base = a.dist > p.dist ? a : p;
         const zones = p.zones && a.zones ? p.zones.map((z, i) => z + (a.zones[i] || 0)) : p.zones || a.zones;
-        out[out.length - 1] = {...base, id: p.id, start: Math.min(p.start, a.start), end: Math.max(p.end, a.end), from: p.from, zones};
+        out[out.length - 1] = {...base, id: p.id, start: Math.min(p.start, a.start), end: Math.max(p.end, a.end), from: p.from, zones, on: addOn(p.on, a.on)};
     }
     return out;
 }
 
 // FIT-Fahrten und Mitschrift-Sitzungen zu einer Liste: zwei FIT-Dateien derselben Fahrt (Zwifts Kopie der
-// laufenden Fahrt): die längere; Mitschrift nur ohne passende FIT-Datei
+// laufenden Fahrt): die längere; Mitschrift nur ohne passende FIT-Datei.
+// on (Anteile auf zählbaren Routen) kommt immer aus der Mitschrift; bei FIT-Fahrten je Wert im Verhältnis
+// FIT zu Mitschrift skaliert (FIT-Strecke hat Vorrang), ohne Mitschrift null (alles „ohne Route“).
 function merge(fit, log, defaults) {
     const fits = [];
     for (const [name, e] of Object.entries(fit).sort((a, b) => (a[1].a?.start ?? 0) - (b[1].a?.start ?? 0))) {
@@ -231,12 +255,13 @@ function merge(fit, log, defaults) {
     for (const a of fits) {
         const l = log.find(x => overlap(a, x) >= OVERLAP);
         const ftp = l?.ftpFrom === 'fahrt' ? l.ftp : num(defaults.ftp) ?? null;
+        const f = k => (l?.[k] > 0 ? (a[k] || 0) / l[k] : 1);
         out.push({id: a.id, start: a.start, end: a.end, time: a.time, dist: a.dist, ascent: a.ascent, world: l?.world ?? a.world ?? null,
-            zones: a.zones, source: 'fit', ftp, kg: l?.kg ?? num(defaults.kg) ?? null});
+            zones: a.zones, source: 'fit', ftp, kg: l?.kg ?? num(defaults.kg) ?? null, on: l?.on ? roundOn(l.on, {d: f('dist'), t: f('time'), a: f('ascent')}) : null});
     }
     for (const l of log) {
         if (fits.some(a => overlap(a, l) >= OVERLAP)) continue;
-        out.push({id: l.id, start: l.start, end: l.end, time: l.time, dist: l.dist, ascent: l.ascent, world: l.world, zones: l.zones, source: 'log', ftp: l.ftp, kg: l.kg});
+        out.push({id: l.id, start: l.start, end: l.end, time: l.time, dist: l.dist, ascent: l.ascent, world: l.world, zones: l.zones, source: 'log', ftp: l.ftp, kg: l.kg, on: l.on ? roundOn(l.on) : null});
     }
     return out.sort((a, b) => a.start - b.start);
 }

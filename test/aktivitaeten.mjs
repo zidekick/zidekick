@@ -7,8 +7,9 @@ import path from 'node:path';
 import {checker} from './replay.mjs';
 import {encodeFit} from './fitencode.mjs';
 import {readFit} from '../src/fit.mjs';
-import {worldAt, overlap, listActivities, activityTotals, assignLaps} from '../src/activities.mjs';
-import {updateArchive} from '../src/archive.mjs';
+import vm from 'node:vm';
+import {worldAt, overlap, listActivities, activityTotals, assignLaps, ACTIVITY_VERSION} from '../src/activities.mjs';
+import {updateArchive, listRecords} from '../src/archive.mjs';
 
 const {check, abort, report} = checker('Aktivitäten');
 const MIN = 60000, STEP = 2000;
@@ -180,6 +181,67 @@ try {
         const lap = {start: 630000, time: 900, dist: 8000};
         const {inside} = assignLaps(A, [lap]);
         check(inside.get(A[1]).length === 1 && inside.get(A[0]).length === 0, 'Runde nach größter Überdeckung zugeordnet');
+    }
+
+    // --- Anteile auf zählbaren Routen (on) und abgebrochene Runden ---
+    // Eine Zwift-Aktivität (Zähler durchgehend, 10 m/s, alle 2 s eine Zeile): Zwift-Route vor der eigenen
+    // Route (Einstiegsroute, grau), Anfahrt (grau), 2 volle Runden à 2 km plus halbe dritte (abgebrochen),
+    // darin ein Flackern auf eine Nachbarroute, danach „Leaving Route“ (grau).
+    {
+        const OWNR = [{id: 'r1', name: 'Runde', world: 1, sport: 'ride', loop: true, distance: 200000, waypoints: [{road: 1, rt: 0.1}]}];
+        const LAP = 200000;   // cm
+        const build = t0 => {
+            const out = [];
+            let s = 0;
+            const row = (route, track, extra = {}) => {
+                const t = t0 + s * 1000;
+                out.push({t: t + 300, route, state: {measuredAt: t, distance: s * 10, time: s, climbing: Math.floor(s / 10), power: 200, speed: 36, courseId: 6},
+                    track, athlete: {ftp: 250, kg: 72}, ...extra});
+                s += 2;
+            };
+            for (let k = 0; k < 60; k++) row('Volcano Flat', {onRoute: true, phase: 'lap', L: 1230000, lapPos: k * 2000});       // 120 s Zwift-Route
+            for (let k = 0; k < 50; k++) row('Runde', {onRoute: true, phase: 'approach'}, {ownId: 'r1'});                        // 100 s Anfahrt
+            for (let k = 0; k <= 250; k++) {                                                                                     // 2,5 Runden
+                const pos = (k * 2000) % LAP;
+                const flick = k >= 40 && k < 43;   // 6 s Nachbarroute mitten in Runde 1
+                row(flick ? 'Nachbar' : 'Runde', {onRoute: true, phase: 'lap', L: LAP, lapPos: pos, lap: Math.floor(k * 2000 / LAP) + 1}, flick ? {} : {ownId: 'r1'});
+            }
+            for (let k = 0; k < 50; k++) row('Runde', {onRoute: false, offRoute: true, phase: 'lap', L: LAP, lapPos: 100000}, {ownId: 'r1'});   // 100 s Leaving Route
+            return out;
+        };
+        const d = tmp(); dirs.push(d);
+        const t0 = Date.now() - 2 * 24 * 60 * MIN;
+        const rows = build(t0);
+        fs.writeFileSync(path.join(d, 'fahrt.jsonl'), jsonl(rows));
+        fs.writeFileSync(path.join(d, 'eigene-routen.json'), JSON.stringify(OWNR));
+        await updateArchive({dataDir: d, zwiftDataDir: null, ownRoutes: OWNR, defaults: {}});
+        const [act] = listActivities(d), recs = listRecords(d);
+        const total = rows.at(-1).state.distance;
+        check(recs.length === 2 && recs.every(r => r.group === 'own' && r.dist === 2000), 'Ausgang: zwei volle Runden der eigenen Route', JSON.stringify(recs.map(r => [r.group, r.dist])));
+        check(act && near(act.dist, total, 1) && act.on && typeof act.on === 'object', 'Aktivität mit Anteilen auf Routen (on)', JSON.stringify(act));
+        check(near(act?.on?.own?.d, 5000, 25) && near(act?.on?.own?.t, 500, 3), 'on.own: 2,5 Runden (Flackern zählt mit, Anfahrt und Leaving Route nicht)', JSON.stringify(act?.on));
+        check(!act?.on?.zwift && !act?.on?.portal, 'Zwift-Route vor der eigenen Route in derselben Sitzung zählt nicht', JSON.stringify(act?.on));
+        check(near(act?.on?.own?.a, 50, 2), 'on.own: Höhenmeter aus Zwifts Zähler', JSON.stringify(act?.on?.own));
+        const ctx = {};
+        vm.runInNewContext(fs.readFileSync(new URL('../public/uebersicht.js', import.meta.url), 'utf8'), ctx);
+        const U = ctx.zkUebersicht;
+        const [w] = U.weeks(recs, rows.at(-1).t, [act]);
+        check(near(w.own.d, 4000, 1) && near(w.ab.own.d, 1000, 25) && near(w.none.d, total - 5000, 25), 'Woche: voll 4 km, abgebrochen ½ Runde, Rest grau', JSON.stringify(w));
+        check(near(U.weekSum(w, 'd'), act.dist, 0.5) && near(U.weekSum(w, 't'), act.time, 0.5) && near(U.weekSum(w, 'a'), act.ascent, 0.5),
+            'Summe voll + abgebrochen + grau = Aktivität (Strecke, Zeit, Höhenmeter)', JSON.stringify(w));
+        // gleiche Fahrt mit FIT-Datei doppelter Strecke: Anteile anteilig auf die FIT-Strecke skaliert
+        const d2 = tmp(), z2 = tmp(); dirs.push(d2, z2);
+        fs.writeFileSync(path.join(d2, 'fahrt.jsonl'), jsonl(rows));
+        writeFit(z2, 'runde.fit', t0, Array.from({length: total / 10 + 1}, (_, k) => ({t: t0 + k * 1000, power: 200, speed: 72, dist: k * 20, alt: 10, lat: -11.65, lon: 166.95})));
+        await updateArchive({dataDir: d2, zwiftDataDir: z2, ownRoutes: OWNR, defaults: {}});
+        const [f] = listActivities(d2);
+        check(f?.source === 'fit' && near(f?.dist, 2 * total, 1) && near(f?.on?.own?.d, 10000, 50), 'FIT-Strecke hat Vorrang: on anteilig skaliert', JSON.stringify(f));
+        // alter Zwischenspeicher (Version 1) wird verworfen und neu gebaut
+        const file = path.join(d, 'fahrten', 'aktivitaeten.json'), old = JSON.parse(fs.readFileSync(file, 'utf8'));
+        check(old.v === ACTIVITY_VERSION && ACTIVITY_VERSION >= 2, 'Version des Aktivitäten-Speichers erhöht', String(old.v));
+        fs.writeFileSync(file, JSON.stringify({...old, v: 1, list: old.list.map(({on, ...a}) => a), log: old.log.map(({on, ...a}) => a)}));
+        await updateArchive({dataDir: d, zwiftDataDir: null, ownRoutes: OWNR, defaults: {}});
+        check(near(listActivities(d)[0]?.on?.own?.d, 5000, 25), 'Speicher der Version 1: neu berechnet, mit on');
     }
 
     // --- Summen und Wochen für /api/daten: Aktivitäten plus Runden ohne Aktivität ---

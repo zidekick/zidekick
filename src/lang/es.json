@@ -488,5 +488,8 @@
  "durchgezogen im Profil": "línea continua en el perfil",
  "gestrichelt im Profil": "línea discontinua en el perfil",
  "Woche ab {d}: {km} km": "Semana desde el {d}: {km} km",
- "Schnitt {km} km": "media {km} km"
+ "Schnitt {km} km": "media {km} km",
+ "abgebrochene Runden (heller)": "vueltas interrumpidas (más claro)",
+ "abgebrochene Runden": "vueltas interrumpidas",
+ "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Rodado en una ruta, pero sin completar la vuelta: última vuelta empezada o vuelta antes de un cambio. Color del grupo de rutas, más claro y rayado."
 }

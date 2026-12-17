@@ -416,7 +416,7 @@ function archiveOverview(records = listRecords(DATA), acts = listActivities(DATA
 }
 // Übersicht der Datenseite: rides = alle Runden kompakt (ohne km, q, Wertungen), Name und Welt wie in der
 // Routenliste; Werte ohne Daten (kein Leistungsmesser, kein Puls) als null. activities = ganze Zwift-Aktivitäten
-// (Gesamtzahlen, Wochen, Zonen). Summen, Bestwerte und Wochen rechnet die Seite.
+// (Gesamtzahlen, Wochen, Zonen), on = Anteile auf zählbaren Routen je Gruppe (abgebrochene Runden), ohne Mitschrift null. Summen, Bestwerte und Wochen rechnet die Seite.
 function archiveRides() {
     const records = listRecords(DATA), acts = listActivities(DATA), routes = new Map(archiveOverview(records, acts).routes.map(e => [e.routeKey, e]));
     const pos = v => (Number.isFinite(v) && v > 0 ? v : null);
@@ -430,7 +430,8 @@ function archiveRides() {
             zones: Array.isArray(r.zones) ? r.zones : null, ftp: r.ftp ?? null, kg: r.kg ?? null};
     });
     const activities = acts.map(a => ({id: a.id, start: a.start, end: a.end, time: a.time || 0, dist: a.dist || 0, ascent: a.ascent || 0,
-        world: a.world ?? null, zones: Array.isArray(a.zones) ? a.zones : null, source: a.source, ftp: a.ftp ?? null, kg: a.kg ?? null}));
+        world: a.world ?? null, zones: Array.isArray(a.zones) ? a.zones : null, source: a.source, ftp: a.ftp ?? null, kg: a.kg ?? null,
+        on: a.on && typeof a.on === 'object' ? a.on : null}));
     return {rides, activities};
 }
 // Alle Fahrten einer Route mit allen Werten; null bei unbekannter Route

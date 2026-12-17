@@ -104,6 +104,8 @@
   #weeks { display:block; }
   #weeks .grid { stroke:var(--line); }
   #weeks .bar-own { fill:var(--own); } #weeks .bar-zwift { fill:var(--zwift); } #weeks .bar-portal { fill:var(--portal); } #weeks .bar-none { fill:var(--none); }
+  /* abgebrochene Runden: Gruppenfarbe heller und schraffiert (Muster in drawWeeks) */
+  .olegend i.g-ab { background:repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4.5px); box-shadow:inset 0 0 0 1px var(--muted); }
   svg text { font-size:11px; fill:var(--muted); }
   .zbar { display:flex; height:26px; border-radius:7px; overflow:hidden; margin:8px 0 14px; background:var(--panel2); }
   .ozrow { display:grid; grid-template-columns:minmax(90px, auto) 1fr auto 44px; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
@@ -1113,6 +1115,9 @@ function drawSegs() {
 // --- Übersicht: Summen, diese Woche, Bestwerte, je Woche, Zonen, Listen (Rechnungen in uebersicht.js) ---
 const U = window.zkUebersicht;
 const GROUP_NAMES = {own: tx('Eigene Routen', 'Own routes'), zwift: tx('Zwift-Routen', 'Zwift routes'), portal: 'Climb Portal', none: tx('ohne Route', 'no route')};
+const AB_NAME = tx('abgebrochene Runden (heller)', 'unfinished laps (lighter)'), AB_NAME_SHORT = tx('abgebrochene Runden', 'unfinished laps');
+const AB_HINT = tx('Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.',
+    'Ridden on a route but not a full lap: a started last lap or a lap before switching routes. Colour of the route group, lighter and hatched.');
 const grpOf = g => (U.GROUPS.includes(g) ? g : 'own');
 // Dauer: „1 h 5 min“ bzw. „1:05“ (Listen)
 const hmin = s => { const t = Math.round((s || 0) / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h}${NB}h ${m}${NB}min` : `${m}${NB}min`; };
@@ -1226,14 +1231,23 @@ function drawBests(list) {
     $('bests').innerHTML = html;
     $('bestBox').hidden = !html;
 }
-// Je Woche: gestapelte Balken nach Gruppe; weekMode d (km), t (Stunden), a (Höhenmeter)
+// Je Woche: gestapelte Balken nach Gruppe; weekMode d (km), t (Stunden), a (Höhenmeter). Je Gruppe erst die
+// vollen Runden, darüber die abgebrochenen (w.ab, gleiche Farbe heller und schraffiert), zuoberst grau „ohne Route“
 function drawWeeks(W) {
     const H = 190, L = 40, R = 630, m = weekMode;
-    const val = (w, g) => (m === 'd' ? w[g].d / 1000 : m === 't' ? w[g].t / 3600 : w[g].a);
+    const pick = o => (m === 'd' ? o.d / 1000 : m === 't' ? o.t / 3600 : o.a);
+    const val = (w, g, ab) => pick(ab ? w.ab[g] : w[g]);
     const unit = m === 'd' ? 'km' : m === 't' ? 'h' : 'm', f = v => (m === 't' ? nf1 : nf0).format(v);
-    const used = U.WGROUPS.filter(g => W.some(w => w[g].t > 0 || w[g].d > 0));
-    $('wLegend').innerHTML = used.map(g => `<span><i class="g-${g}"></i>${esc(GROUP_NAMES[g])}</span>`).join('');
-    const mx = Math.max(...W.map(w => U.WGROUPS.reduce((a, g) => a + val(w, g), 0))) * 1.1 || 1;
+    const parts = [...U.GROUPS.flatMap(g => [[g, false], [g, true]]), ['none', false]];
+    const has = (g, ab) => W.some(w => { const o = ab ? w.ab[g] : w[g]; return o.t > 0 || o.d > 0; });
+    const used = U.WGROUPS.filter(g => has(g, false) || (g !== 'none' && has(g, true)));
+    const anyAb = U.GROUPS.some(g => has(g, true));
+    $('wLegend').innerHTML = used.map(g => `<span><i class="g-${g}"></i>${esc(GROUP_NAMES[g])}</span>`).join('')
+        + (anyAb ? `<span title="${esc(AB_HINT)}"><i class="g-ab"></i>${esc(AB_NAME)}</span>` : '');
+    const mx = Math.max(...W.map(w => parts.reduce((a, [g, ab]) => a + val(w, g, ab), 0))) * 1.1 || 1;
+    // Schraffur je Gruppe: Grundfläche in der Gruppenfarbe schwach, Streifen kräftig
+    let out = '<defs>' + U.GROUPS.map(g => `<pattern id="ab-${g}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`
+        + `<rect class="bar-${g}" width="5" height="5" opacity=".3"/><rect class="bar-${g}" width="2" height="5" opacity=".85"/></pattern>`).join('') + '</defs>';
     const bw = (R - L) / W.length;
     // Achse: bis 12 Wochen jedes Datum (ab 7 Wochen jedes 2.), darüber nur Monatsanfänge (erste Woche des Monats)
     const every = W.length <= 6 ? 1 : 2;
@@ -1244,7 +1258,6 @@ function drawWeeks(W) {
         if (i === 0 && new Date(W[3].start).getMonth() !== m) return null;   // angeschnittener Monat am Rand: kein Platz bis zum nächsten
         return (m === 0 || i === 0 ? dfMonthYear : dfMonth).format(new Date(W[i].start));
     };
-    let out = '';
     for (let k = 0; k <= 4; k++) {
         const v = mx * k / 4, y = (H - v / mx * H + 10).toFixed(1);
         out += `<line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke-width="${k ? 0.6 : 1}"/><text x="${L - 6}" y="${+y + 4}" text-anchor="end">${f(v)}</text>`;
@@ -1252,9 +1265,13 @@ function drawWeeks(W) {
     W.forEach((w, i) => {
         let y = H + 10;
         const x = L + i * bw + bw * 0.18, bwi = Math.max(1, bw * 0.64), d = df.format(new Date(w.start));
-        for (const g of U.WGROUPS) {
-            const h = val(w, g) / mx * H;
-            if (h > 0) { y -= h; out += `<rect class="bar-${g}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwi.toFixed(1)}" height="${h.toFixed(1)}" rx="2"><title>${esc(tx('Woche ab {d}', 'Week from {d}', {d}) + ' · ' + GROUP_NAMES[g] + ': ' + f(val(w, g)) + NB + unit)}</title></rect>`; }
+        for (const [g, ab] of parts) {
+            const v = val(w, g, ab), h = v / mx * H;
+            if (!(h > 0)) continue;
+            y -= h;
+            const name = GROUP_NAMES[g] + (ab ? ', ' + AB_NAME_SHORT : '');
+            out += `<rect ${ab ? `class="ab ab-${g}" fill="url(#ab-${g})"` : `class="bar-${g}"`} x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwi.toFixed(1)}" height="${h.toFixed(1)}" rx="2">`
+                + `<title>${esc(tx('Woche ab {d}', 'Week from {d}', {d}) + ' · ' + name + ': ' + f(v) + NB + unit)}</title></rect>`;
         }
         const lb = label(i);
         if (lb) out += `<text x="${(x + bwi / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${esc(lb)}</text>`;

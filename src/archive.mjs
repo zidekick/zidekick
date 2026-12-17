@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {readRows, findAttempts} from './attempts.mjs';
+import {readRows, findAttempts, routeShares} from './attempts.mjs';
 import {readFit, fitFiles} from './fit.mjs';
 import {stats, ascent} from './ridestats.mjs';
 import {COURSE_TO_WORLD, logCollector, updateActivities, loadActivities} from './activities.mjs';
@@ -283,6 +283,8 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
     const before = full ? listIds(dir) : new Set(stand.openIds || []);   // dürfen wegfallen, wenn nicht neu erzeugt
     const made = new Set();
     const acts = logCollector();
+    // Zeilen einer Sitzung erst nach ihrem Ende an die Aktivitäten: Anteile auf Routen brauchen die ganze Sitzung
+    const collect = rows => { const sh = routeShares(rows, {ownRoutes}); rows.forEach((r, i) => acts.add(r, sh[i])); };
 
     let session = [], sessionStart = from, lastEnd = from, prevT = null, prevTime = null, lastT = null, firstTime = null, n = 0;
     for await (const {row, end} of readRows(path.join(dataDir, 'fahrt.jsonl'), from)) {
@@ -292,6 +294,7 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
             const t = Number.isFinite(row.t) ? row.t : time;
             if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) {
                 for (const id of storeSession(session, ctx)) made.add(id);
+                collect(session);
                 session = [];
                 sessionStart = lastEnd;
             }
@@ -299,11 +302,11 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
             if (firstTime == null) firstTime = time;
         }
         session.push(row);
-        acts.add(row);
         lastEnd = end;
         if (++n % yieldEvery === 0) await tick();
     }
     const ids = storeSession(session, ctx);
+    collect(session);
     for (const id of ids) made.add(id);
     const finished = lastT == null || now - lastT > SESSION_GAP;
     // Sätze, die beim erneuten Auswerten nicht mehr entstehen (z. B. Zwift-Route wird zur Einstiegsroute).

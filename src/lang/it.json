@@ -488,5 +488,8 @@
  "durchgezogen im Profil": "linea continua nel profilo",
  "gestrichelt im Profil": "linea tratteggiata nel profilo",
  "Woche ab {d}: {km} km": "Settimana dal {d}: {km} km",
- "Schnitt {km} km": "media {km} km"
+ "Schnitt {km} km": "media {km} km",
+ "abgebrochene Runden (heller)": "giri interrotti (più chiaro)",
+ "abgebrochene Runden": "giri interrotti",
+ "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Pedalato su un percorso, ma non un giro completo: ultimo giro iniziato o giro prima di un cambio. Colore del gruppo di percorsi, più chiaro e tratteggiato."
 }
