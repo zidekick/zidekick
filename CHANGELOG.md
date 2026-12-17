@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.9.0
+Vorschlag: 0.8.1
 
 - Steuerung und Routenplaner folgen jetzt auch der Darstellung hell/dunkel/wie Gerät. Die Kartenfläche im
   Planer bleibt unverändert; dunkel werden Leisten, Listen, Knöpfe und Höhenprofil. Die Einstellung in der
