@@ -387,7 +387,6 @@
  "Woher FTP und Gewicht stammen": "Da dove vengono FTP e peso",
  "Leistungszonen": "Zone di potenza",
  "Werte für Profil und Tabelle": "Valori per profilo e tabella",
- "im Profil": "nel profilo",
  "Bei {n} Fahrten nur ein Wert gleichzeitig.": "Con {n} uscite, un solo valore alla volta.",
  "Bei {n} Fahrten höchstens {m} Werte gleichzeitig.": "Con {n} uscite, al massimo {m} valori alla volta.",
  "Höhenprofil": "Profilo altimetrico",
@@ -485,5 +484,9 @@
  "davon {n} auf erkannten Routen": "di cui {n} su percorsi riconosciuti",
  "1 Fahrt ohne Leistung oder FTP nicht enthalten.": "1 uscita senza potenza o FTP non inclusa.",
  "{n} Fahrten ohne Leistung oder FTP nicht enthalten.": "{n} uscite senza potenza o FTP non incluse.",
- "Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km": "Chilometri per settimana, ultime {n} settimane; questa settimana {km} km"
+ "Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km": "Chilometri per settimana, ultime {n} settimane; questa settimana {km} km",
+ "durchgezogen im Profil": "linea continua nel profilo",
+ "gestrichelt im Profil": "linea tratteggiata nel profilo",
+ "Woche ab {d}: {km} km": "Settimana dal {d}: {km} km",
+ "Schnitt {km} km": "media {km} km"
 }

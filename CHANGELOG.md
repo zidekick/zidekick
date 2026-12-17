@@ -21,6 +21,9 @@ Vorschlag: 0.9.0
 - Steuerung: Neben „Daten öffnen“ zeigen kleine Balken die km der letzten 8 Wochen, diese Woche orange.
 - Datenseite: Über dem Profil lassen sich mehrere Werte zugleich wählen; die Kilometertabelle zeigt sie nebeneinander,
   das Profil den zuletzt gewählten. Bei einer Fahrt alle, bei zwei Fahrten zwei, ab drei Fahrten einer (mehr, wenn Platz ist).
+- Datenseite: Das Profil zeichnet alle gewählten Werte, je Fahrt in ihrer Farbe; der zuletzt gewählte durchgezogen, die
+  anderen gestrichelt, Gang als Treppe. Darunter eine Legende mit Linienart und Spanne je Wert, der Hinweis nennt alle Werte.
+- Datenseite und Steuerung: Die Wochenbalken „Diese Woche“ zeigen Wochenbeginn, km je Woche und „Ø … km“ an der Linie.
 
 ## 0.8.0 – 2026-12-16
 

@@ -469,8 +469,8 @@ between two routes and free riding; that part shows grey as "no route" in the we
 
 Each ride shows average, NP, IF, maximum and the best 5 s, 1 min, 5 min and 20 min (with W/kg), power
 zones as rings, an elevation profile with speed, power, heart rate, cadence and gear, a zone band and a
-km table. You can switch between rides. Above the profile you can pick several values at once for the table (one ride: all,
-two rides: two, three or more: one, more if there is room); the profile shows the one picked last. The values come from Zwift's FIT activity file when it matches
+km table. You can switch between rides. Above the profile you can pick several values at once (one ride: all,
+two rides: two, three or more: one, more if there is room); table and profile show all of them, in the profile the one picked last as a solid line, the others dashed (legend with ranges below). The values come from Zwift's FIT activity file when it matches
 the ride, otherwise from ZIDEKICK's own recording. Everything stays on your PC; nothing is uploaded.
 
 From now on ZIDEKICK also records FTP, weight, gear and segment results. For older rides you can enter

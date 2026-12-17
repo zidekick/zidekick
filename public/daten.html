@@ -85,6 +85,8 @@
   #wSpark { display:block; margin-top:8px; }
   #wSpark .bar { fill:var(--spark); } #wSpark .bar.cur { fill:var(--acc); }
   #wSpark line { stroke:var(--dim); }
+  #wSpark text { font-size:10px; fill:var(--muted); font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--panel); stroke-width:3px; stroke-linejoin:round; }
+  #wSpark text.cur { fill:var(--on); font-weight:700; } #wSpark text.avg { font-size:11px; fill:var(--text); }
   .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
   .bests { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; }
   .best { display:block; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; text-decoration:none; color:inherit; min-width:0; }
@@ -176,7 +178,11 @@
   .tab:hover { background:var(--panel2); }
   .tab[aria-pressed="true"] { background:var(--panel2); border-color:var(--text); font-weight:600; }
   .tab.lead { background:var(--text); color:var(--bg); border-color:var(--text); }
-  .tab.lead::before { content:"∿"; margin-right:4px; }
+  .tab .dash { margin-right:5px; vertical-align:middle; }
+  .mlegend { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:12px; color:var(--muted); margin:6px 2px 0; }
+  .mlegend span { white-space:nowrap; } .mlegend b { color:var(--text); font-weight:600; }
+  .mlegend .dash { margin-right:5px; vertical-align:middle; color:var(--text); }
+  #big #tip .dash { display:inline-block; border:0; border-radius:0; background:none; margin-right:3px; vertical-align:middle; }
   .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:var(--panel); }
   #big { position:relative; border-radius:10px; }
   #big svg { display:block; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
@@ -246,7 +252,7 @@
           <div class="cap"><span class="accent" aria-hidden="true">●</span> <span data-t="Diese Woche|This week">Diese Woche</span></div>
           <div class="big num" id="wKm"></div>
           <div class="delta" id="wDelta"></div>
-          <svg id="wSpark" width="100%" height="86" viewBox="0 0 360 86" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <svg id="wSpark" width="100%" height="104" viewBox="0 0 360 104" role="img"></svg>
         </section>
       </div>
       <div id="bestBox">
@@ -308,6 +314,7 @@
         <div>
           <div class="tabs" id="tabs" role="group" aria-label="Werte für Profil und Tabelle"></div>
           <div id="big" tabindex="0" role="group" aria-roledescription="Höhenprofil" aria-label="Höhenprofil: Pfeiltasten bewegen die Markierung kilometerweise"><div id="tip"></div></div>
+          <div class="mlegend" id="mlegend"></div>
           <p class="note" id="bandNote"></p>
           <div class="segs" id="segs" hidden></div>
         </div>
@@ -379,7 +386,7 @@ darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); els
 
 // --- Zustand ---
 // route: gezeigte Route (null = Übersicht); ovRides: Runden der Übersicht, ovActs: ganze Zwift-Aktivitäten (/api/daten/uebersicht)
-// mets: gewählte Werte (Tempo, Watt …), zuletzt gewählter zuerst; der erste („lead“) steht im Profil
+// mets: gewählte Werte (Tempo, Watt …), zuletzt gewählter zuerst; der erste („lead“) ist im Profil durchgezogen
 let overview = null, route = null, rides = [], sel = [], mets = ['v'], hoverZone = null, pinZone = null, curKm = null;
 let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
@@ -397,7 +404,13 @@ const shown = () => sel.map(byId).filter(Boolean);
 // Höchstens so viele Fahrten gleichzeitig im Vergleich (Kennzahlen, Ringe, Tabelle, Profil)
 const MAX_SEL = 5;
 const lead = () => mets[0];
-// Werte aus der Adresse (wert=w,v,h, Profilwert zuerst; auch ein einzelner wie früher)
+// Linienart je Wert im Profil nach seinem Platz in mets: der zuletzt gewählte durchgezogen, die anderen gestrichelt
+const DASHES = ['', '6 3', '2 3', '8 3 2 3', '1 2'];
+const dashOf = k => DASHES[mets.indexOf(k)] || '';
+// Kleines Muster der Linienart (Knöpfe, Legende, Hinweis); Farbe der Schrift, wenn keine angegeben
+const dashSvg = (k, col = 'currentColor') => { const d = dashOf(k);
+    return `<svg class="dash" width="22" height="8" viewBox="0 0 22 8" aria-hidden="true"><line x1="1" x2="21" y1="4" y2="4" stroke="${col}" stroke-width="2"${d ? ` stroke-dasharray="${d}"` : ''}/></svg>`; };
+// Werte aus der Adresse (wert=w,v,h, durchgezogener zuerst; auch ein einzelner wie früher)
 const parseMets = s => [...new Set(String(s || '').split(','))].filter(k => k in METRICS);
 // Wie viele Werte gleichzeitig: Regel nach Zahl der Fahrten, mehr, wenn die Tabelle Platz hat
 // (Datenspalte etwa 56 px, dazu die km-Spalte; Rechnung in uebersicht.js)
@@ -860,16 +873,17 @@ function drawZonesNow() {
     });
 }
 
-// --- Werte über dem Profil: Knöpfe zum An- und Abwählen (aria-pressed). Alle gewählten stehen in der Tabelle,
-// der zuletzt gewählte („lead“, gefüllt) im Profil. Grenze je nach Zahl der Fahrten (metLimit) ---
+// --- Werte über dem Profil: Knöpfe zum An- und Abwählen (aria-pressed). Alle gewählten stehen in Tabelle und Profil;
+// gewählte Knöpfe zeigen ihre Linienart, der zuletzt gewählte („lead“, gefüllt) ist durchgezogen. Grenze je nach Zahl
+// der Fahrten (metLimit) ---
 function drawTabs() {
     const gearOk = shown().some(R => hasK(R, 'g'));
     $('tabs').innerHTML = Object.entries(METRICS).map(([k, [t]]) => {
         const off = k === 'g' && !gearOk, on = mets.includes(k), isLead = k === lead();
         const tip = off ? tx('Gang: erst für neue Fahrten aufgezeichnet, keine der gewählten Fahrten hat Gangdaten', 'Gear: only recorded for new rides, none of the selected rides has gear data')
-            : isLead ? t + ' – ' + tx('im Profil', 'in profile') : '';
+            : isLead ? t + ' – ' + tx('durchgezogen im Profil', 'solid in profile') : on ? t + ' – ' + tx('gestrichelt im Profil', 'dashed in profile') : '';
         return `<button type="button" class="tab${isLead ? ' lead' : ''}" data-m="${k}" aria-pressed="${on}" aria-controls="big table"${off ? ' aria-disabled="true"' : ''}`
-            + (isLead ? ` aria-label="${esc(tip)}"` : '') + (tip ? ` title="${esc(tip)}"` : '') + `>${esc(t)}</button>`;
+            + (on ? ` aria-label="${esc(tip)}"` : '') + (tip ? ` title="${esc(tip)}"` : '') + `>${on ? dashSvg(k) : ''}${esc(t)}</button>`;
     }).join('');
 }
 $('tabs').addEventListener('click', e => {
@@ -878,13 +892,13 @@ $('tabs').addEventListener('click', e => {
     const k = b.dataset.m;
     let cut = false;
     if (k === lead()) {
-        // zweiter Klick auf den Profilwert wählt ihn ab, der davor gewählte kommt ins Profil; einer bleibt immer
+        // zweiter Klick auf den durchgezogenen Wert wählt ihn ab, der davor gewählte wird durchgezogen; einer bleibt immer
         if (mets.length === 1) return;
         mets = mets.slice(1);
     } else if (mets.includes(k)) {
-        mets = [k, ...mets.filter(x => x !== k)];   // gewählt, aber nicht im Profil: kommt ins Profil
+        mets = [k, ...mets.filter(x => x !== k)];   // gewählt, aber gestrichelt: wird durchgezogen
     } else {
-        mets = [k, ...mets];                         // neu: ins Profil; über der Grenze fällt der älteste weg
+        mets = [k, ...mets];                         // neu: durchgezogen; über der Grenze fällt der älteste weg
         cut = mets.length > metLimit();
     }
     fitMets();
@@ -906,6 +920,7 @@ $('tabs').addEventListener('keydown', e => {
     window.addEventListener('resize', () => {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(() => {
+            if (!route && ovRides && !$('ov').hidden) { const W = U.weeks(ovList(), Date.now(), ovActList()); if (W.length) drawSpark(W, U.thisWeek(W)); return; }
             if (!route || $('view').hidden || !main() || !fitMets()) return;
             drawTabs(); drawBig(); drawTable();
             writeUrl(false);
@@ -913,11 +928,19 @@ $('tabs').addEventListener('keydown', e => {
     });
 }
 
-// --- Profil: Höhe grau, Linie des gewählten Werts je Fahrt, Zonenband je 250 m ---
-const W = 900, H = 330, PAD = 40, RIGHT = 50;
+// --- Profil: Höhe grau, Linien der gewählten Werte je Fahrt, Zonenband je 250 m ---
+const W = 900, H = 330, PAD = 40, RIGHT = 62;
 let geo = null; // Maßstab des gezeichneten Profils (für Darüberfahren und Tastatur)
 // Lage des Fahrtendes in der Runde (m): Teilrunden beginnen bei from
 const endOf = R => (R.from || 0) + (R.dist || R.km.length * 1000);
+// Legende unter dem Profil: je Wert Linienart, Name und Spanne (Kleinst- bis Größtwert aller gewählten Fahrten)
+function drawLegend(items) {
+    $('mlegend').innerHTML = items.map(({k, lo, hi}) => {
+        const [name, u, nf] = METRICS[k];
+        const range = lo == null ? tx('keine Daten', 'no data') : nf.format(lo) + '–' + nf.format(hi) + (u ? NB + u : '');
+        return `<span>${dashSvg(k)}<b>${esc(name)}</b> ${esc(range)}</span>`;
+    }).join('');
+}
 function drawBig() {
     const list = shown(), M = main();
     const dmax = Math.max(1, ...list.map(endOf));
@@ -953,22 +976,34 @@ function drawBig() {
     }
     $('bandNote').textContent = ZR ? tx('Farbiges Band unter dem Profil: Leistungszone je 250 m der Fahrt vom {d}.', 'Coloured band below the profile: power zone per 250 m of the ride on {d}.', {d: day(ZR)}).replace(/\.\.$/, '.') // „15.12.“ bringt den Punkt schon mit
         : tx('Kein Zonenband: keine der gewählten Fahrten hat Leistungsdaten und FTP.', 'No zone band: none of the selected rides has power data and an FTP.');
-    // Linien des Profilwerts (lead), Hauptfahrt oben
-    const k = lead(), vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i)));
-    const all = vals.flat().filter(v => v != null);
-    let lo = Math.min(...all), hiV = Math.max(...all);
-    if (!all.length) { lo = 0; hiV = 1; }
-    if (hiV === lo) hiV = lo + 1;
-    const Y = v => 14 + (1 - (v - lo) / (hiV - lo)) * (H - 60);
-    for (let j = list.length - 1; j >= 0; j--) {
-        const R = list[j];
-        let d = '', gap = true;
-        vals[j].forEach((y, i) => { if (y == null) { gap = true; return; } d += (gap ? 'M' : 'L') + X(kmMid(R, i)).toFixed(1) + ',' + Y(y).toFixed(1); gap = false; });
-        if (d) s += `<path d="${d}" fill="none" stroke="${colorOf(R)}" stroke-width="${j === 0 ? 2.4 : 1.8}"/>`;
+    // Linien aller gewählten Werte: je Fahrt und Wert eine; Farbe = Fahrt, Linienart = Wert (der zuletzt gewählte
+    // durchgezogen und oben). Jeder Wert nutzt die volle Höhe zwischen seinem Kleinst- und Größtwert (Einheiten verschieden);
+    // Gang als Treppe. Rechts am Rand Größt- und Kleinstwert des durchgezogenen Werts, alle Spannen in der Legende
+    const Y0 = 14, YH = H - 60, legend = [];
+    for (const k of [...mets].reverse()) {
+        const vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i))), all = vals.flat().filter(v => v != null);
+        const [, u, nf] = METRICS[k];
+        if (!all.length) { legend.unshift({k}); continue; }
+        const lo = Math.min(...all), hiV = Math.max(...all), top = hiV === lo ? lo + 1 : hiV;
+        const Y = v => Y0 + (1 - (v - lo) / (top - lo)) * YH, dash = dashOf(k), isLead = k === lead();
+        for (let j = list.length - 1; j >= 0; j--) {
+            const R = list[j];
+            let d = '', gap = true, px = 0;
+            vals[j].forEach((y, i) => {
+                if (y == null) { gap = true; return; }
+                const x = X(kmMid(R, i)), yy = Y(y);
+                if (gap) d += 'M' + x.toFixed(1) + ',' + yy.toFixed(1);
+                else if (k === 'g') d += 'H' + ((x + px) / 2).toFixed(1) + 'V' + yy.toFixed(1) + 'H' + x.toFixed(1);
+                else d += 'L' + x.toFixed(1) + ',' + yy.toFixed(1);
+                gap = false; px = x;
+            });
+            if (d) s += `<path d="${d}" fill="none" stroke="${colorOf(R)}" stroke-width="${(j === 0 ? 2.4 : 1.8) - (isLead ? 0 : .3)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" data-m="${k}"/>`;
+        }
+        if (isLead) s += `<text x="${W - RIGHT + 4}" y="${Y(hiV) + 4}">${nf.format(hiV)}${u ? NB + u : ''}</text><text x="${W - RIGHT + 4}" y="${Y(lo) + 4}">${nf.format(lo)}${u ? NB + u : ''}</text>`;
+        legend.unshift({k, lo, hi: hiV});
     }
-    const [name, u, nf] = METRICS[k];
-    if (all.length) s += `<text x="${W - RIGHT + 4}" y="${Y(hiV) + 4}">${nf.format(hiV)}${u ? NB + u : ''}</text><text x="${W - RIGHT + 4}" y="${Y(lo) + 4}">${nf.format(lo)}${u ? NB + u : ''}</text>`;
-    else s += `<text x="${PAD + 4}" y="34">${esc(tx('Für die gewählten Fahrten gibt es keine Daten zu: {w}', 'There is no data for the selected rides: {w}', {w: name}))}</text>`;
+    if (!legend.some(e => e.lo != null)) s += `<text x="${PAD + 4}" y="34">${esc(tx('Für die gewählten Fahrten gibt es keine Daten zu: {w}', 'There is no data for the selected rides: {w}', {w: mets.map(k => METRICS[k][0]).join(', ')}))}</text>`;
+    drawLegend(legend);
     const stepKm = dmax > 60000 ? 10 : dmax > 20000 ? 5 : dmax > 6000 ? 2 : 1;
     for (let m = 0; m <= dmax + 1; m += stepKm * 1000) s += `<text x="${X(m)}" y="${H - 6}" text-anchor="middle">${nf0.format(m / 1000)}${NB}km</text>`;
     s += `<line id="cross" x1="0" x2="0" y1="10" y2="${H - 20}" stroke-width="1" opacity="0"/></svg>`;
@@ -984,8 +1019,10 @@ function showKm(i) {
     const svg = $('bigsvg'), cross = $('cross'), tip = $('tip'), list = shown();
     const x = geo.X(Math.min(i * 1000 + 500, geo.dmax));
     cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('opacity', .5);
-    const line = R => `<br><span style="color:color-mix(in srgb, ${colorOf(R)} 55%, #fff)">${esc(day(R))}</span> `
-        + ['v', 'w', 'h', 'c', 'g'].filter(k => hasK(R, k)).map(k => k === 'g' ? tx('Gang', 'Gear') + ' ' + num(R, k, i) : num(R, k, i) + (METRICS[k][1] ? NB + METRICS[k][1] : '')).join(' · ');
+    // je Fahrt (Datum in ihrer Farbe) die Werte der gezeichneten Linien, mit Linienart, wenn mehrere Werte gewählt sind
+    const val = (R, k) => (mets.length > 1 ? dashSvg(k, '#fff') : '') + (k === 'g' ? tx('Gang', 'Gear') + NB + num(R, k, i) : num(R, k, i) + (METRICS[k][1] ? NB + METRICS[k][1] : ''));
+    const line = R => `<br><span style="color:color-mix(in srgb, ${colorOf(R)} 55%, #fff)">${esc(dayLap(R))}</span> `
+        + (mets.filter(k => hasK(R, k)).map(k => val(R, k)).join(' · ') || '–');
     tip.innerHTML = `<b>km${NB}${i + 1}</b>` + list.map(line).join('');
     tip.style.display = 'block';
     const r = svg.getBoundingClientRect();
@@ -1125,13 +1162,7 @@ function drawOverview() {
             + esc(tx('zum Wochenschnitt ({avg})', 'vs. weekly average ({avg})', {avg: nf0.format(cur.avg / 1000) + NB + 'km'})) + ' · ';
     }
     $('wDelta').innerHTML = dl + esc(hmin(cur.t));
-    {
-        const mx = Math.max(1, ...W.map(w => U.weekSum(w, 'd'))), bw = 360 / W.length;
-        let sv = W.map((w, i) => { const h = U.weekSum(w, 'd') / mx * 70;
-            return `<rect class="bar${i === W.length - 1 ? ' cur' : ''}" x="${(i * bw + Math.min(3, bw * .15)).toFixed(1)}" y="${(80 - h).toFixed(1)}" width="${Math.max(1, bw - 2 * Math.min(3, bw * .15)).toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`; }).join('');
-        if (cur.avg != null) { const y = (80 - cur.avg / mx * 70).toFixed(1); sv += `<line x1="0" x2="360" y1="${y}" y2="${y}" stroke-dasharray="3 4" stroke-width="1"/>`; }
-        $('wSpark').innerHTML = sv;
-    }
+    drawSpark(W, cur);
     drawBests(list);
     drawWeeks(W);
     drawOvZones(list, acts);
@@ -1152,6 +1183,33 @@ function drawOverview() {
         + `<span class="mu num">${nf0.format(o.count)}×</span><span class="num">${nf0.format(o.dist / 1000)}${NB}km</span><span class="num r">${esc(hmin(o.time))}</span></a></li>`).join('');
 }
 // Bestwerte: acht Karten, Teilrunden eingeschlossen; Klick öffnet genau diese Fahrt
+// Balken „Diese Woche“: km je Woche in echter Pixelbreite (Schrift unverzerrt). Über jedem Balken die km, wenn Platz
+// ist (sonst nur im title), darunter höchstens 8 Wochenbeginne (diese Woche immer); rechts neben der
+// gestrichelten Linie „Ø … km“ in eigenem Rand, damit nichts über den Zahlen liegt. Je Balken ein title
+function drawSpark(W, cur) {
+    const svg = $('wSpark'), w = Math.max(160, Math.round(svg.getBoundingClientRect().width) || 360);
+    const n = W.length, gut = cur.avg != null ? 62 : 0, bw = (w - gut) / Math.max(1, n), pad = Math.min(3, bw * .15);
+    const top = 16, base = 84, mx = Math.max(1, ...W.map(x => U.weekSum(x, 'd')));
+    const room = bw >= 26, step = Math.max(1, Math.ceil(n / Math.min(8, Math.floor((w - gut) / 44) || 1)));
+    const km = v => nf0.format(v / 1000);
+    let sv = W.map((x, i) => {
+        const d = U.weekSum(x, 'd'), h = d / mx * (base - top), isCur = i === n - 1, cx = i * bw + bw / 2;
+        const label = tx('Woche ab {d}: {km} km', 'Week from {d}: {km} km', {d: df.format(new Date(x.start)), km: km(d)});
+        let o = `<rect class="bar${isCur ? ' cur' : ''}" x="${(i * bw + pad).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${Math.max(1, bw - 2 * pad).toFixed(1)}" height="${h.toFixed(1)}" rx="3"><title>${esc(label)}</title></rect>`;
+        if (d > 0 && room) o += `<text class="kv${isCur ? ' cur' : ''}" x="${cx.toFixed(1)}" y="${(base - h - 3).toFixed(1)}" text-anchor="middle">${km(d)}</text>`;
+        if ((n - 1 - i) % step === 0) o += `<text class="wl" x="${cx.toFixed(1)}" y="${base + 13}" text-anchor="middle">${esc(df.format(new Date(x.start)))}</text>`;
+        return o;
+    }).join('');
+    if (cur.avg != null) {
+        const y = base - cur.avg / mx * (base - top);
+        sv += `<line x1="0" x2="${(w - gut + 4).toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-dasharray="3 4" stroke-width="1"/>`
+            + `<text class="avg" x="${w}" y="${(y + 4).toFixed(1)}" text-anchor="end">Ø${NB}${km(cur.avg)}${NB}km</text>`;
+    }
+    svg.setAttribute('viewBox', `0 0 ${w} 104`);
+    svg.innerHTML = sv;
+    svg.setAttribute('aria-label', tx('Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km', 'Kilometres per week, last {n} weeks; this week {km} km', {n, km: km(cur.d)})
+        + (cur.avg != null ? '; ' + tx('Schnitt {km} km', 'average {km} km', {km: km(cur.avg)}) : ''));
+}
 function drawBests(list) {
     const B = U.bests(list), best = t => tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)});
     const defs = [['maxW', tx('Max. Watt', 'Max power'), 'W', true, v => nf0.format(v)], ['maxV', tx('Höchsttempo', 'Top speed'), 'km/h', false, v => nf1.format(v)],

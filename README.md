@@ -486,7 +486,7 @@ neben „Daten öffnen“ die km der letzten 8 Wochen.
 Je Fahrt gibt es Ø, NP, IF, Maximum und die besten 5 s, 1 min, 5 min und 20 min (mit W/kg),
 Leistungszonen als Ringe, ein Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, ein Zonenband und
 eine Kilometertabelle. Die Fahrten lassen sich umschalten. Über dem Profil lassen sich mehrere Werte zugleich
-für die Tabelle wählen (eine Fahrt: alle, zwei Fahrten: zwei, ab drei: einer, mehr bei genug Platz); das Profil zeigt den zuletzt gewählten. Die Werte kommen aus Zwifts
+wählen (eine Fahrt: alle, zwei Fahrten: zwei, ab drei: einer, mehr bei genug Platz); Tabelle und Profil zeigen alle, im Profil der zuletzt gewählte durchgezogen, die anderen gestrichelt (Legende mit Spanne darunter). Die Werte kommen aus Zwifts
 FIT-Aktivitätsdatei, wenn sie zur Fahrt passt, sonst aus ZIDEKICKs eigener Mitschrift. Alles bleibt
 auf deinem PC, nichts wird hochgeladen.
 

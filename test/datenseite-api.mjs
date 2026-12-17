@@ -331,14 +331,28 @@ try {
             'Datenseite: Vergleich auf 5 Fahrten begrenzt (Klick, Vorauswahl, Adresse)');
         check(!html.includes('second()') && html.includes('statHtml(kpiMain)'), 'Datenseite: Kennzahlen, Zonen und Tabelle für alle gewählten Fahrten');
         // Werte über dem Profil: Mehrfachauswahl, Profilwert (lead) zuletzt gewählt, Grenze nach Fahrten und Platz
-        check(html.includes('id="tabs" role="group"') && !html.includes('role="tab"') && html.includes('aria-pressed="${on}"') && html.includes("tx('im Profil', 'in profile')"),
-            'Datenseite: Werte-Knöpfe mit aria-pressed, Profilwert markiert');
+        check(html.includes('id="tabs" role="group"') && !html.includes('role="tab"') && html.includes('aria-pressed="${on}"') && html.includes("tx('durchgezogen im Profil', 'solid in profile')")
+            && html.includes("tx('gestrichelt im Profil', 'dashed in profile')") && html.includes('${on ? dashSvg(k) : \'\'}'),
+            'Datenseite: Werte-Knöpfe mit aria-pressed und Linienart, durchgezogener Wert markiert');
+        // Profil: alle gewählten Werte als Linien, Linienart je Wert, Legende mit Spanne, Hinweis mit allen Linien
+        check(html.includes("const DASHES = ['', '6 3', '2 3', '8 3 2 3', '1 2'];") && html.includes('for (const k of [...mets].reverse())')
+            && html.includes('stroke-dasharray="${dash}"') && html.includes("k === 'g') d += 'H'"),
+            'Datenseite: Profil zeichnet je Fahrt und Wert eine Linie, gestrichelt außer dem zuletzt gewählten, Gang als Treppe');
+        check(html.includes('<div class="mlegend" id="mlegend"></div>') && html.includes('function drawLegend(items)') && html.includes("nf.format(lo) + '–' + nf.format(hi)"),
+            'Datenseite: Legende unter dem Profil mit Linienart, Name und Spanne je Wert');
+        check(html.includes('mets.filter(k => hasK(R, k)).map(k => val(R, k))'), 'Datenseite: Hinweis im Profil nennt die Werte aller gezeichneten Linien je Fahrt');
+        // Diese Woche: Balken mit Wochenbeginn, km darüber, Ø an der Linie, title je Balken
+        check(html.includes('function drawSpark(W, cur)') && html.includes('class="wl"') && html.includes('class="avg"') && html.includes("tx('Woche ab {d}: {km} km'")
+            && html.includes('<svg id="wSpark" width="100%" height="104" viewBox="0 0 360 104" role="img">') && !html.includes('preserveAspectRatio="none" aria-hidden="true"></svg>'),
+            'Datenseite: Balken „Diese Woche“ beschriftet (Wochen, km, Ø), unverzerrt');
+        check(ctl.includes('class="wl"') && ctl.includes("tx('Woche ab {d}: {km} km'") && ctl.includes('<title>${t}</title>') && ctl.includes("tx('Schnitt {km} km'"),
+            'Steuerung: Mini-Balken mit Wochenbeginn, Ø-Beschriftung und title je Balken');
         check(html.includes("U.maxMetrics(shown().length, Math.floor(($('table').clientWidth - 48) / 56))") && html.includes("window.addEventListener('resize'"),
             'Datenseite: Grenze der Werte aus Fahrten und Tabellenbreite, neu bei Größenänderung');
         check(html.includes('mets = [k, ...mets];') && html.includes('mets = mets.slice(0, metLimit());') && html.includes("if (mets.length === 1) return;") && html.includes("tx('Bei {n} Fahrten höchstens {m} Werte gleichzeitig.'"),
             'Datenseite: über der Grenze fällt der älteste Wert weg (mit Hinweis), einer bleibt immer');
-        check(html.includes("q.set('wert', mets.join(','))") && html.includes("parseMets(q.get('wert'))") && html.includes('const k = lead(),'),
-            'Datenseite: wert= als Liste (Profilwert zuerst), Profil zeigt den Profilwert');
+        check(html.includes("q.set('wert', mets.join(','))") && html.includes("parseMets(q.get('wert'))") && html.includes('const dashOf = k => DASHES[mets.indexOf(k)]'),
+            'Datenseite: wert= als Liste (durchgezogener zuerst), Linienart nach Platz in der Liste');
         check(html.includes('scope="colgroup" colspan="${list.length}" class="grp"') && html.includes('#table thead { position:sticky;'),
             'Datenseite: Tabelle mit Gruppe je Wert und Spalte je Fahrt');
         // Darstellung hell/dunkel auch in Steuerung und Planer; die Steuerung schaltet sofort um
