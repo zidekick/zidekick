@@ -414,6 +414,9 @@ function fitMets() {
 // Kurzer Hinweis, wenn Werte wegen der Grenze wegfallen (Statuszeile, role="status")
 function metNote() {
     const n = shown().length, m = metLimit();
+    // Bei nur einem Wert ersetzt jeder Klick den Wert: den Hinweis dann nur einmal je Fahrtenzahl zeigen
+    if (m === 1 && metNote.once === n) return;
+    metNote.once = m === 1 ? n : null;
     setStatus(m === 1 ? tx('Bei {n} Fahrten nur ein Wert gleichzeitig.', 'With {n} rides only one value at a time.', {n})
         : tx('Bei {n} Fahrten höchstens {m} Werte gleichzeitig.', 'With {n} rides at most {m} values at a time.', {n, m}));
     clearTimeout(metNote.t);
