@@ -187,8 +187,8 @@ Auf dem Handy zeigt die Seite statt des QR-Codes nur den Knopf „Karte öffnen�
 - **Darstellung (Karte, Steuerung, Planer, Daten):** Hell, Dunkel oder Wie Gerät. Bei „Dunkel“ werden
   Kopfzeile, Höhenprofil und die Tasten auf der Karte schiefergrau wie die Werte-Leiste; die Karte
   selbst bleibt hell. Steuerung, Routenplaner (ohne die Kartenfläche) und Datenseite werden ganz dunkel.
-  „Wie Gerät“ folgt dem hellen oder dunklen Modus von Handy oder PC. Gilt für alle Geräte; Karte und
-  Steuerung wechseln sofort, andere offene Seiten beim nächsten Laden.
+  „Wie Gerät“ folgt dem hellen oder dunklen Modus von Handy oder PC. Gilt für alle Geräte; Karte,
+  Steuerung und Planer wechseln sofort, die Datenseite beim nächsten Laden.
 - **HUD (Werte oben auf der Karte):** einblenden oder ausblenden und bis zu 5 Werte wählen: Tempo,
   Leistung, W/kg, % FTP mit Leistungszone (farbig wie in Zwift: Z1 grau, Z2 blau, Z3 grün, Z4 gelb,
   Z5 orange, Z6 rot), Trittfrequenz, Puls, Gang, Steigung, Höhenmeter (gefahren in dieser Fahrt, derselbe Wert wie in Zwifts FIT-Datei). Die Reihenfolge legst du in der Vorschau

@@ -8,7 +8,7 @@
 (function (g) {
     const GROUPS = ['own', 'zwift', 'portal'];
     const WGROUPS = [...GROUPS, 'none'];   // Gruppen der Wochenbalken
-    const TOL = 60 * 1000;                 // Runde gehört zur Aktivität, wenn sie in [start, end] beginnt (1 min Spielraum)
+    const TOL = 60 * 1000;                 // Spielraum, wenn eine Runde keine Aktivität zeitlich überdeckt
 
     // Beginn der Woche (Montag 0:00 Ortszeit) zu einem Zeitpunkt in ms
     function weekStart(ms) {
@@ -26,13 +26,38 @@
 
     // Runden den Aktivitäten zuordnen: inside = Map(Aktivität -> Runden), orphans = Runden ohne Aktivität
     // (zählen zusätzlich, z. B. eine eben beendete Fahrt, deren Aktivität noch fehlt)
+    // Zur Aktivität mit der größten zeitlichen Überdeckung der Runde [start, start + time]; ohne Überdeckung
+    // zu einer, in der sie beginnt (1 min Spielraum). Gleiche Regel wie assignLaps() in src/activities.mjs.
+    function actOf(acts, r) {
+        const end = r.start + (r.time || 0) * 1000;
+        let best = null, bo = 0;
+        for (const x of acts) {
+            const o = Math.min(end, x.end) - Math.max(r.start, x.start);
+            if (o > bo) { bo = o; best = x; }
+        }
+        return best || acts.find(x => r.start >= x.start - TOL && r.start <= x.end + TOL) || null;
+    }
     function assign(rides, acts) {
         const inside = new Map((acts || []).map(a => [a, []])), orphans = [];
         for (const r of rides) {
-            const a = (acts || []).find(x => r.start >= x.start - TOL && r.start <= x.end + TOL);
+            const a = actOf(acts || [], r);
             if (a) inside.get(a).push(r); else orphans.push(r);
         }
         return {inside, orphans};
+    }
+    // Aktivitäten ohne den Anteil der Runden laps (Kopien): für den Weltfilter, bei dem Climb Portal ganz
+    // herausfällt. Strecke, Zeit, Höhenmeter und Zonen abgezogen (nie negativ); bleibt keine Strecke, fällt sie weg.
+    function without(acts, laps) {
+        const {inside} = assign(laps, acts);
+        const out = [];
+        for (const [a, ls] of inside) {
+            if (!ls.length) { out.push(a); continue; }
+            const sub = k => Math.max(0, (a[k] || 0) - ls.reduce((s, r) => s + (r[k] || 0), 0));
+            const zones = Array.isArray(a.zones) ? a.zones.map((z, i) => Math.max(0, z - ls.reduce((s, r) => s + (r.zones?.[i] || 0), 0))) : a.zones;
+            const b = {...a, dist: sub('dist'), time: sub('time'), ascent: sub('ascent'), zones};
+            if (b.dist > 0) out.push(b);
+        }
+        return out;
     }
 
     // Summen: Zeit (s), Strecke (m), Höhenmeter, Zahl der Fahrten (Aktivitäten plus Runden ohne Aktivität),
@@ -143,5 +168,5 @@
         return [...by.values()].sort((a, b) => b.time - a.time || b.count - a.count).slice(0, n);
     }
 
-    g.zkUebersicht = {GROUPS, WGROUPS, weekStart, nextWeek, assign, totals, weeks, weekSum, thisWeek, bests, zones, recent, top};
+    g.zkUebersicht = {GROUPS, WGROUPS, weekStart, nextWeek, assign, without, totals, weeks, weekSum, thisWeek, bests, zones, recent, top};
 })(typeof window !== 'undefined' ? window : globalThis);

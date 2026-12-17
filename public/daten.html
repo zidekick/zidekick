@@ -1021,10 +1021,12 @@ function ovList() {
     const wf = activeWorld();
     return (ovRides || []).filter(r => wf == null || (r.group !== 'portal' && r.world === wf));
 }
-// Aktivitäten nach dem Weltfilter; ohne bekannte Welt fallen sie bei gewähltem Filter heraus
+// Aktivitäten nach dem Weltfilter; ohne bekannte Welt fallen sie bei gewähltem Filter heraus. Climb Portal
+// fällt beim Filter ganz heraus: auch sein Anteil an der Aktivität (sonst stünde er grau als „ohne Route“ da)
 function ovActList() {
     const wf = activeWorld();
-    return ovActs.filter(a => wf == null || a.world === wf);
+    if (wf == null) return ovActs;
+    return U.without(ovActs.filter(a => a.world === wf), (ovRides || []).filter(r => r.group === 'portal'));
 }
 function drawOverview() {
     const list = ovList(), acts = ovActList();

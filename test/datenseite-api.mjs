@@ -145,6 +145,22 @@ const U = ctx.zkUebersicht;
     const ZA = U.zones(R, A);
     check(ZA.total === 2 * 7200 && ZA.missing === 2 && ZA.ftp === 250, 'Zonen aus Aktivitäten, ohne Zonen nicht mitgezählt (missing), FTP der neuesten Fahrt', JSON.stringify(ZA));
     check(U.thisWeek(WA).d === 100000, 'diese Woche aus den Aktivitäten');
+    // Runde am Beginn einer Aktivität, die kurz (30 s) nach der vorigen beginnt: gehört zur neuen (größte Überdeckung)
+    {
+        const a1 = act(at(2026, 4, 7, 11), {end: at(2026, 4, 7, 11) + 600000}), a2 = act(at(2026, 4, 7, 11) + 630000, {end: at(2026, 4, 7, 13)});
+        const lap = ride(at(2026, 4, 7, 11) + 630000, {time: 900});
+        const {inside} = U.assign([lap], [a1, a2]);
+        check(inside.get(a2).length === 1 && inside.get(a1).length === 0, 'Seite: Runde nach größter Überdeckung zugeordnet');
+    }
+    // Weltfilter: Climb-Portal-Runden fallen ganz heraus, auch ihr Anteil an der Aktivität (nicht grau „ohne Route“)
+    {
+        const pa = act(at(2026, 4, 7, 11), {dist: 50000, time: 6000, ascent: 1500, zones: [600, 600, 600, 600, 600, 600]});
+        const pl = ride(at(2026, 4, 7, 12), {group: 'portal', key: 'portal:1', dist: 12000, time: 2400, ascent: 1000, zones: [0, 0, 600, 600, 600, 600]});
+        const [rest] = U.without([pa], [pl]);
+        check(rest && rest.dist === 38000 && rest.time === 3600 && rest.ascent === 500 && rest.zones.join() === '600,600,0,0,0,0' && pa.dist === 50000,
+            'without: Portal-Anteil von der Aktivität abgezogen (Kopie, Zonen mit)', JSON.stringify(rest));
+        check(U.without([act(at(2026, 4, 7, 11), {dist: 10000})], [ride(at(2026, 4, 7, 12), {group: 'portal', dist: 12000})]).length === 0, 'without: reine Portal-Fahrt fällt ganz heraus');
+    }
     // Runden länger als ihre Aktivität (volle Rundenlänge, Zeit mit Stillstand): anteilig gekürzt, Woche = Aktivität
     const WL = U.weeks([ride(at(2026, 4, 7, 12), {dist: 30000, time: 5000}), ride(at(2026, 4, 7, 13), {dist: 30000, time: 1000})], at(2026, 4, 9),
         [act(at(2026, 4, 7, 11), {dist: 58000, time: 5400, ascent: 1000, end: at(2026, 4, 7, 14)})]);
@@ -283,6 +299,7 @@ try {
             check(html.includes(`id="${id}"`), `Datenseite: Element #${id}`);
         check(/data-m="d" aria-pressed="true"/.test(html) && html.includes('aria-pressed="false" data-t="Stunden|Hours"'), 'Datenseite: Umschalter km/Stunden/Höhenmeter mit aria-pressed');
         check(!html.includes('class="totring"') && !html.includes("tx('Gesamt', 'Total')"), 'Datenseite: alter Gesamt-Ring in der Seitenleiste entfällt');
+        check(/function ovActList\(\)[\s\S]{0,400}U\.without\(/.test(html), 'Datenseite: Weltfilter zieht Climb-Portal-Runden von den Aktivitäten ab');
         check(html.includes('data-t="Gesamt|Total"') && !html.includes('Seit Beginn der Mitschrift'), 'Datenseite: Kachel „Gesamt“ statt „Seit Beginn der Mitschrift“');
         check(html.includes('#weeks .bar-none') && html.includes("none: tx('ohne Route', 'no route')") && html.includes('U.weeks(list, Date.now(), acts)') && html.includes('id="zMissing"'),
             'Datenseite: Wochen mit grauer Gruppe „ohne Route“ aus den Aktivitäten, Hinweis auf Fahrten ohne Zonen');
@@ -296,6 +313,7 @@ try {
         check(ownBox.length > 0 && !ownBox.includes('/daten') && !ctl.includes('Daten öffnen ›'), 'Steuerung: kein „Daten öffnen ›“ mehr in Meine Routen');
         check(box.includes('<h3 data-t="Meine Fahrten|My rides">') && /class="btn primary"[^>]*href="\/daten"[^>]*target="zidekick-daten"/.test(box) && box.includes('id="dataLine"'),
             'Steuerung: eigener Bereich „Meine Fahrten“ mit Knopf zur Datenseite', box.slice(0, 300));
+        check(/let themeClickAt = 0/.test(ctl) && /Date\.now\(\) - themeClickAt/.test(ctl), 'Steuerung: Darstellung nach Klick nicht vom alten Status zurückgesetzt');
         check(box.includes('<svg id="dataWeeks"') && ctl.includes("drawDataWeeks(Array.isArray(d.weeks)") && ctl.includes("svg.setAttribute('aria-label'") && ctl.includes('#dataWeeks .b.cur { fill: var(--todo); }'),
             'Steuerung: Mini-Balken km je Woche neben „Daten öffnen“, aktuelle Woche orange, mit aria-label');
         check(ctl.indexOf('id="dataOpenBox"') > ctl.indexOf('id="ownBox"') && ctl.indexOf('id="dataOpenBox"') < ctl.indexOf('data-t="Einstellungen|Settings"'), 'Steuerung: Meine Fahrten direkt unter Meine Routen, noch in Losfahren');

@@ -80,7 +80,7 @@ const present = sec => sec.some(v => v != null && v > 0);
 
 // Lesepuffer der FIT-Dateien für einen Lauf von updateArchive
 function fitCache(zwiftDataDir) {
-    const files = zwiftDataDir ? fitFiles(zwiftDataDir) : [];
+    const files = (zwiftDataDir && fitFiles(zwiftDataDir)) || [];
     const parsed = new Map();
     const load = f => {
         if (!parsed.has(f.file)) {

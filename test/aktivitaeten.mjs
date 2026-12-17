@@ -127,6 +127,61 @@ try {
         check(l.length === 1 && l[0].source === 'fit' && l[0].world === 1, 'nach der Fahrt: genau eine Aktivität aus der FIT-Datei', JSON.stringify(l));
     }
 
+    // --- Pause über 10 min in einer Zwift-Aktivität (nur Mitschrift): eine Fahrt, nicht doppelt ---
+    {
+        const d = tmp(); dirs.push(d);
+        const t0 = Date.now() - 5 * 60 * MIN;
+        // 36 km / 3600 s: 1800 s fahren, 20 min Pause (Zähler stehen), weiter ab 18 km / 1800 s
+        const p1 = rideRows(t0, 1800), p2 = rideRows(t0 + 1800 * 1000 + 20 * MIN, 1800, {d0: 18000, s0: 1800});
+        fs.writeFileSync(path.join(d, 'fahrt.jsonl'), jsonl([...p1, ...p2]));
+        res = await updateArchive({dataDir: d, zwiftDataDir: null, ownRoutes: [], defaults: {}});
+        let l = listActivities(d);
+        check(l.length === 1 && near(l[0]?.dist, 36000, 1) && l[0]?.time === 3600, 'Pause über 10 min: eine Aktivität 36 km / 3600 s', JSON.stringify(l.map(a => [a.dist, a.time])));
+        // ZIDEKICK mitten in der Fahrt neu gestartet: zweiter Teil kommt in einem späteren Lauf dazu
+        const d2 = tmp(); dirs.push(d2);
+        fs.writeFileSync(path.join(d2, 'fahrt.jsonl'), jsonl(p1));
+        await updateArchive({dataDir: d2, zwiftDataDir: null, ownRoutes: [], defaults: {}, now: p1.at(-1).t + 15 * MIN});
+        fs.appendFileSync(path.join(d2, 'fahrt.jsonl'), jsonl(p2));
+        await updateArchive({dataDir: d2, zwiftDataDir: null, ownRoutes: [], defaults: {}});
+        l = listActivities(d2);
+        check(l.length === 1 && near(l[0]?.dist, 36000, 1) && l[0]?.time === 3600, 'Neustart mitten in der Fahrt (späterer Lauf): eine Aktivität 36 km', JSON.stringify(l.map(a => [a.dist, a.time])));
+        // echte neue Aktivität nach der Pause (Zähler bei 0): zwei Fahrten
+        const d3 = tmp(); dirs.push(d3);
+        fs.writeFileSync(path.join(d3, 'fahrt.jsonl'), jsonl([...p1, ...rideRows(t0 + 1800 * 1000 + 20 * MIN, 600)]));
+        await updateArchive({dataDir: d3, zwiftDataDir: null, ownRoutes: [], defaults: {}});
+        check(listActivities(d3).length === 2, 'nach der Pause neue Zwift-Aktivität (Zähler 0): zwei Fahrten', JSON.stringify(listActivities(d3).map(a => a.dist)));
+    }
+
+    // --- Zwift-Ordner fehlt oder Activities nicht lesbar: FIT-Fahrten bleiben; gelöschte FIT-Dateien auch ---
+    {
+        const d = tmp(), z = tmp(); dirs.push(d, z);
+        const t0 = Date.now() - 6 * 24 * 60 * MIN;
+        writeFit(z, 'alt1.fit', t0, fitRecs(t0, 1200));
+        writeFit(z, 'alt2.fit', t0 + 60 * MIN, fitRecs(t0 + 60 * MIN, 1200));
+        await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: [], defaults: {ftp: 250}});
+        const ids = () => listActivities(d).map(a => a.id).join();
+        check(ids() === 'fit:alt1.fit,fit:alt2.fit', 'Ausgang: zwei FIT-Fahrten', ids());
+        await updateArchive({dataDir: d, zwiftDataDir: null, ownRoutes: [], defaults: {ftp: 250}});
+        check(ids() === 'fit:alt1.fit,fit:alt2.fit', 'kein Zwift-Ordner: FIT-Fahrten bleiben', ids());
+        await updateArchive({dataDir: d, zwiftDataDir: path.join(z, 'gibtsnicht'), ownRoutes: [], defaults: {ftp: 250}, rebuild: true});
+        check(ids() === 'fit:alt1.fit,fit:alt2.fit', 'Ordner fehlt, Neuaufbau: FIT-Fahrten bleiben', ids());
+        res = await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: [], defaults: {ftp: 250}});
+        check(res.activities?.fitRead === 0, 'Ordner wieder da: Zwischenspeicher erhalten, nichts neu gelesen', JSON.stringify(res.activities));
+        fs.rmSync(path.join(z, 'Activities', 'alt1.fit'));
+        await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: [], defaults: {ftp: 250}});
+        check(ids() === 'fit:alt1.fit,fit:alt2.fit', 'gelöschte FIT-Datei: ihre Fahrt bleibt', ids());
+        await updateArchive({dataDir: d, zwiftDataDir: z, ownRoutes: [], defaults: {ftp: 200}, rebuild: true});
+        check(ids() === 'fit:alt1.fit,fit:alt2.fit', 'gelöschte FIT-Datei, Neuaufbau: Fahrt bleibt', ids());
+    }
+
+    // --- Runde am Beginn einer Aktivität kurz nach der vorigen: gehört zur neuen ---
+    {
+        const A = [{start: 0, end: 600000, time: 600, dist: 5000}, {start: 630000, end: 2400000, time: 1700, dist: 15000}];
+        const lap = {start: 630000, time: 900, dist: 8000};
+        const {inside} = assignLaps(A, [lap]);
+        check(inside.get(A[1]).length === 1 && inside.get(A[0]).length === 0, 'Runde nach größter Überdeckung zugeordnet');
+    }
+
     // --- Summen und Wochen für /api/daten: Aktivitäten plus Runden ohne Aktivität ---
     {
         const at = (y, m, dd, h = 12) => new Date(y, m - 1, dd, h).getTime();

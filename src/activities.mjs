@@ -91,12 +91,14 @@ export function fitSummary(fit) {
 const fitZones = (fit, ftp) => zonesOf((fit?.records || []).map(r => [r.t, r.power ?? 0]), ftp);
 
 // Mitschrift-Sitzungen als Aktivitäten. add(row) in Dateireihenfolge, done(now) liefert die Liste.
-// Eine Sitzung endet bei einer Pause über 10 min oder wenn Zwifts Zähler (distance, time) zurückspringt
-// (neue Zwift-Aktivität). Zeilen mit altem Messzeitpunkt (Zwift liefert manchmal einen früheren Stand
-// erneut) zählen nicht. Die letzte Sitzung ist offen, solange ihre letzte Zeile keine 10 min alt ist.
+// Eine neue Aktivität beginnt, wenn Zwifts Zähler (distance, time) zurückspringen. Eine Pause über 10 min
+// allein trennt nicht (Zwift-Aktivität mit Pause, ZIDEKICK neu gestartet): nach der Pause nur, wenn die
+// Zähler zurückspringen, die Welt (courseId) wechselt oder es keine Zähler gibt. Zeilen mit altem
+// Messzeitpunkt (Zwift liefert manchmal einen früheren Stand erneut) zählen nicht. Die letzte Aktivität
+// ist offen, solange ihre letzte Zeile keine 10 min alt ist.
 export function logCollector() {
     const out = [];
-    let cur = null, prevT = null, prevTime = null;
+    let cur = null, prevT = null, prevTime = null, gap = false;
     const close = () => { cur = null; };
     return {
         add(row) {
@@ -104,12 +106,14 @@ export function logCollector() {
             const time = timeOf(row);
             if (!Number.isFinite(time)) return;
             const t = Number.isFinite(row.t) ? row.t : time;
-            if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) close();
+            if (prevT != null && (t - prevT > SESSION_GAP || time - prevTime > SESSION_GAP)) gap = true;
             prevT = t; prevTime = time;
             const s = row.state;
             if (!s || (cur && time <= cur.last)) return;
-            const d = num(s.distance), tm = num(s.time);
+            const d = num(s.distance), tm = num(s.time), course = num(s.courseId);
             if (cur && ((d != null && cur.d != null && d < cur.d - BACK) || (tm != null && cur.tm != null && tm < cur.tm - 5))) close();
+            if (cur && gap && ((d == null && tm == null) || (course != null && cur.course != null && course !== cur.course))) close();
+            gap = false;
             if (!cur) { cur = {first: time, last: time, t0: tm, d: null, tm: null, climb: null, power: [], ftp: null, kg: null, courses: new Map(), lastT: t}; out.push(cur); }
             cur.last = time; cur.lastT = t;
             if (d != null) cur.d = d;
@@ -120,8 +124,7 @@ export function logCollector() {
             if (p != null) cur.power.push([time, p]);
             if (num(row.athlete?.ftp) > 0) cur.ftp = row.athlete.ftp;
             if (num(row.athlete?.kg) > 0) cur.kg = row.athlete.kg;
-            const course = num(s.courseId);
-            if (course != null) cur.courses.set(course, (cur.courses.get(course) || 0) + 1);
+            if (course != null) { cur.courses.set(course, (cur.courses.get(course) || 0) + 1); cur.course = course; }
         },
         // Aktivitäten (ohne zu kurze); open: die letzte Sitzung läuft womöglich noch
         done(now = Date.now(), defaults = {}) {
@@ -161,29 +164,34 @@ export async function updateActivities({dataDir, zwiftDataDir, logActs = [], rea
     const file = path.join(dataDir, 'fahrten', FILE);
     const old = loadActivities(dataDir);
     const keep = (old?.log || []).filter(a => readFrom != null && a.end < readFrom);
-    const log = (readFrom == null ? old?.log || [] : [...keep, ...logActs]).sort((a, b) => a.start - b.start);
+    const log = joinLog(readFrom == null ? old?.log || [] : [...keep, ...logActs]);
     // FTP, Gewicht und Welt einer FIT-Fahrt aus der überlappenden Mitschrift, sonst Vorgabe
     const logFor = a => log.find(l => overlap(a, l) >= OVERLAP) || null;
     const ftpFor = a => { const l = logFor(a); return l?.ftpFrom === 'fahrt' ? l.ftp : num(defaults.ftp) ?? null; };
-    const cache = rebuild ? {} : old?.fit || {};
-    const fit = {};
+    // FIT-Dateien: Ordner fehlt oder ist nicht lesbar: Zwischenspeicher unverändert (nichts geht verloren).
+    // Sonst bleiben auch Fahrten gelöschter oder unlesbarer Dateien erhalten (Geschichte wie im Runden-Archiv);
+    // rebuild rechnet nur die vorhandenen Dateien neu.
+    const cache = old?.fit || {};
+    const files = zwiftDataDir ? fitFiles(zwiftDataDir) : null;
+    const fit = files ? {} : {...cache};
     let fitRead = 0, n = 0;
-    for (const f of zwiftDataDir ? fitFiles(zwiftDataDir) : []) {
+    for (const f of files || []) {
         const name = path.basename(f.file);
+        const c = cache[name];
         if (IN_PROGRESS.test(name) && now - f.mtime <= SESSION_GAP) continue;   // Fahrt läuft noch
         let size = null;
         try { size = fs.statSync(f.file).size; } catch { continue; }
-        const c = cache[name];
-        if (c && c.mtime === f.mtime && c.size === size && (!c.a || c.ftp === ftpFor(c.a))) { fit[name] = c; continue; }
+        if (!rebuild && c && c.mtime === f.mtime && c.size === size && (!c.a || c.ftp === ftpFor(c.a))) { fit[name] = c; continue; }
         let parsed = null;
         try { parsed = readFit(fs.readFileSync(f.file)); } catch { /* kaputte oder leere Datei */ }
         fitRead++;
         const a = fitSummary(parsed);
         const ok = a && a.time >= MIN_TIME && a.dist >= MIN_DIST;
         const ftp = ok ? ftpFor(a) : null;
-        fit[name] = {mtime: f.mtime, size, ftp, a: ok ? {...a, zones: fitZones(parsed, ftp)} : null};
+        fit[name] = !parsed && c?.a ? c : {mtime: f.mtime, size, ftp, a: ok ? {...a, zones: fitZones(parsed, ftp)} : null};
         if (++n % yieldEvery === 0) await tick();
     }
+    if (files) for (const [name, c] of Object.entries(cache)) if (!(name in fit) && c?.a) fit[name] = c;   // Datei weg: Fahrt bleibt
     const list = merge(fit, log, defaults);
     fs.mkdirSync(path.dirname(file), {recursive: true});
     const txt = JSON.stringify({v: ACTIVITY_VERSION, log, fit, list});
@@ -191,6 +199,21 @@ export async function updateActivities({dataDir, zwiftDataDir, logActs = [], rea
     try { before = fs.readFileSync(file, 'utf8'); } catch { /* neu */ }
     if (before !== txt) { fs.writeFileSync(file + '.tmp', txt); fs.renameSync(file + '.tmp', file); }
     return {count: list.length, fitRead};
+}
+
+// Mitschrift-Aktivitäten, die sich zeitlich überschneiden, sind dieselbe Zwift-Aktivität (in zwei Läufen
+// gelesen, z. B. nach einem Neustart von ZIDEKICK mitten in der Fahrt): zusammenführen. Zeit, Strecke und
+// Höhenmeter vom Teil mit den höheren Zählern (Zwift zählt ab Fahrtbeginn), Zonen beider Teile addiert.
+function joinLog(list) {
+    const out = [];
+    for (const a of [...list].sort((x, y) => x.start - y.start)) {
+        const p = out.at(-1);
+        if (!p || a.start >= p.end) { out.push({...a}); continue; }
+        const base = a.dist > p.dist ? a : p;
+        const zones = p.zones && a.zones ? p.zones.map((z, i) => z + (a.zones[i] || 0)) : p.zones || a.zones;
+        out[out.length - 1] = {...base, id: p.id, start: Math.min(p.start, a.start), end: Math.max(p.end, a.end), from: p.from, zones};
+    }
+    return out;
 }
 
 // FIT-Fahrten und Mitschrift-Sitzungen zu einer Liste: zwei FIT-Dateien derselben Fahrt (Zwifts Kopie der
@@ -218,13 +241,23 @@ function merge(fit, log, defaults) {
     return out.sort((a, b) => a.start - b.start);
 }
 
-// Runden (Archivsätze) den Aktivitäten zuordnen: Runde beginnt in [start, end] der Aktivität (1 min Spielraum).
-// Liefert {inside: Map(Aktivität -> Runden), orphans: Runden ohne Aktivität}
+// Runden (Archivsätze) den Aktivitäten zuordnen: die Aktivität mit der größten zeitlichen Überdeckung der
+// Runde [start, start + time]; ohne Überdeckung eine, in der die Runde beginnt (1 min Spielraum).
+// Gleiche Regel wie assign() in public/uebersicht.js. Liefert {inside: Map(Aktivität -> Runden), orphans}
 const TOL = 60 * 1000;
+export function lapActivity(acts, r) {
+    const end = r.start + (r.time || 0) * 1000;
+    let best = null, bo = 0;
+    for (const x of acts) {
+        const o = Math.min(end, x.end) - Math.max(r.start, x.start);
+        if (o > bo) { bo = o; best = x; }
+    }
+    return best || acts.find(x => r.start >= x.start - TOL && r.start <= x.end + TOL) || null;
+}
 export function assignLaps(acts, laps) {
     const inside = new Map(acts.map(a => [a, []])), orphans = [];
     for (const r of laps) {
-        const a = acts.find(x => r.start >= x.start - TOL && r.start <= x.end + TOL);
+        const a = lapActivity(acts, r);
         if (a) inside.get(a).push(r); else orphans.push(r);
     }
     return {inside, orphans};

@@ -85,11 +85,12 @@ export function readFit(buf) {
     return {start: sessionStart ?? records[0].t, records};
 }
 
-// Alle *.fit im Ordner „Activities“ des Zwift-Datenordners, mit Änderungszeit (ms)
+// Alle *.fit im Ordner „Activities“ des Zwift-Datenordners, mit Änderungszeit (ms);
+// null, wenn der Ordner fehlt oder nicht lesbar ist (nicht dasselbe wie „keine Dateien“)
 export function fitFiles(zwiftDataDir) {
     const dir = path.join(zwiftDataDir, 'Activities');
     let names;
-    try { names = fs.readdirSync(dir); } catch { return []; }
+    try { names = fs.readdirSync(dir); } catch { return null; }
     const out = [];
     for (const n of names) {
         if (!/\.fit$/i.test(n)) continue;

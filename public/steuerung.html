@@ -396,6 +396,7 @@ $('appName').textContent = document.title;
 // Darstellung hell/dunkel: Das CSS färbt die Seite nach <html data-theme>; hier nur umschalten (sofort nach
 // dem Klick und wenn ein anderes Gerät sie ändert) und die Statusleiste des Handys mitfärben
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
+let themeClickAt = 0;   // Zeitpunkt des letzten Klicks auf Hell/Dunkel/Wie Gerät
 function applyTheme(theme) {
     const root = document.documentElement;
     if (theme) root.dataset.theme = theme;
@@ -427,8 +428,11 @@ function show(s) {
     $('remoteHint').hidden = local;
     for (const b of document.querySelectorAll('[data-sport]')) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.sport === s.sport));
     if (s.lang) $('langSel').value = s.lang;
-    for (const b of document.querySelectorAll('button[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === (s.theme || 'light')));
-    if (s.theme && s.theme !== document.documentElement.dataset.theme) applyTheme(s.theme);
+    // Kurz nach einem Klick kann noch ein älterer Status kommen: Darstellung dann nicht zurückschalten
+    if (Date.now() - themeClickAt > 2000) {
+        for (const b of document.querySelectorAll('button[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === (s.theme || 'light')));
+        if (s.theme && s.theme !== document.documentElement.dataset.theme) applyTheme(s.theme);
+    }
     if (s.hud) showHud(s.hud);
 }
 
@@ -548,6 +552,7 @@ $('langSel').addEventListener('change', () => post('/api/settings', {lang: $('la
 for (const b of document.querySelectorAll('button[data-theme]')) b.addEventListener('click', () => {
     // Sofort umschalten, nicht erst auf die Meldung des Servers warten
     applyTheme(b.dataset.theme);
+    themeClickAt = Date.now();
     for (const x of document.querySelectorAll('button[data-theme]')) x.setAttribute('aria-pressed', String(x === b));
     post('/api/settings', {theme: b.dataset.theme}).then(({j}) => { if (j.theme && j.theme !== b.dataset.theme) applyTheme(j.theme); }).catch(() => {});
 });
