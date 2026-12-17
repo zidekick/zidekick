@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.8.1
+## 0.8.1 – 2026-12-17
 
 - Steuerung und Routenplaner folgen jetzt auch der Darstellung hell/dunkel/wie Gerät. Die Kartenfläche im
   Planer bleibt unverändert; dunkel werden Leisten, Listen, Knöpfe und Höhenprofil. Die Einstellung in der
@@ -25,6 +25,7 @@ Vorschlag: 0.8.1
   anderen gestrichelt, Gang als Treppe. Darunter eine Legende mit Linienart und Spanne je Wert, der Hinweis nennt alle Werte.
 - Datenseite und Steuerung: Die Wochenbalken „Diese Woche“ zeigen Wochenbeginn, km je Woche und „Ø … km“ an der Linie.
 - Datenseite: Abgebrochene Runden (auf einer Route gefahren, aber keine volle Runde) stehen in „Je Woche“ heller und schraffiert in der Farbe ihrer Routengruppe statt grau.
+- Datenseite: Kein doppelter Punkt mehr im Hinweis unter dem Profil („Fahrt vom 15.12.“).
 
 ## 0.8.0 – 2026-12-16
 
