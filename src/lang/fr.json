@@ -461,15 +461,12 @@
  "Übersicht nicht verfügbar.": "Vue d’ensemble indisponible.",
  "Keine Fahrten in dieser Auswahl.": "Aucune sortie dans cette sélection.",
  "1 Fahrt": "1 sortie",
- "auf 1 Route": "sur 1 parcours",
- "auf {n} Routen": "sur {n} parcours",
  "seit {d}": "depuis le {d}",
  "zum Wochenschnitt ({avg})": "par rapport à la moyenne hebdomadaire ({avg})",
  "Längste Fahrt": "Sortie la plus longue",
  "Woche ab {d}": "Semaine du {d}",
  "Je Woche": "Par semaine",
  "Keine Zeit in Zonen: Dafür braucht es Leistungsdaten und eine FTP.": "Pas de temps par zone : il faut des données de puissance et une FTP.",
- "Seit Beginn der Mitschrift": "Depuis le début de l’enregistrement",
  "Diese Woche": "Cette semaine",
  "Bestwerte": "Records",
  "Klick öffnet die Fahrt": "Un clic ouvre la sortie",
@@ -480,5 +477,10 @@
  "Meistgefahren": "Les plus roulés",
  "Noch keine abgeschlossenen Fahrten.": "Aucune sortie terminée pour l’instant.",
  "Meine Fahrten": "Mes sorties",
- "Daten öffnen": "Ouvrir les données"
+ "Daten öffnen": "Ouvrir les données",
+ "ohne Route": "sans parcours",
+ "davon {n} auf erkannten Routen": "dont {n} sur des parcours reconnus",
+ "1 Fahrt ohne Leistung oder FTP nicht enthalten.": "1 sortie sans puissance ni FTP non comprise.",
+ "{n} Fahrten ohne Leistung oder FTP nicht enthalten.": "{n} sorties sans puissance ni FTP non comprises.",
+ "Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km": "Kilomètres par semaine, {n} dernières semaines ; cette semaine {km} km"
 }

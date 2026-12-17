@@ -461,6 +461,11 @@ and Zwift routes of one world.
 An overview comes first: total time, distance and climbing, this week, best values (a click opens the
 ride), weekly bars, time in zones, and the most recently and most often ridden routes. Partial laps
 count everywhere, best values included. Light or dark follows the map setting.
+Totals, "this week", the weekly bars and time in zones cover all Zwift rides from Zwift's FIT files
+(`Activities` folder), including those before recording began, with the ride to the route, stretches
+between two routes and free riding; that part shows grey as "no route" in the weekly bars. Best values,
+"recently ridden" and "most ridden" come from the route rides. In the control panel small bars next to
+"Open data" show the km of the last 8 weeks.
 
 Each ride shows average, NP, IF, maximum and the best 5 s, 1 min, 5 min and 20 min (with W/kg), power
 zones as rings, an elevation profile with speed, power, heart rate, cadence and gear, a zone band and a

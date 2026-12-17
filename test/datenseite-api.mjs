@@ -122,6 +122,34 @@ const U = ctx.zkUebersicht;
     const top = U.top(R, 6);
     check(top.length === 2 && top[0].routeKey === 'own:a' && top[0].count === 2 && top[0].time === 5400, 'Meistgefahren nach Zeit je Route', JSON.stringify(top));
     check(U.recent(R, 2).map(r => r.start).join() === [R[2].start, R[1].start].join(), 'Zuletzt gefahren: neueste zuerst');
+
+    // Mit ganzen Zwift-Aktivitäten: Rest außerhalb der Runden als „ohne Route“, Summe je Woche = Aktivitäten
+    const act = (start, o = {}) => ({id: 'fit:' + start, start, end: start + (o.time ?? 7200) * 1000, time: 7200, dist: 70000, ascent: 800, world: 1,
+        zones: [1000, 2000, 2000, 1000, 800, 400], source: 'fit', ftp: 270, kg: 75, ...o});
+    const A = [act(at(2026, 3, 24, 11)), act(at(2026, 4, 7, 11), {dist: 40000, time: 4000, ascent: 300, zones: null}),
+        act(at(2026, 4, 8, 11), {dist: 60000, time: 3000, ascent: 150, world: 4, end: at(2026, 4, 8, 13)}), act(at(2026, 2, 10, 9), {dist: 25000, time: 3600, ascent: 200, world: null, zones: null})];
+    const WA = U.weeks(R, at(2026, 4, 9), A);
+    check(WA.length === 9 && WA[0].start === at(2026, 2, 9, 0), 'Wochen ab der ersten Aktivität (vor der Mitschrift), leere dazwischen', String(WA.length));
+    const wsum = w => U.WGROUPS.reduce((x, g) => x + w[g].d, 0);
+    check(U.WGROUPS.join() === 'own,zwift,portal,none' && WA.every(w => 'none' in w), 'Gruppe „none“ (ohne Route) in jeder Woche');
+    check(WA[0].none.d === 25000 && WA[0].own.d === 0, 'alte Fahrt ohne Mitschrift: ganz „ohne Route“', JSON.stringify(WA[0]));
+    check(WA[6].own.d === 30000 && WA[6].none.d === 40000 && wsum(WA[6]) === 70000, 'Woche mit Runde: Runde in ihrer Gruppe, Rest (Anfahrt usw.) ohne Route', JSON.stringify(WA[6]));
+    check(wsum(WA[8]) === 100000 && WA[8].zwift.d === 30000 && WA[8].own.d === 50000 && WA[8].none.d === 20000, 'Summe je Woche = Summe der Aktivitäten', JSON.stringify(WA[8]));
+    check(WA[8].none.t === 4000 - 3600 + 0 + Math.max(0, 3000 - 1800) && WA[8].none.a === 0 + 50, 'Zeit und Höhenmeter: Rest je Aktivität, nie negativ', JSON.stringify(WA[8].none));
+    const orphan = ride(at(2026, 4, 9, 18), {key: 'own:c', name: 'C'});
+    const WO = U.weeks([...R, orphan], at(2026, 4, 9), A);
+    check(wsum(WO[8]) === 130000 && WO[8].own.d === 80000, 'Runde ohne Aktivität zählt zusätzlich', JSON.stringify(WO[8]));
+    const TA = U.totals([...R, orphan], A);
+    check(TA.rides === 5 && TA.onRoutes === 4 && TA.dist === 225000 && TA.time === 7200 + 4000 + 3000 + 3600 + 3600 && TA.first === A[3].start,
+        'Summen aus Aktivitäten (plus Runde ohne Aktivität), davon auf erkannten Routen', JSON.stringify(TA));
+    const ZA = U.zones(R, A);
+    check(ZA.total === 2 * 7200 && ZA.missing === 2 && ZA.ftp === 250, 'Zonen aus Aktivitäten, ohne Zonen nicht mitgezählt (missing), FTP der neuesten Fahrt', JSON.stringify(ZA));
+    check(U.thisWeek(WA).d === 100000, 'diese Woche aus den Aktivitäten');
+    // Runden länger als ihre Aktivität (volle Rundenlänge, Zeit mit Stillstand): anteilig gekürzt, Woche = Aktivität
+    const WL = U.weeks([ride(at(2026, 4, 7, 12), {dist: 30000, time: 5000}), ride(at(2026, 4, 7, 13), {dist: 30000, time: 1000})], at(2026, 4, 9),
+        [act(at(2026, 4, 7, 11), {dist: 58000, time: 5400, ascent: 1000, end: at(2026, 4, 7, 14)})]);
+    check(Math.abs(U.weekSum(WL[0], 'd') - 58000) < 1e-6 && WL[0].none.d === 0 && Math.abs(WL[0].own.d - 58000) < 1e-6, 'Runden länger als Aktivität: Strecke gekürzt, Summe = Aktivität', JSON.stringify(WL[0]));
+    check(Math.abs(U.weekSum(WL[0], 't') - 5400) < 1e-6 && WL[0].none.a === 400, 'Zeit gekürzt, Höhenmeter-Rest ohne Route', JSON.stringify(WL[0]));
 }
 
 try {
@@ -146,10 +174,13 @@ try {
     check(d.worlds?.[1] === 'Watopia' && d.worlds?.[4] === 'New York' && Object.keys(d.worlds || {}).length === 2, 'Namen der vorkommenden Welten', JSON.stringify(d.worlds));
     check(d.routes?.length === 3, 'genau drei Routen', String(d.routes?.length));
     check(d.routes?.every(r => !('rides' in r) && !('km' in r)), 'Liste ohne Fahrtwerte');
-    check(Math.abs(d.totals?.time - 4.75 * 240) <= 10 && Math.abs(d.totals?.dist - 9500) <= 1, 'Gesamtwerte: 4 Runden und 75 % einer Runde', JSON.stringify(d.totals));
+    // Gesamtwerte aus den ganzen Fahrten (Zwifts Zähler): die Teilrunde zählt ab Zählerstand 0, also volle 2 km
+    check(Math.abs(d.totals?.time - 4.75 * 240) <= 10 && Math.abs(d.totals?.dist - 10000) <= 1, 'Gesamtwerte aus den Aktivitäten (4 Sitzungen, Zwifts Zähler)', JSON.stringify(d.totals));
     check(Array.isArray(d.totals?.zones) && d.totals.zones.length === 6 && d.totals.zones.every(z => z === 0), 'ohne FTP: Zonen leer', JSON.stringify(d.totals?.zones));
     check(d.olderRides?.ftp === null && d.olderRides?.kg === null, 'Vorgabe ältere Fahrten ohne Profil: leer', JSON.stringify(d.olderRides));
-    check(d.totals?.rides === 5 && d.totals?.first > 0, 'Gesamtwerte: Zahl der Fahrten und Beginn der ersten', JSON.stringify(d.totals));
+    check(d.totals?.rides === 4 && d.totals?.first === s1[0].state.measuredAt, 'Gesamtwerte: Zahl der Aktivitäten und Beginn der ersten', JSON.stringify(d.totals));
+    check(Array.isArray(d.weeks) && d.weeks.length === 8 && d.weeks.every(w => w.start > 0 && typeof w.km === 'number'), 'weeks: 8 Wochen mit km', JSON.stringify(d.weeks));
+    check(Math.abs(d.weeks.reduce((a, w) => a + w.km, 0) - 10) < 0.05 && new Date(d.weeks.at(-1).start).getDay() === 1, 'weeks: alle km der letzten 8 Wochen, Wochen ab Montag', JSON.stringify(d.weeks));
     check(/Fahrtenarchiv: 5 neue Fahrten/.test(out), 'Protokoll: Fahrtenarchiv: 5 neue Fahrten', out.split('\n').filter(l => /archiv/i.test(l)).join(' | '));
 
     let r = await get('/api/daten/route?key=' + encodeURIComponent('own:aa11'));
@@ -169,9 +200,16 @@ try {
     check(fr?.partial === 0.25 && fr?.from === 500 && fr?.dist === 1500 && fr?.km?.length === 2 && fr.km[0].w != null && fr.q?.[0]?.w === null && fr.q?.[2]?.w != null, 'Teilrunde mit partial, from und km nach Lage in der Runde', JSON.stringify(fr && {p: fr.partial, f: fr.from, km: fr.km?.length}));
 
     // Übersicht: alle Fahrten kompakt, Teilrunde gekennzeichnet, id wie in der Routenansicht
-    const ov = await get('/api/daten/uebersicht');
+    const ovAll = await get('/api/daten/uebersicht');
+    const ov = {code: ovAll.code, body: ovAll.body?.rides};
     const KEYS = ['id', 'routeKey', 'group', 'name', 'world', 'start', 'time', 'dist', 'ascent', 'partial', 'nearly', 'avg', 'stats', 'zones', 'ftp', 'kg'];
-    check(ov.code === 200 && Array.isArray(ov.body) && ov.body.length === 5, 'Übersicht: alle 5 Fahrten', `${ov.code} ${JSON.stringify(ov.body).slice(0, 200)}`);
+    const AKEYS = ['id', 'start', 'end', 'time', 'dist', 'ascent', 'world', 'zones', 'source', 'ftp', 'kg'];
+    check(ov.code === 200 && Array.isArray(ov.body) && ov.body.length === 5, 'Übersicht: rides mit allen 5 Fahrten', `${ov.code} ${JSON.stringify(ovAll.body).slice(0, 200)}`);
+    const oa = ovAll.body?.activities;
+    check(Array.isArray(oa) && oa.length === 4 && oa.every(a => AKEYS.every(k => k in a) && Object.keys(a).every(k => AKEYS.includes(k)) && a.source === 'log'),
+        'Übersicht: activities (4 Mitschrift-Sitzungen, ohne FIT) mit genau den Feldern', JSON.stringify(oa?.[0]));
+    check(oa?.every(a => a.world === 4) && Math.abs(oa.reduce((x, a) => x + a.dist, 0) - d.totals.dist) <= 1, 'Übersicht: Welt der Aktivitäten, Summe = totals', JSON.stringify(oa?.map(a => a.world)));
+    check(U.weeks(ov.body, Date.now(), oa).every(w => w.none.d >= 0) && Math.abs(U.totals(ov.body, oa).dist - d.totals.dist) <= 1, 'Seite und Server rechnen dieselbe Strecke');
     check(ov.body.every?.(x => KEYS.every(k => k in x) && Object.keys(x).every(k => KEYS.includes(k))), 'Übersicht: genau die Felder der Übersicht (ohne km, q, Wertungen)', JSON.stringify(ov.body?.[0]));
     check(ov.body.every?.(x => 'w' in x.avg && ['maxW', 'maxV', 'maxH', 'best'].every(k => k in x.stats)), 'Übersicht: avg.w und stats', JSON.stringify(ov.body?.[0]?.stats));
     const ovFlat = ov.body.filter?.(x => x.routeKey === 'zwift:Flat Route') || [];
@@ -245,6 +283,9 @@ try {
             check(html.includes(`id="${id}"`), `Datenseite: Element #${id}`);
         check(/data-m="d" aria-pressed="true"/.test(html) && html.includes('aria-pressed="false" data-t="Stunden|Hours"'), 'Datenseite: Umschalter km/Stunden/Höhenmeter mit aria-pressed');
         check(!html.includes('class="totring"') && !html.includes("tx('Gesamt', 'Total')"), 'Datenseite: alter Gesamt-Ring in der Seitenleiste entfällt');
+        check(html.includes('data-t="Gesamt|Total"') && !html.includes('Seit Beginn der Mitschrift'), 'Datenseite: Kachel „Gesamt“ statt „Seit Beginn der Mitschrift“');
+        check(html.includes('#weeks .bar-none') && html.includes("none: tx('ohne Route', 'no route')") && html.includes('U.weeks(list, Date.now(), acts)') && html.includes('id="zMissing"'),
+            'Datenseite: Wochen mit grauer Gruppe „ohne Route“ aus den Aktivitäten, Hinweis auf Fahrten ohne Zonen');
         check(html.includes('html[data-theme="dark"]') && html.includes('prefers-color-scheme: dark') && html.includes('meta[name="theme-color"]'), 'Datenseite: Farbsätze hell/dunkel/auto');
         const js = await fetch(base + '/uebersicht.js');
         check(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), '/uebersicht.js ausgeliefert', `${js.status} ${js.headers.get('content-type')}`);
@@ -255,6 +296,8 @@ try {
         check(ownBox.length > 0 && !ownBox.includes('/daten') && !ctl.includes('Daten öffnen ›'), 'Steuerung: kein „Daten öffnen ›“ mehr in Meine Routen');
         check(box.includes('<h3 data-t="Meine Fahrten|My rides">') && /class="btn primary"[^>]*href="\/daten"[^>]*target="zidekick-daten"/.test(box) && box.includes('id="dataLine"'),
             'Steuerung: eigener Bereich „Meine Fahrten“ mit Knopf zur Datenseite', box.slice(0, 300));
+        check(box.includes('<svg id="dataWeeks"') && ctl.includes("drawDataWeeks(Array.isArray(d.weeks)") && ctl.includes("svg.setAttribute('aria-label'") && ctl.includes('#dataWeeks .b.cur { fill: var(--todo); }'),
+            'Steuerung: Mini-Balken km je Woche neben „Daten öffnen“, aktuelle Woche orange, mit aria-label');
         check(ctl.indexOf('id="dataOpenBox"') > ctl.indexOf('id="ownBox"') && ctl.indexOf('id="dataOpenBox"') < ctl.indexOf('data-t="Einstellungen|Settings"'), 'Steuerung: Meine Fahrten direkt unter Meine Routen, noch in Losfahren');
         const ctlScripts = [...ctl.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
         let ctlSyntax = null;

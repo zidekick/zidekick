@@ -15,7 +15,14 @@ function uint(buf, pos, size, le) {
     return null;
 }
 
-// readFit(buf) -> {start, records: [{t, power?, hr?, cad?, speed? (km/h), dist? (m), alt? (m)}]}
+// Position (sint32 in Semicircles) in Grad; ungültig (0x7FFFFFFF) oder fehlend: null.
+// uint liest vorzeichenlos, daher hier das Vorzeichen herstellen.
+function deg(v) {
+    if (v == null || v === 0x7FFFFFFF) return null;
+    return (v > 0x7FFFFFFF ? v - 0x100000000 : v) * 180 / 0x80000000;
+}
+
+// readFit(buf) -> {start, records: [{t, power?, hr?, cad?, speed? (km/h), dist? (m), alt? (m), lat?, lon? (Grad)}]}
 export function readFit(buf) {
     if (!Buffer.isBuffer(buf) || buf.length < 14) throw bad();
     const hs = buf[0];
@@ -69,6 +76,8 @@ export function readFit(buf) {
             if (v[5] != null) r.dist = v[5] / 100;
             const al = v[78] ?? v[2];
             if (al != null) r.alt = al / 5 - 500;
+            const lat = deg(v[0]), lon = deg(v[1]);
+            if (lat != null && lon != null) { r.lat = lat; r.lon = lon; }
             records.push(r);
         }
     } catch (e) { throw bad(); }

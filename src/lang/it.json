@@ -461,15 +461,12 @@
  "Übersicht nicht verfügbar.": "Panoramica non disponibile.",
  "Keine Fahrten in dieser Auswahl.": "Nessuna uscita in questa selezione.",
  "1 Fahrt": "1 uscita",
- "auf 1 Route": "su 1 percorso",
- "auf {n} Routen": "su {n} percorsi",
  "seit {d}": "dal {d}",
  "zum Wochenschnitt ({avg})": "rispetto alla media settimanale ({avg})",
  "Längste Fahrt": "Uscita più lunga",
  "Woche ab {d}": "Settimana dal {d}",
  "Je Woche": "Per settimana",
  "Keine Zeit in Zonen: Dafür braucht es Leistungsdaten und eine FTP.": "Nessun tempo per zona: servono dati di potenza e un FTP.",
- "Seit Beginn der Mitschrift": "Dall’inizio della registrazione",
  "Diese Woche": "Questa settimana",
  "Bestwerte": "Migliori valori",
  "Klick öffnet die Fahrt": "Un clic apre l’uscita",
@@ -480,5 +477,10 @@
  "Meistgefahren": "Più percorsi",
  "Noch keine abgeschlossenen Fahrten.": "Ancora nessuna uscita completata.",
  "Meine Fahrten": "Le mie uscite",
- "Daten öffnen": "Apri dati"
+ "Daten öffnen": "Apri dati",
+ "ohne Route": "senza percorso",
+ "davon {n} auf erkannten Routen": "di cui {n} su percorsi riconosciuti",
+ "1 Fahrt ohne Leistung oder FTP nicht enthalten.": "1 uscita senza potenza o FTP non inclusa.",
+ "{n} Fahrten ohne Leistung oder FTP nicht enthalten.": "{n} uscite senza potenza o FTP non incluse.",
+ "Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km": "Chilometri per settimana, ultime {n} settimane; questa settimana {km} km"
 }

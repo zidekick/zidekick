@@ -15,6 +15,10 @@ Vorschlag: 0.9.0
   Fahrt eine kleine Zeile in ihrer Farbe, ohne Datum; je Fahrt ein Zonenring.
 - Datenseite: Die Kilometertabelle zeigt den Wert, der über dem Profil gewählt ist (Tempo, Watt, Puls, Kadenz,
   Gang), mit einer Spalte je gewählter Fahrt. Auch Wertungen und Teilrunden-Hinweise gelten für alle gewählten Fahrten.
+- Datenseite: Die Gesamtzahlen („Gesamt“ statt „Seit Beginn der Mitschrift“), „Diese Woche“, die Wochenbalken
+  und die Zeit in Zonen zählen jetzt alle Zwift-Fahrten aus Zwifts FIT-Dateien, auch ältere ohne Mitschrift,
+  samt Anfahrt, Strecken zwischen Routen und Freeride (grau: „ohne Route“). Bestwerte bleiben bei den Routenfahrten.
+- Steuerung: Neben „Daten öffnen“ zeigen kleine Balken die km der letzten 8 Wochen, diese Woche orange.
 
 ## 0.8.0 – 2026-12-16
 

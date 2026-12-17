@@ -461,15 +461,12 @@
  "Übersicht nicht verfügbar.": "Resumen no disponible.",
  "Keine Fahrten in dieser Auswahl.": "No hay salidas en esta selección.",
  "1 Fahrt": "1 salida",
- "auf 1 Route": "en 1 ruta",
- "auf {n} Routen": "en {n} rutas",
  "seit {d}": "desde el {d}",
  "zum Wochenschnitt ({avg})": "respecto a la media semanal ({avg})",
  "Längste Fahrt": "Salida más larga",
  "Woche ab {d}": "Semana desde el {d}",
  "Je Woche": "Por semana",
  "Keine Zeit in Zonen: Dafür braucht es Leistungsdaten und eine FTP.": "Sin tiempo por zonas: hacen falta datos de potencia y un FTP.",
- "Seit Beginn der Mitschrift": "Desde el inicio del registro",
  "Diese Woche": "Esta semana",
  "Bestwerte": "Mejores valores",
  "Klick öffnet die Fahrt": "Un clic abre la salida",
@@ -480,5 +477,10 @@
  "Meistgefahren": "Más recorridas",
  "Noch keine abgeschlossenen Fahrten.": "Todavía no hay salidas completadas.",
  "Meine Fahrten": "Mis salidas",
- "Daten öffnen": "Abrir datos"
+ "Daten öffnen": "Abrir datos",
+ "ohne Route": "sin ruta",
+ "davon {n} auf erkannten Routen": "{n} de ellas en rutas reconocidas",
+ "1 Fahrt ohne Leistung oder FTP nicht enthalten.": "1 salida sin potencia o FTP no incluida.",
+ "{n} Fahrten ohne Leistung oder FTP nicht enthalten.": "{n} salidas sin potencia o FTP no incluidas.",
+ "Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km": "Kilómetros por semana, últimas {n} semanas; esta semana {km} km"
 }

@@ -11,14 +11,14 @@
 <style>
   /* Farben hell und dunkel wie die Karte: <html data-theme> (light, dark, auto) setzt der Server aus der Steuerung */
   :root { color-scheme:light; --bg:#f1f3f4; --panel:#fff; --panel2:#f1f3f4; --line:#dadce0; --text:#202124; --muted:#5f6368; --dim:#80868b;
-          --acc:#f06418; --on:#c4500f; --onbg:rgba(240,100,24,.14); --own:#f06418; --zwift:#1a73e8; --portal:#188038;
+          --acc:#f06418; --on:#c4500f; --onbg:rgba(240,100,24,.14); --own:#f06418; --zwift:#1a73e8; --portal:#188038; --none:#bdc1c6;
           --good:#188038; --bad:#d93025; --warn:#b45309; --focus:#1a73e8; --area:#e8eaed; --spark:#dadce0; --tip:#202124f0; --shadow:0 1px 2px rgba(60,64,67,.08); }
   html[data-theme="dark"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
-          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
+          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
           --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
   @media (prefers-color-scheme: dark) {
     html[data-theme="auto"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
-          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
+          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
           --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
   }
   * { box-sizing:border-box; }
@@ -98,10 +98,10 @@
   .seg button[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
   .olegend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--muted); margin-bottom:6px; }
   .olegend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
-  .g-own { background:var(--own); } .g-zwift { background:var(--zwift); } .g-portal { background:var(--portal); }
+  .g-own { background:var(--own); } .g-zwift { background:var(--zwift); } .g-portal { background:var(--portal); } .g-none { background:var(--none); }
   #weeks { display:block; }
   #weeks .grid { stroke:var(--line); }
-  #weeks .bar-own { fill:var(--own); } #weeks .bar-zwift { fill:var(--zwift); } #weeks .bar-portal { fill:var(--portal); }
+  #weeks .bar-own { fill:var(--own); } #weeks .bar-zwift { fill:var(--zwift); } #weeks .bar-portal { fill:var(--portal); } #weeks .bar-none { fill:var(--none); }
   svg text { font-size:11px; fill:var(--muted); }
   .zbar { display:flex; height:26px; border-radius:7px; overflow:hidden; margin:8px 0 14px; background:var(--panel2); }
   .ozrow { display:grid; grid-template-columns:minmax(90px, auto) 1fr auto 44px; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
@@ -229,7 +229,7 @@
     <div id="ov" hidden>
       <div class="orow r1">
         <section class="card hero">
-          <div class="cap" data-t="Seit Beginn der Mitschrift|Since recording began">Seit Beginn der Mitschrift</div>
+          <div class="cap" data-t="Gesamt|Total">Gesamt</div>
           <div class="big num" id="hTime"></div>
           <div class="q" id="hSince"></div>
           <div class="sub" id="hSub"></div>
@@ -258,6 +258,7 @@
           <div class="head"><h3 class="cap" style="margin:0" data-t="Zeit in Zonen|Time in zones">Zeit in Zonen</h3><span class="q" style="margin:0" id="zFtp"></span></div>
           <div class="zbar" id="zbar" aria-hidden="true"></div>
           <div id="zrows"></div>
+          <p class="q" id="zMissing" hidden></p>
         </section>
       </div>
       <div class="orow r4">
@@ -339,6 +340,7 @@ const nf1 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 1, maximumFractio
 const nf2 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const nfKg = new Intl.NumberFormat(LOC, {maximumFractionDigits: 1});
 const df = new Intl.DateTimeFormat(LOC, {day: 'numeric', month: 'numeric'});
+const dfMonth = new Intl.DateTimeFormat(LOC, {month: 'short'}), dfMonthYear = new Intl.DateTimeFormat(LOC, {month: 'short', year: '2-digit'});
 const dfLong = new Intl.DateTimeFormat(LOC, {weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmt = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -368,9 +370,9 @@ applyTheme();
 darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); else if (ovRides) drawOverview(); });
 
 // --- Zustand ---
-// route: gezeigte Route (null = Übersicht); ovRides: Fahrten der Übersicht (/api/daten/uebersicht)
+// route: gezeigte Route (null = Übersicht); ovRides: Runden der Übersicht, ovActs: ganze Zwift-Aktivitäten (/api/daten/uebersicht)
 let overview = null, route = null, rides = [], sel = [], metric = 'v', hoverZone = null, pinZone = null, curKm = null;
-let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null;
+let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
 const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
 const day = R => df.format(new Date(R.start));
@@ -563,12 +565,13 @@ async function loadOverview() {
 async function loadUebersicht() {
     let r;
     try { r = await getJSON('/api/daten/uebersicht'); } catch { r = {ok: false}; }
-    if (!r.ok || !Array.isArray(r.body)) {
+    if (!r.ok || !Array.isArray(r.body?.rides)) {
         $('ov').hidden = true;
         showMsg(tx('Übersicht nicht verfügbar.', 'Overview not available.'), true);
         return;
     }
-    ovRides = r.body.slice().sort((a, b) => a.start - b.start);
+    ovRides = r.body.rides.slice().sort((a, b) => a.start - b.start);
+    ovActs = (Array.isArray(r.body.activities) ? r.body.activities : []).slice().sort((a, b) => a.start - b.start);
     if (!route) showOverview();
 }
 function showOverview() {
@@ -1005,7 +1008,7 @@ function drawSegs() {
 
 // --- Übersicht: Summen, diese Woche, Bestwerte, je Woche, Zonen, Listen (Rechnungen in uebersicht.js) ---
 const U = window.zkUebersicht;
-const GROUP_NAMES = {own: tx('Eigene Routen', 'Own routes'), zwift: tx('Zwift-Routen', 'Zwift routes'), portal: 'Climb Portal'};
+const GROUP_NAMES = {own: tx('Eigene Routen', 'Own routes'), zwift: tx('Zwift-Routen', 'Zwift routes'), portal: 'Climb Portal', none: tx('ohne Route', 'no route')};
 const grpOf = g => (U.GROUPS.includes(g) ? g : 'own');
 // Dauer: „1 h 5 min“ bzw. „1:05“ (Listen)
 const hmin = s => { const t = Math.round((s || 0) / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h}${NB}h ${m}${NB}min` : `${m}${NB}min`; };
@@ -1018,28 +1021,33 @@ function ovList() {
     const wf = activeWorld();
     return (ovRides || []).filter(r => wf == null || (r.group !== 'portal' && r.world === wf));
 }
+// Aktivitäten nach dem Weltfilter; ohne bekannte Welt fallen sie bei gewähltem Filter heraus
+function ovActList() {
+    const wf = activeWorld();
+    return ovActs.filter(a => wf == null || a.world === wf);
+}
 function drawOverview() {
-    const list = ovList();
+    const list = ovList(), acts = ovActList();
     drawCrumb();
-    if (!list.length) {
+    if (!list.length && !acts.length) {
         $('ov').hidden = true;
-        showMsg(ovRides?.length ? tx('Keine Fahrten in dieser Auswahl.', 'No rides in this selection.')
+        showMsg(ovRides?.length || ovActs.length ? tx('Keine Fahrten in dieser Auswahl.', 'No rides in this selection.')
             : tx('Noch keine abgeschlossenen Fahrten. Nach der ersten vollen Runde einer Route erscheint sie hier.', 'No completed rides yet. A route appears here after its first full lap.'));
         return;
     }
     showMsg('');
     $('ov').hidden = false;
-    // Seit Beginn der Mitschrift
-    const t = U.totals(list), mins = Math.round(t.time / 60);
+    // Gesamt: alle Zwift-Fahrten (Aktivitäten) mit Anfahrt und Zwischenstrecken, davon wie viele auf erkannten Routen
+    const t = U.totals(list, acts), mins = Math.round(t.time / 60);
     $('hTime').innerHTML = `${Math.floor(mins / 60)}<span>h</span> ${mins % 60}<span>min</span>`;
     const rideN = t.rides === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: nf0.format(t.rides)});
-    const routeN = t.routes === 1 ? tx('auf 1 Route', 'on 1 route') : tx('auf {n} Routen', 'on {n} routes', {n: nf0.format(t.routes)});
-    $('hSince').textContent = tx('seit {d}', 'since {d}', {d: df.format(new Date(t.first))}) + ' · ' + rideN + ' ' + routeN;
+    const onN = tx('davon {n} auf erkannten Routen', '{n} of them on recognised routes', {n: nf0.format(t.onRoutes)});
+    $('hSince').textContent = tx('seit {d}', 'since {d}', {d: df.format(new Date(t.first))}) + ' · ' + rideN + (t.onRoutes && t.rides !== t.onRoutes ? ', ' + onN : '');
     $('hSub').innerHTML = [[nf0.format(t.dist / 1000), 'km', tx('Strecke', 'Distance')], [nf0.format(t.ascent), 'm', tx('Höhenmeter', 'Elevation')],
         [nf0.format(t.rides), '', tx('Fahrten', 'Rides')], [t.time > 0 ? nf1.format(t.dist / t.time * 3.6) : '–', 'km/h', tx('Ø Tempo', 'Avg speed')]]
         .map(([v, u, l]) => `<div><b class="num">${v}${u ? NB + '<small>' + u + '</small>' : ''}</b><small>${esc(l)}</small></div>`).join('');
     // Diese Woche: Strecke, Abweichung zum Schnitt der Wochen davor, Zeit; Balken aller Wochen
-    const W = U.weeks(list, Date.now()), cur = U.thisWeek(W);
+    const W = U.weeks(list, Date.now(), acts), cur = U.thisWeek(W);
     $('wKm').innerHTML = `${nf0.format(cur.d / 1000)}<span>${NB}km</span>`;
     let dl = '';
     if (cur.avg != null) {
@@ -1057,8 +1065,9 @@ function drawOverview() {
     }
     drawBests(list);
     drawWeeks(W);
-    drawOvZones(list);
-    // Zuletzt gefahren
+    drawOvZones(list, acts);
+    // Zuletzt gefahren und Meistgefahren (Runden auf Routen); ohne Runden in der Auswahl ausgeblendet
+    $('recent').closest('.orow').hidden = !list.length;
     $('recent').innerHTML = U.recent(list, 6).map(r => {
         let tags = '';
         if (r.partial) tags += `<span class="tag">${esc(fromLabel(r.partial))}</span>`;
@@ -1095,10 +1104,19 @@ function drawWeeks(W) {
     const H = 190, L = 40, R = 630, m = weekMode;
     const val = (w, g) => (m === 'd' ? w[g].d / 1000 : m === 't' ? w[g].t / 3600 : w[g].a);
     const unit = m === 'd' ? 'km' : m === 't' ? 'h' : 'm', f = v => (m === 't' ? nf1 : nf0).format(v);
-    const used = U.GROUPS.filter(g => W.some(w => w[g].t > 0 || w[g].d > 0));
+    const used = U.WGROUPS.filter(g => W.some(w => w[g].t > 0 || w[g].d > 0));
     $('wLegend').innerHTML = used.map(g => `<span><i class="g-${g}"></i>${esc(GROUP_NAMES[g])}</span>`).join('');
-    const mx = Math.max(...W.map(w => U.GROUPS.reduce((a, g) => a + val(w, g), 0))) * 1.1 || 1;
-    const bw = (R - L) / W.length, every = Math.ceil(W.length / 9);
+    const mx = Math.max(...W.map(w => U.WGROUPS.reduce((a, g) => a + val(w, g), 0))) * 1.1 || 1;
+    const bw = (R - L) / W.length;
+    // Achse: bis 12 Wochen jedes Datum (ab 7 Wochen jedes 2.), darüber nur Monatsanfänge (erste Woche des Monats)
+    const every = W.length <= 6 ? 1 : 2;
+    const label = i => {
+        if (W.length <= 12) return (W.length - 1 - i) % every === 0 ? df.format(new Date(W[i].start)) : null;
+        const m = new Date(W[i].start).getMonth();
+        if (i > 0 && new Date(W[i - 1].start).getMonth() === m) return null;
+        if (i === 0 && new Date(W[3].start).getMonth() !== m) return null;   // angeschnittener Monat am Rand: kein Platz bis zum nächsten
+        return (m === 0 || i === 0 ? dfMonthYear : dfMonth).format(new Date(W[i].start));
+    };
     let out = '';
     for (let k = 0; k <= 4; k++) {
         const v = mx * k / 4, y = (H - v / mx * H + 10).toFixed(1);
@@ -1107,11 +1125,12 @@ function drawWeeks(W) {
     W.forEach((w, i) => {
         let y = H + 10;
         const x = L + i * bw + bw * 0.18, bwi = Math.max(1, bw * 0.64), d = df.format(new Date(w.start));
-        for (const g of U.GROUPS) {
+        for (const g of U.WGROUPS) {
             const h = val(w, g) / mx * H;
             if (h > 0) { y -= h; out += `<rect class="bar-${g}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwi.toFixed(1)}" height="${h.toFixed(1)}" rx="2"><title>${esc(tx('Woche ab {d}', 'Week from {d}', {d}) + ' · ' + GROUP_NAMES[g] + ': ' + f(val(w, g)) + NB + unit)}</title></rect>`; }
         }
-        if ((W.length - 1 - i) % every === 0) out += `<text x="${(x + bwi / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${esc(d)}</text>`;
+        const lb = label(i);
+        if (lb) out += `<text x="${(x + bwi / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${esc(lb)}</text>`;
     });
     $('weeks').innerHTML = out;
     $('weeks').setAttribute('aria-label', tx('Je Woche', 'Per week') + ' (' + unit + ')');
@@ -1121,12 +1140,16 @@ $('wMode').addEventListener('click', e => {
     if (!b || b.dataset.m === weekMode) return;
     weekMode = b.dataset.m;
     for (const x of $('wMode').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
-    drawWeeks(U.weeks(ovList(), Date.now()));
+    drawWeeks(U.weeks(ovList(), Date.now(), ovActList()));
 });
-// Zeit in Zonen: breiter Balken und eine Zeile je Zone; FTP der letzten Fahrt
-function drawOvZones(list) {
-    const Z = U.zones(list), mx = Math.max(...Z.secs) || 1;
+// Zeit in Zonen: breiter Balken und eine Zeile je Zone; FTP der letzten Fahrt. Fahrten ohne Zonen
+// (kein Leistungsmesser oder keine FTP) zählen nicht; ihre Zahl steht darunter.
+function drawOvZones(list, acts) {
+    const Z = U.zones(list, acts), mx = Math.max(...Z.secs) || 1;
     $('zFtp').textContent = Z.ftp ? 'FTP ' + nf0.format(Z.ftp) + NB + 'W' : '';
+    $('zMissing').hidden = !(Z.total && Z.missing);
+    $('zMissing').textContent = Z.missing === 1 ? tx('1 Fahrt ohne Leistung oder FTP nicht enthalten.', '1 ride without power or FTP not included.')
+        : tx('{n} Fahrten ohne Leistung oder FTP nicht enthalten.', '{n} rides without power or FTP not included.', {n: nf0.format(Z.missing)});
     $('zbar').hidden = !Z.total;
     if (!Z.total) {
         $('zrows').innerHTML = `<p class="q">${esc(tx('Keine Zeit in Zonen: Dafür braucht es Leistungsdaten und eine FTP.', 'No time in zones: this needs power data and an FTP.'))}</p>`;

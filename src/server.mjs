@@ -31,6 +31,7 @@ import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
 import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
 import {routeVersion} from './attempts.mjs';
 import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions, COURSE_TO_WORLD} from './archive.mjs';
+import {listActivities, activityTotals} from './activities.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
@@ -359,6 +360,7 @@ function runArchive() {
     catch (e) { job = Promise.reject(e); }
     job.then(r => {
         if (r.added || rebuild) console.log(`Fahrtenarchiv: ${r.added} neue Fahrt${r.added === 1 ? '' : 'en'}${rebuild ? ' (neu aufgebaut)' : ''}`);
+        if (r.activities?.fitRead) console.log(`Zwift-Fahrten: ${r.activities.count} insgesamt, ${r.activities.fitRead} FIT-Datei${r.activities.fitRead === 1 ? '' : 'en'} gelesen`);
     }).catch(e => {
         if (rebuild) archive.rebuild = true; // beim nächsten Lauf nachholen
         console.warn(`Fahrtenarchiv nicht aktualisiert: ${e.message}`);
@@ -382,13 +384,14 @@ function zwiftWorlds() {
     for (const r of db.byHash.values()) if (!r.own && !r.portal && r.name && !m.has(r.name)) m.set(r.name, r.world);
     return m;
 }
-function archiveOverview(records = listRecords(DATA)) {
+// totals: Gesamtzahlen aus den ganzen Zwift-Aktivitäten (activities.mjs), dazu Runden ohne Aktivität;
+// rides = Zahl der Aktivitäten, first = Beginn der ersten (Zeile „Meine Fahrten“ in der Steuerung).
+// weeks: km je Woche der letzten 8 Wochen (Mini-Balken der Steuerung).
+function archiveOverview(records = listRecords(DATA), acts = listActivities(DATA)) {
     const ownNow = new Map(ownRoutesNow().map(r => [r.id, r])), zw = zwiftWorlds();
-    // rides/first: Zahl der Fahrten und Beginn der ersten (Zeile „Meine Fahrten“ in der Steuerung)
-    const byKey = new Map(), totals = {time: 0, dist: 0, ascent: 0, zones: [0, 0, 0, 0, 0, 0], rides: records.length, first: records[0]?.start ?? null};
+    const {totals, weeks} = activityTotals(acts, records);
+    const byKey = new Map();
     for (const r of records) {   // nach Start geordnet: der zuletzt gesehene Name ist der neueste
-        totals.time += r.time || 0; totals.dist += r.dist || 0; totals.ascent += r.ascent || 0;
-        if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) totals.zones[i] += s || 0; });
         let e = byKey.get(r.routeKey);
         if (!e) byKey.set(r.routeKey, e = {routeKey: r.routeKey, group: r.group, name: r.name, deleted: false, attempts: 0, laps: 0, nearly: 0, partial: 0, partialFrom: null, world: null});
         e.name = r.name;
@@ -405,19 +408,19 @@ function archiveOverview(records = listRecords(DATA)) {
     } else if (e.group === 'zwift' && e.world == null && zw.has(e.name)) e.world = zw.get(e.name);   // Welt der Fahrt geht vor
     const routes = [...byKey.values()].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
         || b.attempts - a.attempts || String(a.name).localeCompare(String(b.name)));
-    for (const k of ['time', 'dist', 'ascent']) totals[k] = Math.round(totals[k]);
-    totals.zones = totals.zones.map(Math.round);
-    // Namen der Welten, die bei eigenen und Zwift-Routen vorkommen (Climb Portal wird nicht gefiltert)
+    // Namen der Welten, die bei eigenen und Zwift-Routen oder Aktivitäten vorkommen (Climb Portal wird nicht gefiltert)
     const worlds = {};
     for (const e of routes) if (e.group !== 'portal' && e.world != null) worlds[e.world] = WORLD_NAMES[e.world] ?? null;
-    return {routes, totals, worlds};
+    for (const a of acts) if (a.world != null) worlds[a.world] = WORLD_NAMES[a.world] ?? null;
+    return {routes, totals, weeks, worlds};
 }
-// Übersicht der Datenseite: alle Fahrten kompakt (ohne km, q, Wertungen), Name und Welt wie in der Routenliste;
-// Werte ohne Daten (kein Leistungsmesser, kein Puls) als null. Summen, Bestwerte und Wochen rechnet die Seite.
+// Übersicht der Datenseite: rides = alle Runden kompakt (ohne km, q, Wertungen), Name und Welt wie in der
+// Routenliste; Werte ohne Daten (kein Leistungsmesser, kein Puls) als null. activities = ganze Zwift-Aktivitäten
+// (Gesamtzahlen, Wochen, Zonen). Summen, Bestwerte und Wochen rechnet die Seite.
 function archiveRides() {
-    const records = listRecords(DATA), routes = new Map(archiveOverview(records).routes.map(e => [e.routeKey, e]));
+    const records = listRecords(DATA), acts = listActivities(DATA), routes = new Map(archiveOverview(records, acts).routes.map(e => [e.routeKey, e]));
     const pos = v => (Number.isFinite(v) && v > 0 ? v : null);
-    return records.map(r => {
+    const rides = records.map(r => {
         const e = routes.get(r.routeKey), w = r.avg?.w != null, st = r.stats || {};
         return {id: r.id, routeKey: r.routeKey, group: r.group, name: e?.name ?? r.name, world: e?.world ?? r.world ?? null,
             start: r.start, time: r.time || 0, dist: r.dist || 0, ascent: r.ascent || 0, partial: r.partial || null, nearly: !!r.nearly,
@@ -426,6 +429,9 @@ function archiveRides() {
                 best: Object.fromEntries(['5s', '1min', '5min', '20min'].map(k => [k, w ? pos(st.best?.[k]) : null]))},
             zones: Array.isArray(r.zones) ? r.zones : null, ftp: r.ftp ?? null, kg: r.kg ?? null};
     });
+    const activities = acts.map(a => ({id: a.id, start: a.start, end: a.end, time: a.time || 0, dist: a.dist || 0, ascent: a.ascent || 0,
+        world: a.world ?? null, zones: Array.isArray(a.zones) ? a.zones : null, source: a.source, ftp: a.ftp ?? null, kg: a.kg ?? null}));
+    return {rides, activities};
 }
 // Alle Fahrten einer Route mit allen Werten; null bei unbekannter Route
 function archiveRoute(key) {

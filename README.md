@@ -477,6 +477,11 @@ sich zuklappen, und ein Weltfilter darüber zeigt nur eigene und Zwift-Routen ei
 Zuerst erscheint eine Übersicht: Gesamtzeit, Strecke und Höhenmeter, diese Woche, Bestwerte (ein Klick
 öffnet die Fahrt), Wochenbalken, Zeit in Zonen sowie zuletzt und meistgefahrene Routen. Teilrunden
 zählen überall mit, auch bei den Bestwerten. Hell oder dunkel folgt der Einstellung der Karte.
+Gesamtzahlen, „Diese Woche“, Wochenbalken und Zeit in Zonen umfassen alle Zwift-Fahrten aus Zwifts
+FIT-Dateien (Ordner `Activities`), auch die vor Beginn der Mitschrift, samt Anfahrt, Strecken zwischen
+zwei Routen und Freeride; dieser Teil erscheint in den Wochenbalken grau als „ohne Route“. Bestwerte,
+„Zuletzt gefahren“ und „Meistgefahren“ kommen aus den Routenfahrten. In der Steuerung zeigen kleine Balken
+neben „Daten öffnen“ die km der letzten 8 Wochen.
 
 Je Fahrt gibt es Ø, NP, IF, Maximum und die besten 5 s, 1 min, 5 min und 20 min (mit W/kg),
 Leistungszonen als Ringe, ein Höhenprofil mit Tempo, Leistung, Puls, Kadenz und Gang, ein Zonenband und

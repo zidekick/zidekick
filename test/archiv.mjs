@@ -40,7 +40,8 @@ function rows(route, laps, {gap = STEP, approach = 0, extra = () => ({}), noClim
 }
 const jsonl = r => r.map(x => JSON.stringify(x) + '\n').join('');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'zk-archiv-'));
-const recFiles = dir => { try { return fs.readdirSync(path.join(dir, 'fahrten')).filter(f => f !== 'stand.json' && f.endsWith('.json')).sort(); } catch { return []; } };
+// Runden-Archivdateien (ohne stand.json und aktivitaeten.json)
+const recFiles = dir => { try { return fs.readdirSync(path.join(dir, 'fahrten')).filter(f => /^[0-9a-f]{12}\.json$/.test(f) || (f.endsWith('.json') && !['stand.json', 'aktivitaeten.json'].includes(f))).sort(); } catch { return []; } };
 const snapshot = dir => Object.fromEntries(recFiles(dir).map(f => [f, fs.readFileSync(path.join(dir, 'fahrten', f), 'utf8')]));
 const near = (a, b, tol) => a != null && Math.abs(a - b) <= tol;
 // Zwift schreibt die FIT-Datei am Ende der Fahrt: Änderungszeit wie dann (ms)

@@ -8,10 +8,10 @@ import crypto from 'node:crypto';
 import {readRows, findAttempts} from './attempts.mjs';
 import {readFit, fitFiles} from './fit.mjs';
 import {stats, ascent} from './ridestats.mjs';
+import {COURSE_TO_WORLD, logCollector, updateActivities, loadActivities} from './activities.mjs';
 
 export const ARCHIVE_VERSION = 1;
-// Zwifts courseId -> Nummer des Welt-Ordners (Welt einer Fahrt; im Server Ersatz, wenn das Log keine Welt nennt)
-export const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
+export {COURSE_TO_WORLD};
 
 const SESSION_GAP = 10 * 60 * 1000;   // wie in attempts.mjs: längere Pause beendet die Sitzung
 const FIT_COVER = 0.8;                // FIT-Datei passt, wenn sie den Versuch zu 80 % mit Sekunden abdeckt
@@ -256,6 +256,8 @@ const running = new Map();
 // nächsten Mal erneut ausgewertet (gleiche Dateinamen, Überzähliges entfernt). Eine Sitzung gilt als
 // abgeschlossen, wenn die nächste Zeile über 10 min später kommt oder die letzte über 10 min alt ist.
 // rebuild: alles ab Byte 0 neu (nach Änderung der Vorgaben für ältere Fahrten).
+// Danach die ganzen Zwift-Aktivitäten (activities.mjs) aus denselben Zeilen und den FIT-Dateien.
+// Ergebnis {added, activities: {count, fitRead}}.
 export function updateArchive(opts) {
     const key = path.resolve(opts.dataDir);
     const prev = running.get(key) || Promise.resolve();
@@ -274,11 +276,13 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
     try { size = fs.statSync(path.join(dataDir, 'fahrt.jsonl')).size; } catch { /* noch keine Mitschrift */ }
     // Mitschrift kleiner als der Merker: ersetzt, gekürzt oder fehlt, also von vorn
     const shrunk = !rebuild && stand?.version === ARCHIVE_VERSION && Number.isFinite(stand.offset) && size < stand.offset;
-    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset) || shrunk;
+    // ohne gültige Aktivitätenliste (erster Lauf dieser Version) ebenfalls von vorn: sie braucht alle Sitzungen
+    const full = rebuild || !stand || stand.version !== ARCHIVE_VERSION || !Number.isFinite(stand.offset) || shrunk || !loadActivities(dataDir);
     const ctx = {dir, ownRoutes, defaults, fitFor: fitCache(zwiftDataDir), added: 0};
     const from = full ? 0 : stand.offset;
     const before = full ? listIds(dir) : new Set(stand.openIds || []);   // dürfen wegfallen, wenn nicht neu erzeugt
     const made = new Set();
+    const acts = logCollector();
 
     let session = [], sessionStart = from, lastEnd = from, prevT = null, prevTime = null, lastT = null, firstTime = null, n = 0;
     for await (const {row, end} of readRows(path.join(dataDir, 'fahrt.jsonl'), from)) {
@@ -295,6 +299,7 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
             if (firstTime == null) firstTime = time;
         }
         session.push(row);
+        acts.add(row);
         lastEnd = end;
         if (++n % yieldEvery === 0) await tick();
     }
@@ -311,8 +316,11 @@ async function update({dataDir, zwiftDataDir, ownRoutes = [], defaults = {}, yie
         return firstTime != null && Number.isFinite(start) && start >= firstTime;
     };
     for (const id of before) if (gone(id)) fs.rmSync(path.join(dir, id + '.json'), {force: true});
+    // Aktivitäten vor dem Merker: ältere bleiben gespeichert, ab der ersten gelesenen Zeile neu (laufende Fahrt erst später)
+    const activities = await updateActivities({dataDir, zwiftDataDir, logActs: acts.done(now, defaults), readFrom: firstTime,
+        defaults, rebuild, now});
     writeJSON(standFile, {version: ARCHIVE_VERSION, offset: finished ? lastEnd : sessionStart, openIds: finished ? [] : ids});
-    return {added: ctx.added};
+    return {added: ctx.added, activities};
 }
 
 function listIds(dir) {

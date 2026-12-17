@@ -11,16 +11,16 @@
      die Knöpfe unter „Darstellung“ schalten es hier sofort um */
   :root { color-scheme: light;
     --bg: #f1f3f4; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368;
-    --todo: #f06418; --done: #1a73e8; --ok: #188038; --kom: #d93025; --warn: #b06000; --hud: #263442; --hudLine: transparent;
+    --todo: #f06418; --done: #1a73e8; --ok: #188038; --kom: #d93025; --warn: #b06000; --hud: #263442; --hudLine: transparent; --bar: #c9ced4;
   }
   html[data-theme="dark"] { color-scheme: dark;
     --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf;
-    --done: #6ea8fe; --ok: #7fd17f; --kom: #ff8a6b; --warn: #f0b36a; --hud: #16202a; --hudLine: #3d4e5f;
+    --done: #6ea8fe; --ok: #7fd17f; --kom: #ff8a6b; --warn: #f0b36a; --hud: #16202a; --hudLine: #3d4e5f; --bar: #4d6176;
   }
   @media (prefers-color-scheme: dark) {
     html[data-theme="auto"] { color-scheme: dark;
       --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf;
-      --done: #6ea8fe; --ok: #7fd17f; --kom: #ff8a6b; --warn: #f0b36a; --hud: #16202a; --hudLine: #3d4e5f;
+      --done: #6ea8fe; --ok: #7fd17f; --kom: #ff8a6b; --warn: #f0b36a; --hud: #16202a; --hudLine: #3d4e5f; --bar: #4d6176;
     }
   }
   * { box-sizing: border-box; }
@@ -91,6 +91,16 @@
   li { margin: 3px 0; font-size: .92rem; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; background: var(--bg); padding: 1px 6px; border-radius: 6px; user-select: all; }
   .hint { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+  /* Meine Fahrten: Text und Knopf links, rechts km je Woche der letzten 8 Wochen; schmal darunter */
+  .dataRow { display: flex; align-items: center; gap: 12px 18px; }
+  .dataText { flex: 1 1 auto; min-width: 0; }
+  #dataWeeks { flex: 0 0 230px; width: 230px; height: 96px; display: block; }
+  #dataWeeks[hidden] { display: none; }
+  #dataWeeks .b { fill: var(--bar); } #dataWeeks .b.cur { fill: var(--todo); }
+  #dataWeeks line { stroke: var(--muted); }
+  #dataWeeks text { fill: var(--muted); font-size: 11px; }
+  #dataWeeks text.cur { fill: var(--text); font-weight: 650; }
+  @media (max-width: 480px) { .dataRow { flex-direction: column; align-items: stretch; } #dataWeeks { flex-basis: auto; width: 100%; } }
   button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--todo); outline-offset: 2px; }
   [hidden] { display: none !important; }
   .qrRow { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
@@ -234,9 +244,14 @@
 
   <!-- Meine Fahrten: kurze Zeile aus dem Fahrtenarchiv, Knopf zur Datenseite -->
   <section id="dataOpenBox">
-    <h3 data-t="Meine Fahrten|My rides">Meine Fahrten</h3>
-    <p class="hint" id="dataLine" hidden></p>
-    <a class="btn primary" id="openData" href="/daten" target="zidekick-daten" data-t="Daten öffnen|Open data">Daten öffnen</a>
+    <div class="dataRow">
+      <div class="dataText">
+        <h3 data-t="Meine Fahrten|My rides">Meine Fahrten</h3>
+        <p class="hint" id="dataLine" hidden></p>
+        <a class="btn primary" id="openData" href="/daten" target="zidekick-daten" data-t="Daten öffnen|Open data">Daten öffnen</a>
+      </div>
+      <svg id="dataWeeks" viewBox="0 0 230 96" role="img" hidden></svg>
+    </div>
   </section>
 
   <!-- 2. Einstellungen: gelten für alle Geräte, auch vom Handy aus -->
@@ -665,7 +680,8 @@ $('zwiftPick').addEventListener('click', async () => {
 });
 
 // Deine Daten: Speicherort zeigen und öffnen, Daten einer älteren Version nachreichen (nur am Zwift-PC)
-// Zeile „Meine Fahrten“: Zahl der Fahrten, Strecke, Zeit seit der ersten Fahrt (aus /api/daten); ohne Antwort nur der Knopf
+// Zeile „Meine Fahrten“: Zahl der Fahrten, Strecke, Zeit seit der ersten Fahrt (aus /api/daten, alle Zwift-Fahrten);
+// daneben die km der letzten 8 Wochen; ohne Antwort nur der Knopf
 async function loadRides() {
     let d;
     try { const r = await fetch('/api/daten'); if (!r.ok) return; d = await r.json(); } catch { return; }
@@ -680,6 +696,27 @@ async function loadRides() {
     }
     $('dataLine').textContent = line;
     $('dataLine').hidden = false;
+    drawDataWeeks(Array.isArray(d.weeks) ? d.weeks : [], nf);
+}
+// km je Woche der letzten 8 Wochen: aktuelle Woche orange (Zahl oben rechts), andere gedämpft, gestrichelt der Schnitt der Wochen davor
+function drawDataWeeks(W, nf) {
+    const svg = $('dataWeeks');
+    // SVG kennt die Eigenschaft hidden nicht (nur HTML-Elemente): Attribut direkt setzen
+    if (!W.length || !W.some(w => w.km > 0)) { svg.setAttribute('hidden', ''); return; }
+    const top = 16, base = 88, H = base - top, bw = 230 / W.length;
+    const mx = Math.max(...W.map(w => w.km)) || 1;
+    const prev = W.slice(0, -1), avg = prev.reduce((a, w) => a + w.km, 0) / (prev.length || 1);
+    let out = '';
+    W.forEach((w, i) => {
+        const h = Math.max(w.km > 0 ? 2 : 0, w.km / mx * H), x = i * bw + bw * 0.16, cur = i === W.length - 1;
+        out += `<rect class="b${cur ? ' cur' : ''}" x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>`;
+        if (cur) out += `<text class="cur" x="230" y="11" text-anchor="end">${nf(w.km)}\u00a0km</text>`;
+    });
+    if (prev.length && avg > 0) { const y = (base - avg / mx * H).toFixed(1); out += `<line x1="0" x2="230" y1="${y}" y2="${y}" stroke-dasharray="3 4" stroke-width="1"/>`; }
+    out += `<line x1="0" x2="230" y1="${base + 0.5}" y2="${base + 0.5}" stroke-width="0.6"/>`;
+    svg.innerHTML = out;
+    svg.setAttribute('aria-label', tx('Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km', 'Kilometres per week, last {n} weeks; this week {km} km', {n: W.length, km: nf(W.at(-1).km)}));
+    svg.removeAttribute('hidden');
 }
 loadRides();
 async function loadData(s) {

@@ -1,9 +1,14 @@
 // Rechnungen der Übersicht auf der Datenseite (daten.html): Summen, Wochen, Bestwerte, Zonen, Listen.
-// Ohne Texte und ohne Seite, damit test/datenseite-api.mjs sie direkt prüfen kann. Eingabe: Fahrten aus
-// /api/daten/uebersicht (nach Start geordnet), schon nach Welt gefiltert.
+// Ohne Texte und ohne Seite, damit test/datenseite-api.mjs sie direkt prüfen kann. Eingabe aus
+// /api/daten/uebersicht, schon nach Welt gefiltert: rides = Runden auf Routen (nach Start geordnet),
+// acts = ganze Zwift-Aktivitäten (FIT-Dateien und Mitschrift). Gesamtzahlen, Wochen und Zonen kommen aus
+// den Aktivitäten; was darin nicht auf einer Route gefahren ist (Anfahrt, Zwischenstrecken, Freeride,
+// alte Fahrten), ist die Gruppe „none“. Ohne acts (oder leer) zählen nur die Runden, wie früher.
 'use strict';
 (function (g) {
     const GROUPS = ['own', 'zwift', 'portal'];
+    const WGROUPS = [...GROUPS, 'none'];   // Gruppen der Wochenbalken
+    const TOL = 60 * 1000;                 // Runde gehört zur Aktivität, wenn sie in [start, end] beginnt (1 min Spielraum)
 
     // Beginn der Woche (Montag 0:00 Ortszeit) zu einem Zeitpunkt in ms
     function weekStart(ms) {
@@ -19,10 +24,25 @@
         return d.getTime();
     }
 
-    // Summen über alle Fahrten (Teilrunden zählen mit): Zeit (s), Strecke (m), Höhenmeter, Zahl der Fahrten und Routen
-    function totals(rides) {
-        const t = {time: 0, dist: 0, ascent: 0, rides: rides.length, routes: new Set(rides.map(r => r.routeKey)).size, first: null};
+    // Runden den Aktivitäten zuordnen: inside = Map(Aktivität -> Runden), orphans = Runden ohne Aktivität
+    // (zählen zusätzlich, z. B. eine eben beendete Fahrt, deren Aktivität noch fehlt)
+    function assign(rides, acts) {
+        const inside = new Map((acts || []).map(a => [a, []])), orphans = [];
         for (const r of rides) {
+            const a = (acts || []).find(x => r.start >= x.start - TOL && r.start <= x.end + TOL);
+            if (a) inside.get(a).push(r); else orphans.push(r);
+        }
+        return {inside, orphans};
+    }
+
+    // Summen: Zeit (s), Strecke (m), Höhenmeter, Zahl der Fahrten (Aktivitäten plus Runden ohne Aktivität),
+    // davon auf erkannten Routen (onRoutes), Zahl der Routen, Beginn der ersten. Teilrunden zählen mit.
+    function totals(rides, acts) {
+        const {inside, orphans} = assign(rides, acts);
+        const all = [...inside.keys(), ...orphans];
+        const t = {time: 0, dist: 0, ascent: 0, rides: all.length, onRoutes: [...inside.values()].filter(l => l.length).length + orphans.length,
+            routes: new Set(rides.map(r => r.routeKey)).size, first: null};
+        for (const r of all) {
             t.time += r.time || 0; t.dist += r.dist || 0; t.ascent += r.ascent || 0;
             if (t.first == null || r.start < t.first) t.first = r.start;
         }
@@ -30,27 +50,42 @@
     }
 
     // Wochen vom Montag der ersten Fahrt bis zur Woche von now, leere Wochen dazwischen eingeschlossen;
-    // je Woche und Gruppe Strecke d (m), Zeit t (s), Höhenmeter a
-    function weeks(rides, now) {
-        if (!rides.length) return [];
-        const first = weekStart(Math.min(...rides.map(r => r.start)));
-        const last = weekStart(Math.max(now, ...rides.map(r => r.start)));
+    // je Woche und Gruppe Strecke d (m), Zeit t (s), Höhenmeter a. Runden zählen in ihrer Gruppe (in der Woche
+    // ihrer Aktivität), der Rest jeder Aktivität als „none“; Summe je Woche = Aktivitäten plus Runden ohne Aktivität.
+    function weeks(rides, now, acts) {
+        const {inside, orphans} = assign(rides, acts);
+        const starts = [...inside.keys(), ...orphans].map(r => r.start);
+        if (!starts.length) return [];
+        const first = weekStart(Math.min(...starts));
+        const last = weekStart(Math.max(now, ...starts));
         const out = [], at = new Map();
         for (let w = first; w <= last; w = nextWeek(w)) {
             const e = {start: w};
-            for (const k of GROUPS) e[k] = {d: 0, t: 0, a: 0};
+            for (const k of WGROUPS) e[k] = {d: 0, t: 0, a: 0};
             at.set(w, e);
             out.push(e);
         }
-        for (const r of rides) {
-            const e = at.get(weekStart(r.start)), o = e?.[GROUPS.includes(r.group) ? r.group : 'own'];
-            if (!o) continue;
-            o.d += r.dist || 0; o.t += r.time || 0; o.a += r.ascent || 0;
+        const add = (e, k, d, t, a) => { const o = e?.[k]; if (o) { o.d += d; o.t += t; o.a += a; } };
+        const grp = r => (GROUPS.includes(r.group) ? r.group : 'own');
+        // Runden zusammen länger als ihre Aktivität (Runde zählt die volle Rundenlänge, die Zeit mit Stillstand):
+        // je Wert anteilig auf die Aktivität gekürzt, damit die Woche genau die Aktivitäten summiert
+        const fit = (total, parts) => { const sum = parts.reduce((x, v) => x + v, 0); return sum > total ? (sum ? total / sum : 0) : 1; };
+        for (const [a, laps] of inside) {
+            const e = at.get(weekStart(a.start));
+            const D = a.dist || 0, T = a.time || 0, A = a.ascent || 0;
+            const fd = fit(D, laps.map(r => r.dist || 0)), ft = fit(T, laps.map(r => r.time || 0)), fa = fit(A, laps.map(r => r.ascent || 0));
+            let d = D, t = T, up = A;
+            for (const r of laps) {
+                const rd = (r.dist || 0) * fd, rt = (r.time || 0) * ft, ra = (r.ascent || 0) * fa;
+                add(e, grp(r), rd, rt, ra); d -= rd; t -= rt; up -= ra;
+            }
+            add(e, 'none', Math.max(0, d), Math.max(0, t), Math.max(0, up));
         }
+        for (const r of orphans) add(at.get(weekStart(r.start)), grp(r), r.dist || 0, r.time || 0, r.ascent || 0);
         return out;
     }
     // Summe einer Woche über alle Gruppen; m: 'd', 't' oder 'a'
-    const weekSum = (w, m) => GROUPS.reduce((s, k) => s + w[k][m], 0);
+    const weekSum = (w, m) => WGROUPS.reduce((s, k) => s + (w[k]?.[m] || 0), 0);
     // Diese Woche (letzte der Liste) und Schnitt der Strecke der Wochen davor; ohne Vorwoche avg = null
     function thisWeek(list) {
         const cur = list.at(-1);
@@ -79,13 +114,20 @@
         return out;
     }
 
-    // Zeit in Zonen (s) über alle Fahrten mit Zonen; ftp: FTP der neuesten Fahrt, die eine hat
-    function zones(rides) {
+    // Zeit in Zonen (s) über alle Aktivitäten (plus Runden ohne Aktivität) mit Zonen; missing: Zahl ohne Zonen
+    // (kein Leistungsmesser oder keine FTP), nicht mitgezählt; ftp: FTP der neuesten Fahrt, die eine hat
+    function zones(rides, acts) {
+        const {inside, orphans} = assign(rides, acts);
+        const all = [...inside.keys(), ...orphans];
         const z = [0, 0, 0, 0, 0, 0];
-        for (const r of rides) if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) z[i] += s || 0; });
+        let missing = 0;
+        for (const r of all) {
+            if (Array.isArray(r.zones)) r.zones.forEach((s, i) => { if (i < 6) z[i] += s || 0; });
+            else missing++;
+        }
         let ftp = null;
-        for (const r of rides) if (r.ftp > 0 && (ftp == null || r.start >= ftp.start)) ftp = r;
-        return {secs: z, total: z.reduce((a, b) => a + b, 0), ftp: ftp?.ftp ?? null};
+        for (const r of [...rides, ...(acts || [])]) if (r.ftp > 0 && (ftp == null || r.start >= ftp.start)) ftp = r;
+        return {secs: z, total: z.reduce((a, b) => a + b, 0), ftp: ftp?.ftp ?? null, missing};
     }
 
     // Die letzten n Fahrten, neueste zuerst
@@ -101,5 +143,5 @@
         return [...by.values()].sort((a, b) => b.time - a.time || b.count - a.count).slice(0, n);
     }
 
-    g.zkUebersicht = {GROUPS, weekStart, nextWeek, totals, weeks, weekSum, thisWeek, bests, zones, recent, top};
+    g.zkUebersicht = {GROUPS, WGROUPS, weekStart, nextWeek, assign, totals, weeks, weekSum, thisWeek, bests, zones, recent, top};
 })(typeof window !== 'undefined' ? window : globalThis);
