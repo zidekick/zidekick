@@ -122,6 +122,11 @@ const U = ctx.zkUebersicht;
     const top = U.top(R, 6);
     check(top.length === 2 && top[0].routeKey === 'own:a' && top[0].count === 2 && top[0].time === 5400, 'Meistgefahren nach Zeit je Route', JSON.stringify(top));
     check(U.recent(R, 2).map(r => r.start).join() === [R[2].start, R[1].start].join(), 'Zuletzt gefahren: neueste zuerst');
+    // Werte gleichzeitig in der Routenansicht: 1 Fahrt alle, 2 Fahrten 2, ab 3 Fahrten 1, mehr nur bei Platz
+    check(U.maxMetrics(1, 0) === 5 && U.maxMetrics(2, 0) === 2 && U.maxMetrics(3, 0) === 1 && U.maxMetrics(5, 4) === 1,
+        'Werte: 1 Fahrt → 5, 2 → 2, ab 3 → 1', [1, 2, 3, 5].map(n => U.maxMetrics(n, 0)).join());
+    check(U.maxMetrics(3, 6) === 2 && U.maxMetrics(2, 8) === 4 && U.maxMetrics(2, 3) === 2, 'Werte: mehr, wenn die Tabelle Platz hat, nie unter der Regel');
+    check(U.maxMetrics(1, 40) === 5 && U.maxMetrics(2, 30) === 5 && U.maxMetrics(0, 0) === 5, 'Werte: nie mehr als 5');
 
     // Mit ganzen Zwift-Aktivitäten: Rest außerhalb der Runden als „ohne Route“, Summe je Woche = Aktivitäten
     const act = (start, o = {}) => ({id: 'fit:' + start, start, end: start + (o.time ?? 7200) * 1000, time: 7200, dist: 70000, ascent: 800, world: 1,
@@ -325,6 +330,17 @@ try {
         check(html.includes('const MAX_SEL = 5;') && html.includes("tx('Höchstens 5 Fahrten im Vergleich.'") && html.includes('.slice(0, MAX_SEL)'),
             'Datenseite: Vergleich auf 5 Fahrten begrenzt (Klick, Vorauswahl, Adresse)');
         check(!html.includes('second()') && html.includes('statHtml(kpiMain)'), 'Datenseite: Kennzahlen, Zonen und Tabelle für alle gewählten Fahrten');
+        // Werte über dem Profil: Mehrfachauswahl, Profilwert (lead) zuletzt gewählt, Grenze nach Fahrten und Platz
+        check(html.includes('id="tabs" role="group"') && !html.includes('role="tab"') && html.includes('aria-pressed="${on}"') && html.includes("tx('im Profil', 'in profile')"),
+            'Datenseite: Werte-Knöpfe mit aria-pressed, Profilwert markiert');
+        check(html.includes("U.maxMetrics(shown().length, Math.floor(($('table').clientWidth - 48) / 56))") && html.includes("window.addEventListener('resize'"),
+            'Datenseite: Grenze der Werte aus Fahrten und Tabellenbreite, neu bei Größenänderung');
+        check(html.includes('mets = [k, ...mets];') && html.includes('mets = mets.slice(0, metLimit());') && html.includes("if (mets.length === 1) return;") && html.includes("tx('Bei {n} Fahrten höchstens {m} Werte gleichzeitig.'"),
+            'Datenseite: über der Grenze fällt der älteste Wert weg (mit Hinweis), einer bleibt immer');
+        check(html.includes("q.set('wert', mets.join(','))") && html.includes("parseMets(q.get('wert'))") && html.includes('const k = lead(),'),
+            'Datenseite: wert= als Liste (Profilwert zuerst), Profil zeigt den Profilwert');
+        check(html.includes('scope="colgroup" colspan="${list.length}" class="grp"') && html.includes('#table thead { position:sticky;'),
+            'Datenseite: Tabelle mit Gruppe je Wert und Spalte je Fahrt');
         // Darstellung hell/dunkel auch in Steuerung und Planer; die Steuerung schaltet sofort um
         const plan = await (await fetch(base + '/planer')).text();
         for (const [name, h] of [['Steuerung', ctl], ['Planer', plan]]) {

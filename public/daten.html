@@ -174,7 +174,9 @@
   .tabs { display:flex; gap:4px; margin:0 0 6px; flex-wrap:wrap; }
   .tab { padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font-size:13px; cursor:pointer; }
   .tab:hover { background:var(--panel2); }
-  .tab[aria-selected="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .tab[aria-pressed="true"] { background:var(--panel2); border-color:var(--text); font-weight:600; }
+  .tab.lead { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .tab.lead::before { content:"∿"; margin-right:4px; }
   .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:var(--panel); }
   #big { position:relative; border-radius:10px; }
   #big svg { display:block; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
@@ -192,6 +194,12 @@
   tr.hl td { background:var(--onbg); }
   td small { font-size:11px; }
   .tablebox { max-height:520px; overflow:auto; position:relative; border:1px solid var(--line); border-radius:10px; }
+  /* Kopf der Kilometertabelle: zwei Zeilen (Wert, darunter je Fahrt), als Ganzes oben festgehalten */
+  #table thead { position:sticky; top:0; z-index:1; }
+  #table th { position:static; }
+  #table th.grp { text-align:center; color:var(--text); border-left:1px solid var(--line); }
+  #table th.grp small { display:inline; margin-left:3px; color:var(--muted); }
+  #table .g0 { border-left:1px solid var(--line); }
   .faster { color:var(--good); } .slower { color:var(--bad); }
   .segs { margin-top:12px; }
   .segs h3 { font-size:13px; margin:0 0 4px; }
@@ -298,7 +306,7 @@
       </div>
       <div class="grid2">
         <div>
-          <div class="tabs" id="tabs" role="tablist" aria-label="Wert im Profil"></div>
+          <div class="tabs" id="tabs" role="group" aria-label="Werte für Profil und Tabelle"></div>
           <div id="big" tabindex="0" role="group" aria-roledescription="Höhenprofil" aria-label="Höhenprofil: Pfeiltasten bewegen die Markierung kilometerweise"><div id="tip"></div></div>
           <p class="note" id="bandNote"></p>
           <div class="segs" id="segs" hidden></div>
@@ -328,7 +336,7 @@ document.title = tx('Daten', 'Data') + ' – ' + document.title;
 $('rides').setAttribute('aria-label', tx('Fahrten', 'Rides'));
 $('ftpInfoBtn').setAttribute('aria-label', tx('Woher FTP und Gewicht stammen', 'Where FTP and weight come from'));
 $('legend').setAttribute('aria-label', tx('Leistungszonen', 'Power zones'));
-$('tabs').setAttribute('aria-label', tx('Wert im Profil', 'Value in the profile'));
+$('tabs').setAttribute('aria-label', tx('Werte für Profil und Tabelle', 'Values for profile and table'));
 $('big').setAttribute('aria-roledescription', tx('Höhenprofil', 'Elevation profile'));
 $('big').setAttribute('aria-label', tx('Höhenprofil: Pfeiltasten bewegen die Markierung kilometerweise', 'Elevation profile: arrow keys move the marker by kilometre'));
 $('table').setAttribute('aria-label', tx('Werte je Kilometer', 'Values per kilometre'));
@@ -371,7 +379,8 @@ darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); els
 
 // --- Zustand ---
 // route: gezeigte Route (null = Übersicht); ovRides: Runden der Übersicht, ovActs: ganze Zwift-Aktivitäten (/api/daten/uebersicht)
-let overview = null, route = null, rides = [], sel = [], metric = 'v', hoverZone = null, pinZone = null, curKm = null;
+// mets: gewählte Werte (Tempo, Watt …), zuletzt gewählter zuerst; der erste („lead“) steht im Profil
+let overview = null, route = null, rides = [], sel = [], mets = ['v'], hoverZone = null, pinZone = null, curKm = null;
 let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
 const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
@@ -387,13 +396,36 @@ const main = () => byId(sel[0]);
 const shown = () => sel.map(byId).filter(Boolean);
 // Höchstens so viele Fahrten gleichzeitig im Vergleich (Kennzahlen, Ringe, Tabelle, Profil)
 const MAX_SEL = 5;
+const lead = () => mets[0];
+// Werte aus der Adresse (wert=w,v,h, Profilwert zuerst; auch ein einzelner wie früher)
+const parseMets = s => [...new Set(String(s || '').split(','))].filter(k => k in METRICS);
+// Wie viele Werte gleichzeitig: Regel nach Zahl der Fahrten, mehr, wenn die Tabelle Platz hat
+// (Datenspalte etwa 56 px, dazu die km-Spalte; Rechnung in uebersicht.js)
+const metLimit = () => U.maxMetrics(shown().length, Math.floor(($('table').clientWidth - 48) / 56));
+// Auswahl der Werte bereinigen: Gang nur, wenn eine Fahrt Gangdaten hat; auf die Grenze kürzen (die zuletzt
+// gewählten bleiben); einer bleibt immer. true, wenn die Grenze Werte gekürzt hat
+function fitMets() {
+    if (!shown().some(R => hasK(R, 'g'))) mets = mets.filter(k => k !== 'g');
+    const before = mets.length;
+    mets = mets.slice(0, metLimit());
+    if (!mets.length) mets = ['v'];
+    return mets.length < before;
+}
+// Kurzer Hinweis, wenn Werte wegen der Grenze wegfallen (Statuszeile, role="status")
+function metNote() {
+    const n = shown().length, m = metLimit();
+    setStatus(m === 1 ? tx('Bei {n} Fahrten nur ein Wert gleichzeitig.', 'With {n} rides only one value at a time.', {n})
+        : tx('Bei {n} Fahrten höchstens {m} Werte gleichzeitig.', 'With {n} rides at most {m} values at a time.', {n, m}));
+    clearTimeout(metNote.t);
+    metNote.t = setTimeout(() => { if (!overview?.running && !overview?.pending) setStatus(''); }, 4000);
+}
 // Kurzname einer Fahrt für Spaltenköpfe: Datum, bei mehreren Runden „R2“
 const dayLap = R => day(R) + (R.laps > 1 ? NB + tx('R{n}', 'L{n}', {n: R.lap}) : '');
 
 // --- Adresse: route, fahrten, wert ---
 function readUrl() {
     const q = new URLSearchParams(location.search);
-    return {route: q.get('route'), rides: (q.get('fahrten') || '').split(',').filter(Boolean), metric: q.get('wert')};
+    return {route: q.get('route'), rides: (q.get('fahrten') || '').split(',').filter(Boolean), mets: parseMets(q.get('wert'))};
 }
 // Übersicht: Adresse ohne route, fahrten und wert
 function writeUrlOverview(push) {
@@ -403,7 +435,7 @@ function writeUrl(push) {
     if (!route) return;
     const q = new URLSearchParams({route: route.key});
     if (sel.length) q.set('fahrten', sel.join(','));
-    q.set('wert', metric);
+    q.set('wert', mets.join(','));
     const url = '?' + q.toString();
     if (url !== location.search) history[push ? 'pushState' : 'replaceState'](null, '', url);
 }
@@ -609,8 +641,7 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
     sel = [...new Set(want)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
     if (!sel.length) sel = def.map(x => x.id).slice(0, MAX_SEL);
-    if (initial && url.metric && METRICS[url.metric]) metric = url.metric;
-    if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
+    if (initial && url.mets.length) mets = url.mets;
     pinZone = hoverZone = null; curKm = null;
     showMsg('');
     $('ov').hidden = true;
@@ -626,7 +657,7 @@ window.addEventListener('popstate', () => {
     if (!route) return;
     const s = [...new Set(u.rides)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
     if (s.length) sel = s;
-    if (u.metric && METRICS[u.metric]) metric = u.metric;
+    if (u.mets.length) mets = u.mets;
     render();
 });
 
@@ -714,8 +745,9 @@ $('rides').addEventListener('click', e => {
         drawRides.t = setTimeout(() => { if (!overview?.running && !overview?.pending) setStatus(''); }, 4000);
         return;
     } else sel.push(id);
-    if (metric === 'g' && !shown().some(R => hasK(R, 'g'))) metric = 'v';
+    const nMets = mets.length;
     render();
+    if (mets.length < nMets) metNote();
     writeUrl(false);
     $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
 });
@@ -825,22 +857,38 @@ function drawZonesNow() {
     });
 }
 
-// --- Reiter: Wert im Profil ---
+// --- Werte über dem Profil: Knöpfe zum An- und Abwählen (aria-pressed). Alle gewählten stehen in der Tabelle,
+// der zuletzt gewählte („lead“, gefüllt) im Profil. Grenze je nach Zahl der Fahrten (metLimit) ---
 function drawTabs() {
     const gearOk = shown().some(R => hasK(R, 'g'));
     $('tabs').innerHTML = Object.entries(METRICS).map(([k, [t]]) => {
-        const off = k === 'g' && !gearOk, on = k === metric;
-        const title = off ? ` title="${esc(tx('Gang: erst für neue Fahrten aufgezeichnet, keine der gewählten Fahrten hat Gangdaten', 'Gear: only recorded for new rides, none of the selected rides has gear data'))}"` : '';
-        return `<button type="button" class="tab" role="tab" data-m="${k}" aria-selected="${on}" aria-controls="big" tabindex="${on ? 0 : -1}"${off ? ' aria-disabled="true"' : ''}${title}>${esc(t)}</button>`;
+        const off = k === 'g' && !gearOk, on = mets.includes(k), isLead = k === lead();
+        const tip = off ? tx('Gang: erst für neue Fahrten aufgezeichnet, keine der gewählten Fahrten hat Gangdaten', 'Gear: only recorded for new rides, none of the selected rides has gear data')
+            : isLead ? t + ' – ' + tx('im Profil', 'in profile') : '';
+        return `<button type="button" class="tab${isLead ? ' lead' : ''}" data-m="${k}" aria-pressed="${on}" aria-controls="big table"${off ? ' aria-disabled="true"' : ''}`
+            + (isLead ? ` aria-label="${esc(tip)}"` : '') + (tip ? ` title="${esc(tip)}"` : '') + `>${esc(t)}</button>`;
     }).join('');
 }
 $('tabs').addEventListener('click', e => {
     const b = e.target.closest('.tab');
-    if (!b || b.getAttribute('aria-disabled') === 'true' || b.dataset.m === metric) return;
-    metric = b.dataset.m;
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    const k = b.dataset.m;
+    let cut = false;
+    if (k === lead()) {
+        // zweiter Klick auf den Profilwert wählt ihn ab, der davor gewählte kommt ins Profil; einer bleibt immer
+        if (mets.length === 1) return;
+        mets = mets.slice(1);
+    } else if (mets.includes(k)) {
+        mets = [k, ...mets.filter(x => x !== k)];   // gewählt, aber nicht im Profil: kommt ins Profil
+    } else {
+        mets = [k, ...mets];                         // neu: ins Profil; über der Grenze fällt der älteste weg
+        cut = mets.length > metLimit();
+    }
+    fitMets();
+    if (cut) metNote();
     drawTabs(); drawBig(); drawTable();
     writeUrl(false);
-    $('tabs').querySelector(`[data-m="${metric}"]`)?.focus();
+    $('tabs').querySelector(`[data-m="${k}"]`)?.focus();
 });
 $('tabs').addEventListener('keydown', e => {
     const keys = Object.keys(METRICS), i = keys.indexOf(e.target.dataset?.m);
@@ -849,6 +897,18 @@ $('tabs').addEventListener('keydown', e => {
     const j = e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
     $('tabs').querySelector(`[data-m="${keys[j]}"]`)?.focus();
 });
+// Fenstergröße geändert: passt weniger in die Tabelle, fallen die ältesten Werte weg
+{
+    let raf = 0;
+    window.addEventListener('resize', () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => {
+            if (!route || $('view').hidden || !main() || !fitMets()) return;
+            drawTabs(); drawBig(); drawTable();
+            writeUrl(false);
+        });
+    });
+}
 
 // --- Profil: Höhe grau, Linie des gewählten Werts je Fahrt, Zonenband je 250 m ---
 const W = 900, H = 330, PAD = 40, RIGHT = 50;
@@ -890,8 +950,8 @@ function drawBig() {
     }
     $('bandNote').textContent = ZR ? tx('Farbiges Band unter dem Profil: Leistungszone je 250 m der Fahrt vom {d}.', 'Coloured band below the profile: power zone per 250 m of the ride on {d}.', {d: day(ZR)}).replace(/\.\.$/, '.') // „15.12.“ bringt den Punkt schon mit
         : tx('Kein Zonenband: keine der gewählten Fahrten hat Leistungsdaten und FTP.', 'No zone band: none of the selected rides has power data and an FTP.');
-    // Linien des gewählten Werts, Hauptfahrt oben
-    const k = metric, vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i)));
+    // Linien des Profilwerts (lead), Hauptfahrt oben
+    const k = lead(), vals = list.map(R => R.km.map((_, i) => kmVal(R, k, i)));
     const all = vals.flat().filter(v => v != null);
     let lo = Math.min(...all), hiV = Math.max(...all);
     if (!all.length) { lo = 0; hiV = 1; }
@@ -967,16 +1027,20 @@ function hideKm() {
     });
 }
 
-// --- Tabelle je Kilometer: nur der Wert des Umschalters über dem Profil, eine Spalte je gewählter Fahrt
-// (Kopf in Fahrtfarbe), die Spalte der Hauptfahrt hervorgehoben ---
+// --- Tabelle je Kilometer: alle gewählten Werte (in fester Reihenfolge), je Wert eine Gruppe mit einer Spalte je
+// gewählter Fahrt (Kopf in Fahrtfarbe), die Spalte der Hauptfahrt hervorgehoben. Eine Fahrt: eine Spalte je Wert ---
 function drawTable() {
-    const list = shown(), k = metric, [name, u] = METRICS[k];
-    const n = Math.max(...list.map(R => R.km.length));
-    const sel_ = j => (j === 0 ? ' class="sel"' : '');
-    let t = `<table><thead><tr><th scope="col">km<small>${esc(name)}${u ? ' (' + esc(u) + ')' : ''}</small></th>`
-        + list.map((R, j) => `<th scope="col"${sel_(j)} style="color:${colorOf(R)}" title="${esc(dfLong.format(new Date(R.start)))}">${esc(day(R))}${R.laps > 1 ? `<small>${esc(tx('R{n}', 'L{n}', {n: R.lap}))}</small>` : ''}</th>`).join('')
-        + '</tr></thead><tbody>';
-    for (let i = 0; i < n; i++) t += `<tr><td>${i + 1}</td>` + list.map((R, j) => `<td${sel_(j)}>${num(R, k, i)}</td>`).join('') + '</tr>';
+    const list = shown(), ks = Object.keys(METRICS).filter(k => mets.includes(k));
+    const n = Math.max(...list.map(R => R.km.length)), one = list.length === 1;
+    const cls = (j, first) => { const c = [!one && j === 0 ? 'sel' : '', first ? 'g0' : ''].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };
+    const head = k => esc(METRICS[k][0]) + (METRICS[k][1] ? `<small>${esc(METRICS[k][1])}</small>` : '');
+    const rideTh = (R, j) => `<th scope="col"${cls(j, j === 0)} style="color:${colorOf(R)}" title="${esc(dfLong.format(new Date(R.start)))}">${esc(day(R))}${R.laps > 1 ? `<small>${esc(tx('R{n}', 'L{n}', {n: R.lap}))}</small>` : ''}</th>`;
+    let t = '<table><thead>';
+    if (one) t += `<tr><th scope="col">km</th>` + ks.map(k => `<th scope="col" class="g0" title="${esc(dfLong.format(new Date(list[0].start)))}">${head(k)}</th>`).join('') + '</tr>';
+    else t += `<tr><th scope="col" rowspan="2">km</th>` + ks.map(k => `<th scope="colgroup" colspan="${list.length}" class="grp">${head(k)}</th>`).join('') + '</tr>'
+        + '<tr>' + ks.map(() => list.map(rideTh).join('')).join('') + '</tr>';
+    t += '</thead><tbody>';
+    for (let i = 0; i < n; i++) t += `<tr><td>${i + 1}</td>` + ks.map(k => list.map((R, j) => `<td${cls(j, j === 0)}>${num(R, k, i)}</td>`).join('')).join('') + '</tr>';
     $('table').innerHTML = t + '</tbody></table>';
 }
 
@@ -1176,6 +1240,7 @@ $('ov').addEventListener('click', e => {
 
 function render() {
     if (!route || !main()) return;
+    fitMets();
     drawRides();
     $('kpi1').innerHTML = statHtml(kpiMain);
     $('kpi2').innerHTML = statHtml(kpiSecond, 5);

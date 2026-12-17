@@ -168,5 +168,16 @@
         return [...by.values()].sort((a, b) => b.time - a.time || b.count - a.count).slice(0, n);
     }
 
-    g.zkUebersicht = {GROUPS, WGROUPS, weekStart, nextWeek, assign, without, totals, weeks, weekSum, thisWeek, bests, zones, recent, top};
+    // Routenansicht: wie viele Werte (Tempo, Watt, Puls, Kadenz, Gang) gleichzeitig in Tabelle und Auswahl.
+    // Regel: 1 Fahrt alle 5, 2 Fahrten 2, ab 3 Fahrten 1; passen mehr Spalten in die Tabelle
+    // (fit = Zahl der Datenspalten, die nebeneinander Platz haben), dann so viele, wie für alle Fahrten passen.
+    // Immer mindestens 1, höchstens 5.
+    function maxMetrics(rides, fit) {
+        const n = Math.max(1, rides | 0);
+        const rule = n === 1 ? 5 : n === 2 ? 2 : 1;
+        const room = fit > 0 ? Math.floor(fit / n) : 0;
+        return Math.max(1, Math.min(5, Math.max(rule, room)));
+    }
+
+    g.zkUebersicht = {GROUPS, WGROUPS, weekStart, nextWeek, assign, without, totals, weeks, weekSum, thisWeek, bests, zones, recent, top, maxMetrics};
 })(typeof window !== 'undefined' ? window : globalThis);

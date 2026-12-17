@@ -13,12 +13,14 @@ Vorschlag: 0.9.0
   Steuerung heißt deshalb „Darstellung (Karte, Steuerung, Planer, Daten)“ und schaltet die Steuerung sofort um.
 - Datenseite: Bis zu 5 Fahrten lassen sich vergleichen. Kennzahlen zeigen unter dem großen Wert je weitere
   Fahrt eine kleine Zeile in ihrer Farbe, ohne Datum; je Fahrt ein Zonenring.
-- Datenseite: Die Kilometertabelle zeigt den Wert, der über dem Profil gewählt ist (Tempo, Watt, Puls, Kadenz,
+- Datenseite: Die Kilometertabelle zeigt die Werte, die über dem Profil gewählt sind (Tempo, Watt, Puls, Kadenz,
   Gang), mit einer Spalte je gewählter Fahrt. Auch Wertungen und Teilrunden-Hinweise gelten für alle gewählten Fahrten.
 - Datenseite: Die Gesamtzahlen („Gesamt“ statt „Seit Beginn der Mitschrift“), „Diese Woche“, die Wochenbalken
   und die Zeit in Zonen zählen jetzt alle Zwift-Fahrten aus Zwifts FIT-Dateien, auch ältere ohne Mitschrift,
   samt Anfahrt, Strecken zwischen Routen und Freeride (grau: „ohne Route“). Bestwerte bleiben bei den Routenfahrten.
 - Steuerung: Neben „Daten öffnen“ zeigen kleine Balken die km der letzten 8 Wochen, diese Woche orange.
+- Datenseite: Über dem Profil lassen sich mehrere Werte zugleich wählen; die Kilometertabelle zeigt sie nebeneinander,
+  das Profil den zuletzt gewählten. Bei einer Fahrt alle, bei zwei Fahrten zwei, ab drei Fahrten einer (mehr, wenn Platz ist).
 
 ## 0.8.0 – 2026-12-16
 
