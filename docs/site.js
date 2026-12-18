@@ -413,4 +413,36 @@
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.hs')) shut(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
   })();
+
+  /* Hero-Video: Einblendungen über und unter dem Handy laufen mit dem Video mit */
+  (function () {
+    var fig = document.querySelector('.demo-fig'), v = fig && fig.querySelector('video.demo');
+    if (!v) return;
+    var caps = [].map.call(fig.querySelectorAll('.demo-cap[data-t]'), function (p) {
+      var cues = p.dataset.t.split('|').map(function (c) { var i = c.indexOf(':'); return { t: parseFloat(c.slice(0, i)), x: c.slice(i + 1) }; });
+      return { el: p, span: p.querySelector('span'), cues: cues, cur: null };
+    });
+    function show(c, txt) {
+      if (c.cur === txt) return;
+      c.cur = txt;
+      var auto = txt.charAt(0) === '!', s = c.span;
+      s.style.opacity = '0';
+      setTimeout(function () {
+        if (c.cur !== txt) return;
+        s.textContent = auto ? txt.slice(1) : txt;
+        s.classList.toggle('is-auto', auto);
+        s.style.opacity = txt ? '1' : '0';
+      }, still ? 0 : 160);
+    }
+    function sync() {
+      if (!v.played.length && v.paused) return;   // noch Poster: Text im HTML passt dazu
+      caps.forEach(function (c) {
+        var txt = '';
+        c.cues.forEach(function (q) { if (v.currentTime >= q.t) txt = q.x; });
+        show(c, txt);
+      });
+    }
+    v.addEventListener('timeupdate', sync);
+    v.addEventListener('seeked', sync);
+  })();
 })();
