@@ -415,7 +415,9 @@
  "Nicht gespeichert.": "Non enregistré.",
  "Gespeichert, Werte werden neu berechnet …": "Enregistré, recalcul des valeurs …",
  "R{n}": "T{n}",
- "Frühere Version der Route ({km}): nicht vergleichbar": "Version antérieure du parcours ({km}) : non comparable",
+ "Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.": "Version antérieure du parcours ({km}) : non comparable à l’actuelle. Cliquer affiche cette sortie.",
+ "Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.": "Version actuelle du parcours : cliquer réaffiche ses sorties.",
+ "Frühere Version der Route: vergleichbar nur mit Fahrten derselben Version.": "Version antérieure du parcours : comparable uniquement avec les sorties de la même version.",
  "frühere Version": "version antérieure",
  "fast vollständig: Vergleich nur über die gefahrene Strecke": "presque complet : comparaison uniquement sur la distance parcourue",
  "FTP und Gewicht aus dem Zwift-Profil zur Zeit der Fahrt.": "FTP et poids issus du profil Zwift au moment de la sortie.",
@@ -491,5 +493,6 @@
  "Schnitt {km} km": "moyenne {km} km",
  "abgebrochene Runden (heller)": "tours interrompus (plus clair)",
  "abgebrochene Runden": "tours interrompus",
- "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Roulé sur un parcours, mais pas un tour complet : dernier tour commencé ou tour avant un changement. Couleur du groupe de parcours, plus claire et hachurée."
+ "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Roulé sur un parcours, mais pas un tour complet : dernier tour commencé ou tour avant un changement. Couleur du groupe de parcours, plus claire et hachurée.",
+ "direkt am Start": "directement au départ"
 }

@@ -495,6 +495,27 @@ function ownRoute(id) {
     return r;
 }
 // Gewählte eigene Route nach Speichern oder Löschen im Planer neu aufbauen bzw. abwählen
+// Nächster Einstieg einer eigenen Route für die Steuerung: die Zwift-Route mit der kürzesten Anfahrt zum
+// Startpunkt, wie der Planer sie als erste vorschlägt. Zwischengespeichert je Route und Speicherstand; neu
+// gelernte Startpunkte (startsLearned) rechnen alles neu.
+let startsLearned = 0;
+const ownStartCache = new Map();
+function ownStart(r) {
+    const key = `${r.saved}|${r.loop}|${startsLearned}`, hit = ownStartCache.get(r.id);
+    if (hit?.key === key) return hit.start;
+    let start = null;
+    const routes = db.byWorld.get(+r.world);
+    if (routes && r.waypoints?.length >= 2) {
+        try {
+            const plan = planRoute(routes, r.waypoints, {loop: !!r.loop});
+            const s = plan.error ? null : startSuggestions(routes, r.waypoints[0], plan.startFwd, 1)[0];
+            if (s) start = {name: s.routes[0].name, approach: s.approach, more: s.routes.length - 1};
+        } catch (e) { console.warn('Einstieg für', r.name, e.message); }
+    }
+    ownStartCache.set(r.id, {key, start});
+    return start;
+}
+
 function refreshOwn(id, removed = false) {
     const h = ownHash(id);
     if (ride.manualHash !== h) { db.byHash.delete(h); return; }
@@ -778,7 +799,7 @@ function applyState(state, user) {
         db.byHash.set(portal.hash, portal);
     }
     const route = inPortal ? portal : manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
-    if (!DEMO && state.routeId != null && starts.note(state.routeId, state)) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
+    if (!DEMO && state.routeId != null && starts.note(state.routeId, state) && ++startsLearned) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
     useRoute(route, !!manual);
     // Beim Nachspielen die aufgezeichnete Zeit, damit Wartezeiten (z. B. Einstieg mitten in der Route)
     // wie bei der echten Fahrt ablaufen
@@ -1238,7 +1259,7 @@ const handler = async (req, res) => {
         }
         if (p === '/api/own' && req.method === 'GET') {
             return sendJSON(res, 200, {routes: own.list.map(({waypoints, ...meta}) => ({...meta, points: waypoints.length, hash: ownHash(meta.id),
-                active: ride.manualHash === ownHash(meta.id)}))});
+                active: ride.manualHash === ownHash(meta.id), start: ownStart({...meta, waypoints})}))});
         }
         if (p === '/api/own' && req.method === 'POST') {
             const {id, name, world, waypoints, loop} = await readBody(req);

@@ -415,7 +415,9 @@
  "Nicht gespeichert.": "Non salvato.",
  "Gespeichert, Werte werden neu berechnet …": "Salvato, ricalcolo dei valori …",
  "R{n}": "G{n}",
- "Frühere Version der Route ({km}): nicht vergleichbar": "Versione precedente del percorso ({km}): non confrontabile",
+ "Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.": "Versione precedente del percorso ({km}): non confrontabile con quella attuale. Clic per mostrare questa uscita.",
+ "Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.": "Versione attuale del percorso: clic per mostrare di nuovo le sue uscite.",
+ "Frühere Version der Route: vergleichbar nur mit Fahrten derselben Version.": "Versione precedente del percorso: confrontabile solo con uscite della stessa versione.",
  "frühere Version": "versione precedente",
  "fast vollständig: Vergleich nur über die gefahrene Strecke": "quasi completo: confronto solo sulla distanza percorsa",
  "FTP und Gewicht aus dem Zwift-Profil zur Zeit der Fahrt.": "FTP e peso dal profilo Zwift al momento dell’uscita.",
@@ -491,5 +493,6 @@
  "Schnitt {km} km": "media {km} km",
  "abgebrochene Runden (heller)": "giri interrotti (più chiaro)",
  "abgebrochene Runden": "giri interrotti",
- "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Pedalato su un percorso, ma non un giro completo: ultimo giro iniziato o giro prima di un cambio. Colore del gruppo di percorsi, più chiaro e tratteggiato."
+ "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Pedalato su un percorso, ma non un giro completo: ultimo giro iniziato o giro prima di un cambio. Colore del gruppo di percorsi, più chiaro e tratteggiato.",
+ "direkt am Start": "direttamente alla partenza"
 }

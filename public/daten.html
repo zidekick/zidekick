@@ -129,7 +129,7 @@
   button.chip:hover { border-color:var(--dim); background:var(--panel2); }
   .chip.ride[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
   .chip.ride[aria-pressed="true"] { border-color:var(--dim); }
-  .chip.old, .chip.old:hover { cursor:not-allowed; opacity:.5; background:var(--panel); border-color:var(--line); color:var(--muted); }
+  .chip.ride.other { opacity:.6; text-decoration:none; border-style:dashed; color:var(--muted); }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
   #rides { display:flex; flex-wrap:wrap; gap:6px; }
   .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--muted); margin-bottom:6px; }
@@ -390,12 +390,37 @@ darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); els
 // route: gezeigte Route (null = Übersicht); ovRides: Runden der Übersicht, ovActs: ganze Zwift-Aktivitäten (/api/daten/uebersicht)
 // mets: gewählte Werte (Tempo, Watt …), zuletzt gewählter zuerst; der erste („lead“) ist im Profil durchgezogen
 let overview = null, route = null, rides = [], sel = [], mets = ['v'], hoverZone = null, pinZone = null, curKm = null;
+// ver: gezeigte Version der Route (null = aktuelle); nur Fahrten dieser Version lassen sich vergleichen
+let ver = null;
 let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
 const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
 const day = R => df.format(new Date(R.start));
 const byId = id => rides.find(r => r.id === id);
-const comparable = R => R && R.version === route?.current;
+const shownVer = () => ver ?? route?.current;
+const comparable = R => !!R && R.version === shownVer();
+const isOld = R => R.version !== route?.current;
+// Farben neu vergeben, wenn die gezeigte Version wechselt: neueste orange, schnellste andere blau, weitere danach
+function assignColors() {
+    const ok = rides.filter(comparable);
+    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine);
+    // Teilrunden (Start fehlt) nie, außer es gibt nur sie
+    const whole = ok.filter(x => !x.partial), pool = (whole.length ? whole : ok).slice().sort((a, b) => b.start - a.start);
+    const newest = pool[0], others = pool.filter(x => x !== newest), full = others.filter(x => !x.nearly);
+    const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
+    const def = [newest, fastest].filter(Boolean);
+    let ci = 2;
+    for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
+    return def;
+}
+// Auswahl aus Kennungen (URL, vorheriger Stand): die Version der ersten gültigen Kennung wird gezeigt
+function pickSel(ids) {
+    const first = ids.map(byId).find(Boolean);
+    ver = first && isOld(first) ? first.version : null;
+    return [...new Set(ids)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
+}
+// Tag einer Fahrt (lokal), zum Sortieren: neueste Tage zuerst, innerhalb eines Tages Runde 1 zuerst
+const dayKey = R => { const d = new Date(R.start); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
 // Fehlt ein Wert über die ganze Fahrt (kein Pulsgurt, kein Leistungsmesser), ist das „keine Daten“; 0 W ist ein echter Wert
 const hasK = (R, k) => !!R && (k === 'g' ? R.km.some(e => e.g != null) : R.avg?.[k] != null);
 const kmVal = (R, k, i) => (hasK(R, k) ? R.km[i]?.[k] ?? null : null);
@@ -516,7 +541,7 @@ function drawSide() {
             if (r.nearly) count += ' · ' + tx('fast vollst.', 'nearly compl.');
             if (r.partial) count += ' · ' + (r.partialFrom != null ? fromLabel(r.partialFrom) : tx('Teilrunden', 'partial laps'));
             h += `<a class="route${r.deleted ? ' gone' : ''}" href="?route=${encodeURIComponent(r.routeKey)}" data-key="${esc(r.routeKey)}"${r.routeKey === cur ? ' aria-current="page"' : ''}`
-                + ` title="${esc(tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
+                + ` title="${esc(r.attempts === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
         }
         h += '</div>';
     }
@@ -644,21 +669,13 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     }
     const prevSel = keep ? sel.slice() : null;
     route = {...r.body, key};
-    // neueste zuerst; Fahrten früherer Versionen hinten
-    rides = route.rides.slice().sort((a, b) => comparable(b) - comparable(a) || b.start - a.start);
-    const ok = rides.filter(comparable);
-    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine);
-    // Teilrunden (Start fehlt) nie, außer es gibt nur sie
-    const whole = ok.filter(x => !x.partial), pool = whole.length ? whole : ok;
-    const newest = pool[0], others = pool.filter(x => x !== newest), full = others.filter(x => !x.nearly);
-    const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
-    const def = [newest, fastest].filter(Boolean);
-    let ci = 2;
-    for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
+    // neueste Tage zuerst, am selben Tag Runde 1 zuerst; Fahrten früherer Versionen hinten
+    rides = route.rides.slice().sort((a, b) => isOld(a) - isOld(b) || dayKey(b) - dayKey(a) || a.start - b.start);
     const url = readUrl();
     const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
-    sel = [...new Set(want)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
-    if (!sel.length) sel = def.map(x => x.id).slice(0, MAX_SEL);
+    sel = pickSel(want);
+    assignColors();
+    if (!sel.length) { ver = null; sel = assignColors().map(x => x.id).slice(0, MAX_SEL); }
     if (initial && url.mets.length) mets = url.mets;
     pinZone = hoverZone = null; curKm = null;
     showMsg('');
@@ -673,8 +690,8 @@ window.addEventListener('popstate', () => {
     if (!u.route) { if (route || $('ov').hidden) showOverview(); return; }
     if (u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
     if (!route) return;
-    const s = [...new Set(u.rides)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
-    if (s.length) sel = s;
+    const before = ver, s = pickSel(u.rides);
+    if (s.length) { sel = s; assignColors(); } else ver = before;
     if (u.mets.length) mets = u.mets;
     render();
 });
@@ -720,8 +737,11 @@ function drawRides() {
     $('rides').innerHTML = rides.map(R => {
         const when = dfLong.format(new Date(R.start));
         if (!comparable(R)) {
-            const t = tx('Frühere Version der Route ({km}): nicht vergleichbar', 'Earlier version of the route ({km}): not comparable', {km: nf1.format(R.dist / 1000) + NB + 'km'});
-            return `<button type="button" class="chip ride old" aria-disabled="true" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${esc(day(R))} · ${esc(tx('frühere Version', 'earlier version'))}</button>`;
+            // andere Version: nicht mit den gezeigten vergleichbar, ein Klick zeigt sie allein
+            const t = isOld(R)
+                ? tx('Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.', 'Earlier version of the route ({km}): not comparable with the current one. Click to show this ride.', {km: nf1.format(R.dist / 1000) + NB + 'km'})
+                : tx('Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.', 'Current version of the route: click to show its rides again.');
+            return `<button type="button" class="chip ride other" data-id="${esc(R.id)}" aria-pressed="false" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${esc(rideLabel(R))}${isOld(R) ? ' · ' + esc(tx('frühere Version', 'earlier version')) : ''}</button>`;
         }
         let t = when;
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
@@ -749,7 +769,16 @@ $('rides').addEventListener('click', e => {
     const b = e.target.closest('button.ride');
     if (!b || !b.dataset.id) return;
     const id = b.dataset.id;
-    if (sel.includes(id)) {
+    if (!comparable(byId(id))) {
+        // andere Version: sie allein zeigen (Fahrten verschiedener Versionen lassen sich nicht vergleichen)
+        const R = byId(id);
+        ver = isOld(R) ? R.version : null;
+        sel = [id];
+        assignColors();
+        setStatus(isOld(R) ? tx('Frühere Version der Route: vergleichbar nur mit Fahrten derselben Version.', 'Earlier version of the route: comparable only with rides of the same version.') : '');
+        clearTimeout(drawRides.t);
+        drawRides.t = setTimeout(() => { if (!overview?.running && !overview?.pending) setStatus(''); }, 4000);
+    } else if (sel.includes(id)) {
         if (sel.length === 1) {
             setStatus(tx('Eine Fahrt bleibt immer gewählt.', 'One ride always stays selected.'));
             clearTimeout(drawRides.t);

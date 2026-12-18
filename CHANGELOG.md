@@ -6,6 +6,15 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.8.2
+
+- Steuerung: Unter jeder eigenen Route steht der nächste Einstieg wie im Planer, also die Zwift-Route mit der kürzesten
+  Anfahrt und die km bis zum Start (oder „direkt am Start“). Der Umweg über den Planer entfällt.
+- Datenseite: Am selben Tag stehen die Runden in ihrer Reihenfolge (R1 vor R2 …), die Tage bleiben neueste zuerst.
+- Datenseite: Fahrten auf einer früheren Version der Route lassen sich wieder anklicken; ein Klick zeigt sie allein (mit
+  Fahrten derselben Version vergleichbar), ein Klick auf eine Fahrt der aktuellen Version wechselt zurück.
+- Datenseite: „1 Fahrt“ statt „1 Fahrten“ im Tooltip der Routenliste.
+
 ## 0.8.1 – 2026-12-17
 
 - Steuerung und Routenplaner folgen jetzt auch der Darstellung hell/dunkel/wie Gerät. Die Kartenfläche im
