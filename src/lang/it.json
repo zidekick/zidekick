@@ -514,11 +514,9 @@
  "Schließen": "Chiudi",
  "Die Datei ist zu groß für eine Route (höchstens 100 KB).": "Il file è troppo grande per un percorso (al massimo 100 KB).",
  "Die Datei ist kein gültiges JSON.": "Il file non è un JSON valido.",
- "Nicht übernommen: {e}": "Non importato: {e}",
  "unbekannter Fehler": "errore sconosciuto",
  "Laufroute: erscheint unter „Meine Routen“ im Laufmodus.": "Percorso di corsa: compare in «I miei percorsi» in modalità corsa.",
  "Radroute: erscheint unter „Meine Routen“ im Radmodus.": "Percorso in bici: compare in «I miei percorsi» in modalità bici.",
- "„{name}“ · {world} · {km} · {hm} m{loop} – geprüft, die Strecke ist befahrbar.": "«{name}» · {world} · {km} · {hm} m{loop} – verificato, il percorso è percorribile.",
  "„{name}“ ist gespeichert.": "«{name}» è salvato.",
  "Route importieren …": "Importa percorso …",
  "Keine ZIDEKICK-Route: Die Datei enthält kein Routenobjekt.": "Non è un percorso ZIDEKICK: il file non contiene alcun percorso.",
@@ -537,5 +535,8 @@
  "Wegpunkt {n}: Stelle auf der Straße ungültig.": "Punto di passaggio {n}: posizione sulla strada non valida.",
  "Wegpunkt {n}: Koordinate ungültig.": "Punto di passaggio {n}: coordinata non valida.",
  "Wegpunkt {n}: Straße {r} gibt es in {w} nicht.": "Punto di passaggio {n}: la strada {r} non esiste in {w}.",
- "Die Route lässt sich nicht nachfahren: {e}.": "Il percorso non si può seguire: {e}."
+ "Die Route lässt sich nicht nachfahren: {e}.": "Il percorso non si può seguire: {e}.",
+ "Abbrechen": "Annulla",
+ "Nicht übernommen": "Non importato",
+ "geprüft, die Strecke ist befahrbar.": "verificato, il percorso è percorribile."
 }

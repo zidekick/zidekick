@@ -514,11 +514,9 @@
  "Schließen": "Fermer",
  "Die Datei ist zu groß für eine Route (höchstens 100 KB).": "Le fichier est trop volumineux pour un parcours (100 Ko au maximum).",
  "Die Datei ist kein gültiges JSON.": "Le fichier n’est pas un JSON valide.",
- "Nicht übernommen: {e}": "Non importé : {e}",
  "unbekannter Fehler": "erreur inconnue",
  "Laufroute: erscheint unter „Meine Routen“ im Laufmodus.": "Parcours de course à pied : apparaît sous « Mes parcours » en mode course.",
  "Radroute: erscheint unter „Meine Routen“ im Radmodus.": "Parcours vélo : apparaît sous « Mes parcours » en mode vélo.",
- "„{name}“ · {world} · {km} · {hm} m{loop} – geprüft, die Strecke ist befahrbar.": "« {name} » · {world} · {km} · {hm} m{loop} – vérifié, le parcours est praticable.",
  "„{name}“ ist gespeichert.": "« {name} » est enregistré.",
  "Route importieren …": "Importer un parcours …",
  "Keine ZIDEKICK-Route: Die Datei enthält kein Routenobjekt.": "Pas un parcours ZIDEKICK : le fichier ne contient aucun parcours.",
@@ -537,5 +535,8 @@
  "Wegpunkt {n}: Stelle auf der Straße ungültig.": "Point de passage {n} : position sur la route non valide.",
  "Wegpunkt {n}: Koordinate ungültig.": "Point de passage {n} : coordonnée non valide.",
  "Wegpunkt {n}: Straße {r} gibt es in {w} nicht.": "Point de passage {n} : la route {r} n’existe pas dans {w}.",
- "Die Route lässt sich nicht nachfahren: {e}.": "Le parcours ne peut pas être suivi : {e}."
+ "Die Route lässt sich nicht nachfahren: {e}.": "Le parcours ne peut pas être suivi : {e}.",
+ "Abbrechen": "Annuler",
+ "Nicht übernommen": "Non importé",
+ "geprüft, die Strecke ist befahrbar.": "vérifié, le parcours est praticable."
 }

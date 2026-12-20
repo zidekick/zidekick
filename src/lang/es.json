@@ -514,11 +514,9 @@
  "Schließen": "Cerrar",
  "Die Datei ist zu groß für eine Route (höchstens 100 KB).": "El archivo es demasiado grande para una ruta (máximo 100 KB).",
  "Die Datei ist kein gültiges JSON.": "El archivo no es un JSON válido.",
- "Nicht übernommen: {e}": "No importada: {e}",
  "unbekannter Fehler": "error desconocido",
  "Laufroute: erscheint unter „Meine Routen“ im Laufmodus.": "Ruta de carrera: aparece en «Mis rutas» en el modo carrera.",
  "Radroute: erscheint unter „Meine Routen“ im Radmodus.": "Ruta de bici: aparece en «Mis rutas» en el modo bici.",
- "„{name}“ · {world} · {km} · {hm} m{loop} – geprüft, die Strecke ist befahrbar.": "«{name}» · {world} · {km} · {hm} m{loop} – comprobada, la ruta se puede seguir.",
  "„{name}“ ist gespeichert.": "«{name}» está guardada.",
  "Route importieren …": "Importar ruta …",
  "Keine ZIDEKICK-Route: Die Datei enthält kein Routenobjekt.": "No es una ruta de ZIDEKICK: el archivo no contiene ninguna ruta.",
@@ -537,5 +535,8 @@
  "Wegpunkt {n}: Stelle auf der Straße ungültig.": "Punto de paso {n}: posición en la carretera no válida.",
  "Wegpunkt {n}: Koordinate ungültig.": "Punto de paso {n}: coordenada no válida.",
  "Wegpunkt {n}: Straße {r} gibt es in {w} nicht.": "Punto de paso {n}: la carretera {r} no existe en {w}.",
- "Die Route lässt sich nicht nachfahren: {e}.": "La ruta no se puede seguir: {e}."
+ "Die Route lässt sich nicht nachfahren: {e}.": "La ruta no se puede seguir: {e}.",
+ "Abbrechen": "Cancelar",
+ "Nicht übernommen": "No importada",
+ "geprüft, die Strecke ist befahrbar.": "comprobada, la ruta se puede seguir."
 }
