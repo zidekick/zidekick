@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.9.0
+## 0.9.0 – 2026-12-20
 
 - Kopplung: Abbiegen, Automatik, Routen ändern und Einstellungen gehen im Heimnetz nur noch von gekoppelten
   Geräten aus, nicht mehr von jedem Gerät im WLAN. Ansehen darf die Karte weiterhin jedes. Der QR-Code in der
