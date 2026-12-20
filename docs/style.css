@@ -500,3 +500,23 @@ a, button, summary { touch-action: manipulation; }
 .dash-facts strong { color: var(--ink); }
 .dash-open { color: var(--muted); font-size: .95rem; }
 .dash-menu { margin-bottom: clamp(20px, 3vw, 28px); }
+
+/* Presseseite (/presse, /en/press) */
+.press .lead { color: var(--muted); font-size: 1.1rem; }
+.press-stand { color: var(--muted); font-size: .9rem; }
+.press-dl { background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+.press-dl .btn-primary { margin-bottom: 14px; }
+.press-dl .dl-meta { margin: 0 0 16px; }
+.press-pdfs { display: flex; flex-wrap: wrap; gap: 10px; }
+.press-copies { display: grid; gap: 12px; }
+.press .press-copy h3 { margin-top: 0; }
+.press-copy p { color: var(--text); -webkit-user-select: text; user-select: text; }
+.press-table-wrap { overflow-x: auto; }
+.press-facts { width: 100%; border-collapse: collapse; font-size: .97rem; }
+.press-facts th, .press-facts td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+.press-facts th { color: var(--ink); font-weight: 650; white-space: nowrap; width: 1%; padding-right: 20px; }
+.press-imgs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 600px) { .press-imgs { grid-template-columns: 1fr; } .press-facts th { white-space: normal; } }
+.press-img { margin: 0; }
+.press-img img { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-soft); }
+.press-img figcaption { font-size: .88rem; color: var(--muted); margin-top: 6px; }
