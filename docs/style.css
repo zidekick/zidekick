@@ -499,3 +499,4 @@ a, button, summary { touch-action: manipulation; }
 .dash-facts li::before { content: "✓"; position: absolute; left: 0; color: var(--orange-ink); font-weight: 800; }
 .dash-facts strong { color: var(--ink); }
 .dash-open { color: var(--muted); font-size: .95rem; }
+.dash-menu { margin-bottom: clamp(20px, 3vw, 28px); }
