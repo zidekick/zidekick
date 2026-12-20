@@ -123,20 +123,48 @@
   .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; }
   /* Routenansicht: kompakt, gleiche Farben und Karte wie die Übersicht */
   .title { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
-  .title h2 { margin:0 8px 0 0; font-size:18px; }
+  .title h2 { margin:0 8px 0 0; font-size:18px; flex-basis:100%; }
   .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:var(--panel); white-space:nowrap; }
   button.chip { cursor:pointer; }
   button.chip:hover { border-color:var(--dim); background:var(--panel2); }
-  .chip.ride[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
-  .chip.ride[aria-pressed="true"] { border-color:var(--dim); }
-  .chip.old, .chip.old:hover { cursor:not-allowed; opacity:.5; background:var(--panel); border-color:var(--line); color:var(--muted); }
+  /* Fahrtauswahl: Liste mit fester Höhe (scrollt), sortierbar nach Datum oder Tempo */
+  /* Fahrtauswahl: gewählte Fahrten als Chips (× wählt ab), weitere über das Menü „+ Fahrt“ (Liste mit Sortierung) */
+  .ridePick { position:relative; flex:1 1 100%; max-width:560px; }
+  .rideChips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .rideChips .chip { padding:3px 4px 3px 10px; }
+  .rideChips .chip .tm { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .rideChips .chip button { font:inherit; border:0; background:none; color:var(--muted); cursor:pointer; padding:0 5px; border-radius:50%; line-height:1.3; }
+  .rideChips .chip button:hover { background:var(--panel2); color:var(--text); }
+  .rideChips .add { font:inherit; font-size:13px; border:1px dashed var(--dim); border-radius:999px; padding:3px 12px; background:none; color:var(--text); cursor:pointer; }
+  .rideChips .add:hover, .rideChips .add[aria-expanded="true"] { background:var(--panel2); }
+  .ridePop { position:absolute; z-index:20; left:0; right:0; top:calc(100% + 4px); background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  .rideFoot { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .rideFoot button { font:inherit; background:var(--text); color:var(--panel); border:0; border-radius:6px; padding:4px 12px; cursor:pointer; }
+  .rideHead { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .rideHead select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:1px 4px; margin-left:4px; }
+  #rides { max-height:min(340px, 55vh); overflow:auto; }
+  button.ride { display:grid; grid-template-columns:14px 1fr auto auto; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:13px;
+    color:var(--text); background:none; border:0; border-top:1px solid var(--line); padding:5px 10px; cursor:pointer; }
+  button.ride:first-child { border-top:0; }
+  button.ride:hover { background:var(--panel2); }
+  button.ride[aria-pressed="true"] { background:color-mix(in srgb, var(--panel2) 70%, transparent); font-weight:600; }
+  button.ride .dot { box-sizing:border-box; }
+  button.ride[aria-pressed="false"] .dot { background:none !important; border:2px solid var(--dim); }
+  button.ride .n small { color:var(--muted); font-weight:400; margin-left:6px; }
+  button.ride .v { font-variant-numeric:tabular-nums; color:var(--muted); font-weight:400; }
+  button.ride .v.tm { color:inherit; }
+  button.ride.other { color:var(--muted); }
+  button.ride.other .dot { border-style:dashed; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
-  #rides { display:flex; flex-wrap:wrap; gap:6px; }
   .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--muted); margin-bottom:6px; }
   .ftpRow form { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
   .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
   .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; font-size:12px; }
   .ftpRow button.small:hover { background:var(--panel2); }
+  .ftpRow form[hidden], .ftpRow button[hidden] { display:none; }
+  .ftpRow button.edit { border:0; background:none; padding:0 2px; cursor:pointer; color:var(--muted); font-size:12px; text-decoration:underline; }
+  .ftpRow button.edit:hover { color:var(--text); }
   .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--muted); font-size:14px; line-height:1; border-radius:50%; }
   .info:hover, .info[aria-expanded="true"] { color:var(--text); }
   .pop { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--text); margin:4px 0 8px; max-width:780px; }
@@ -213,6 +241,7 @@
   .segs h3 { font-size:13px; margin:0 0 4px; }
   .segs table { border:1px solid var(--line); border-radius:8px; }
   .segs th { position:static; }
+  .segs small.from { display:block; color:var(--muted); font-size:11px; }
   @media (max-width: 1350px) {
     .grid2 { grid-template-columns:1fr; }
     .tablebox { max-height:420px; }
@@ -293,18 +322,35 @@
     <section class="card" id="view" hidden>
       <div class="title">
         <h2 id="rname"></h2>
-        <div id="rides" role="group" aria-label="Fahrten"></div>
+        <div class="ridePick" id="ridePick">
+          <div class="rideChips" id="rideChips"></div>
+          <div class="ridePop" id="ridePop" hidden>
+          <div class="rideHead">
+            <span id="rideCount"></span>
+            <label><span data-t="Sortieren|Sort">Sortieren</span>
+              <select id="rideSort">
+                <option value="date" data-t="Neueste zuerst|Newest first">Neueste zuerst</option>
+                <option value="fast" data-t="Schnellste zuerst|Fastest first">Schnellste zuerst</option>
+                <option value="slow" data-t="Langsamste zuerst|Slowest first">Langsamste zuerst</option>
+              </select>
+            </label>
+          </div>
+          <div id="rides" role="group" aria-label="Fahrten"></div>
+          <div class="rideFoot"><span data-t="Klick wählt oder wählt ab · Esc schließt|Click selects or deselects · Esc closes">Klick wählt oder wählt ab · Esc schließt</span>
+            <button type="button" id="rideDone" data-t="Fertig|Done">Fertig</button></div>
+          </div>
+        </div>
       </div>
       <div class="ftpRow">
-        <span><span id="ftpShown"></span> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
-        <form id="older">
+        <span><span id="ftpShown"></span> <button type="button" class="edit" id="olderEdit" aria-expanded="false" aria-controls="older" hidden data-t="ändern|change">ändern</button> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
+        <form id="older" hidden>
           <label for="ftp" data-t="Für ältere Fahrten: FTP|For older rides: FTP">Für ältere Fahrten: FTP</label>
           <input id="ftp" type="number" min="50" max="1000" step="1" inputmode="numeric"> W ·
           <label for="kg" data-t="Gewicht|Weight">Gewicht</label>
           <input id="kg" type="number" min="30" max="200" step="0.1" inputmode="decimal"> kg
           <button type="submit" class="small" data-t="Übernehmen|Apply">Übernehmen</button>
-          <span id="olderMsg" role="status"></span>
         </form>
+        <span id="olderMsg" role="status"></span>
       </div>
       <div class="pop" id="ftpInfo" hidden></div>
       <p class="partnote" id="partNote" hidden></p>
@@ -390,12 +436,39 @@ darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); els
 // route: gezeigte Route (null = Übersicht); ovRides: Runden der Übersicht, ovActs: ganze Zwift-Aktivitäten (/api/daten/uebersicht)
 // mets: gewählte Werte (Tempo, Watt …), zuletzt gewählter zuerst; der erste („lead“) ist im Profil durchgezogen
 let overview = null, route = null, rides = [], sel = [], mets = ['v'], hoverZone = null, pinZone = null, curKm = null;
+// ver: gezeigte Version der Route (null = aktuelle); nur Fahrten dieser Version lassen sich vergleichen
+let ver = null;
+// rideSort: Reihenfolge der Fahrtliste (date: neueste zuerst, fast/slow: nach Ø Tempo); bleibt im Browser
+let rideSort = 'date';
 let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
 const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
 const day = R => df.format(new Date(R.start));
 const byId = id => rides.find(r => r.id === id);
-const comparable = R => R && R.version === route?.current;
+const shownVer = () => ver ?? route?.current;
+const comparable = R => !!R && R.version === shownVer();
+const isOld = R => R.version !== route?.current;
+// Farben neu vergeben, wenn die gezeigte Version wechselt: neueste orange, schnellste andere blau, weitere danach
+function assignColors() {
+    const ok = rides.filter(comparable);
+    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine);
+    // Teilrunden (Start fehlt) nie, außer es gibt nur sie
+    const whole = ok.filter(x => !x.partial), pool = (whole.length ? whole : ok).slice().sort((a, b) => b.start - a.start);
+    const newest = pool[0], others = pool.filter(x => x !== newest), full = others.filter(x => !x.nearly);
+    const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
+    const def = [newest, fastest].filter(Boolean);
+    let ci = 2;
+    for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
+    return def;
+}
+// Auswahl aus Kennungen (URL, vorheriger Stand): die Version der ersten gültigen Kennung wird gezeigt
+function pickSel(ids) {
+    const first = ids.map(byId).find(Boolean);
+    ver = first && isOld(first) ? first.version : null;
+    return [...new Set(ids)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
+}
+// Tag einer Fahrt (lokal), zum Sortieren: neueste Tage zuerst, innerhalb eines Tages Runde 1 zuerst
+const dayKey = R => { const d = new Date(R.start); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
 // Fehlt ein Wert über die ganze Fahrt (kein Pulsgurt, kein Leistungsmesser), ist das „keine Daten“; 0 W ist ein echter Wert
 const hasK = (R, k) => !!R && (k === 'g' ? R.km.some(e => e.g != null) : R.avg?.[k] != null);
 const kmVal = (R, k, i) => (hasK(R, k) ? R.km[i]?.[k] ?? null : null);
@@ -516,7 +589,7 @@ function drawSide() {
             if (r.nearly) count += ' · ' + tx('fast vollst.', 'nearly compl.');
             if (r.partial) count += ' · ' + (r.partialFrom != null ? fromLabel(r.partialFrom) : tx('Teilrunden', 'partial laps'));
             h += `<a class="route${r.deleted ? ' gone' : ''}" href="?route=${encodeURIComponent(r.routeKey)}" data-key="${esc(r.routeKey)}"${r.routeKey === cur ? ' aria-current="page"' : ''}`
-                + ` title="${esc(tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
+                + ` title="${esc(r.attempts === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: r.attempts}))}"><span class="nm">${esc(r.name)}${r.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : ''}</span><small>${count}</small></a>`;
         }
         h += '</div>';
     }
@@ -583,6 +656,7 @@ async function loadOverview() {
     }
     overview = r.body;
     fillOlder();
+    if (route) olderShow();
     drawSide();
     // running: Lauf im Gang; pending: Lauf steht aus, beginnt aber erst nach der laufenden Fahrt (Navigation geht vor)
     const busy = overview.running || overview.pending;
@@ -644,23 +718,16 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     }
     const prevSel = keep ? sel.slice() : null;
     route = {...r.body, key};
-    // neueste zuerst; Fahrten früherer Versionen hinten
-    rides = route.rides.slice().sort((a, b) => comparable(b) - comparable(a) || b.start - a.start);
-    const ok = rides.filter(comparable);
-    // Vorauswahl: die neueste und die schnellste andere Fahrt derselben Version (fast vollständige nur, wenn sonst keine);
-    // Teilrunden (Start fehlt) nie, außer es gibt nur sie
-    const whole = ok.filter(x => !x.partial), pool = whole.length ? whole : ok;
-    const newest = pool[0], others = pool.filter(x => x !== newest), full = others.filter(x => !x.nearly);
-    const fastest = (full.length ? full : others).slice().sort((a, b) => a.time - b.time)[0];
-    const def = [newest, fastest].filter(Boolean);
-    let ci = 2;
-    for (const x of rides) x._ci = !comparable(x) ? -1 : x === def[0] ? 0 : x === def[1] ? 1 : ci++;
+    // neueste Tage zuerst, am selben Tag Runde 1 zuerst; Fahrten früherer Versionen hinten
+    rides = route.rides.slice().sort((a, b) => isOld(a) - isOld(b) || dayKey(b) - dayKey(a) || a.start - b.start);
     const url = readUrl();
     const want = keep ? prevSel : initial && url.route === key ? url.rides : [];
-    sel = [...new Set(want)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
-    if (!sel.length) sel = def.map(x => x.id).slice(0, MAX_SEL);
+    sel = pickSel(want);
+    assignColors();
+    if (!sel.length) { ver = null; sel = assignColors().map(x => x.id).slice(0, MAX_SEL); }
     if (initial && url.mets.length) mets = url.mets;
     pinZone = hoverZone = null; curKm = null;
+    rideMenu(false, false);
     showMsg('');
     $('ov').hidden = true;
     $('view').hidden = false;
@@ -673,8 +740,8 @@ window.addEventListener('popstate', () => {
     if (!u.route) { if (route || $('ov').hidden) showOverview(); return; }
     if (u.route !== route?.key) { loadRoute(u.route, {initial: true}); return; }
     if (!route) return;
-    const s = [...new Set(u.rides)].filter(id => comparable(byId(id))).slice(0, MAX_SEL);
-    if (s.length) sel = s;
+    const before = ver, s = pickSel(u.rides);
+    if (s.length) { sel = s; assignColors(); } else ver = before;
     if (u.mets.length) mets = u.mets;
     render();
 });
@@ -699,6 +766,7 @@ $('older').addEventListener('submit', async e => {
     } catch { r = {ok: false, body: null}; }
     if (!r.ok) { m.className = 'err'; m.textContent = r.body?.error || tx('Nicht gespeichert.', 'Not saved.'); return; }
     olderDirty = false;
+    olderOpen = false;
     m.textContent = tx('Gespeichert, Werte werden neu berechnet …', 'Saved, recalculating …');
     setTimeout(() => { if (m.textContent && !m.className) m.textContent = ''; }, 6000);
     wasRunning = true;
@@ -706,28 +774,46 @@ $('older').addEventListener('submit', async e => {
 });
 
 // --- Kopf: Fahrt-Knöpfe, FTP/Gewicht ---
-function rideLabel(R) {
-    let s = day(R);
-    if (R.laps > 1) s += ' ' + tx('R{n}', 'L{n}', {n: R.lap});
-    return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '') + (R.partial ? ' · ' + fromLabel(R.partial) : '');
-}
 // Hinweis zur Teilrunde: die Fahrt beginnt mitten in der Runde, die Zeit ist nicht vergleichbar
 const partialHint = R => tx('Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.',
     'The ride only starts at {p} of the lap – start missing, time not comparable.', {p: pct(R.partial)});
 function drawRides() {
     const entry = overview?.routes.find(x => x.routeKey === route.key);
     $('rname').innerHTML = esc(route.name) + (entry?.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : '');
-    $('rides').innerHTML = rides.map(R => {
+    // Liste: gezeigte Version oben, sortiert nach Datum (am selben Tag Runde 1 zuerst) oder Ø Tempo; andere Versionen darunter
+    const speed = R => (R.time > 0 ? R.dist / R.time : 0);
+    // Nach Tempo: Teilrunden und fast vollständige hinter den vollen Runden (ihr Tempo ist nicht vergleichbar)
+    const order = {date: null, fast: (a, b) => speed(b) - speed(a), slow: (a, b) => speed(a) - speed(b)}[rideSort];
+    const part = R => (order && (R.partial || R.nearly) ? 1 : 0);
+    const rows = rides.slice().sort((a, b) => !comparable(a) - !comparable(b) || part(a) - part(b) || (order ? order(a, b) : 0) || rides.indexOf(a) - rides.indexOf(b));
+    $('rideCount').textContent = (rides.length === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: rides.length}))
+        + ' · ' + tx('{n} gewählt', '{n} selected', {n: sel.length});
+    $('rideSort').value = rideSort;
+    const open = !$('ridePop').hidden;
+    $('rideChips').innerHTML = shown().map(R => {
+        const n = day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : '');
+        // eine Fahrt bleibt immer gewählt: die letzte ohne ×
+        return `<span class="chip"><span class="dot" style="background:${colorOf(R)}"></span>${esc(n)} <span class="tm">${esc(fmt(R.time))}</span>`
+            + (sel.length < 2 ? '' : `<button type="button" data-x="${esc(R.id)}" aria-label="${esc(tx('{r} abwählen', 'Deselect {r}', {r: n}))}" title="${esc(tx('Abwählen', 'Deselect'))}">×</button>`) + '</span>';
+    }).join('') + `<button type="button" class="add" aria-expanded="${open}" aria-controls="ridePop">${esc(tx('+ Fahrt ({n})', '+ Ride ({n})', {n: rides.length}))} ▾</button>`;
+    $('rides').innerHTML = rows.map(R => {
         const when = dfLong.format(new Date(R.start));
+        const name = esc(day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : ''));
+        const kmh = R.time > 0 ? nf1.format(speed(R) * 3.6) + NB + 'km/h' : '–';
+        const cells = n => `<span class="n">${name}${n ? `<small>${esc(n)}</small>` : ''}</span><span class="v tm">${esc(fmt(R.time))}</span><span class="v">${esc(kmh)}</span>`;
         if (!comparable(R)) {
-            const t = tx('Frühere Version der Route ({km}): nicht vergleichbar', 'Earlier version of the route ({km}): not comparable', {km: nf1.format(R.dist / 1000) + NB + 'km'});
-            return `<button type="button" class="chip ride old" aria-disabled="true" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${esc(day(R))} · ${esc(tx('frühere Version', 'earlier version'))}</button>`;
+            // andere Version: nicht mit den gezeigten vergleichbar, ein Klick zeigt sie allein
+            const t = isOld(R)
+                ? tx('Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.', 'Earlier version of the route ({km}): not comparable with the current one. Click to show this ride.', {km: nf1.format(R.dist / 1000) + NB + 'km'})
+                : tx('Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.', 'Current version of the route: click to show its rides again.');
+            return `<button type="button" class="ride other" data-id="${esc(R.id)}" aria-pressed="false" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${cells(isOld(R) ? tx('frühere Version', 'earlier version') : '')}</button>`;
         }
         let t = when;
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
         if (R.partial) t += ' – ' + partialHint(R);
         const desc = R.partial ? ` aria-describedby="part-${esc(R.id)}"` : '';
-        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${colorOf(R)}"></span>${esc(rideLabel(R))}</button>`
+        const note = R.nearly ? tx('fast vollst.', 'nearly compl.') : R.partial ? fromLabel(R.partial) : '';
+        return `<button type="button" class="ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${colorOf(R)};border-color:${colorOf(R)}"></span>${cells(note)}</button>`
             + (R.partial ? `<span id="part-${esc(R.id)}" hidden>${esc(partialHint(R))}</span>` : '');
     }).join('');
     // Teilrunden unter den gezeigten Fahrten: Hinweis als sichtbarer Text
@@ -744,12 +830,59 @@ function drawRides() {
     lines.push(esc(tx('Fahrten aus der Zeit, bevor ZIDEKICK FTP und Gewicht mitschrieb, haben keine eigenen Werte; für sie gelten die Felder. Ändern rechnet W/kg, IF und Zonen dieser Fahrten neu. Neuere Fahrten nehmen die Werte aus deinem Zwift-Profil.',
         'Rides from before ZIDEKICK recorded FTP and weight have no values of their own; the fields apply to them. Changing them recalculates W/kg, IF and zones of these rides. Newer rides use the values from your Zwift profile.')));
     $('ftpInfo').innerHTML = lines.map(l => `<p>${l}</p>`).join('');
+    olderShow();
 }
+// Felder für ältere Fahrten: nur auf Klick „ändern“, und den nur, wenn gezeigte Fahrten die Vorgabe nutzen.
+// Fehlt die Vorgabe ganz (kein Zwift-Profil gelesen), stehen die Felder gleich offen.
+let olderOpen = false;
+function olderShow() {
+    const missing = overview && overview.olderRides?.ftp == null;
+    const uses = shown().some(R => R.ftpFrom !== 'fahrt');
+    const open = olderOpen || missing;
+    $('older').hidden = !open;
+    $('olderEdit').hidden = open || !(uses || olderDirty);
+    $('olderEdit').setAttribute('aria-expanded', String(open));
+}
+$('olderEdit').addEventListener('click', () => { olderOpen = true; olderShow(); $('ftp').focus(); });
+$('olderEdit').title = tx('FTP und Gewicht für Fahrten ohne eigene Werte ändern', 'Change FTP and weight for rides without values of their own');
+rideSort = ['date', 'fast', 'slow'].includes(lsGet('zk.daten.rideSort')) ? lsGet('zk.daten.rideSort') : 'date';
+$('rideSort').addEventListener('change', () => {
+    rideSort = $('rideSort').value;
+    lsSet('zk.daten.rideSort', rideSort);
+    drawRides();
+    $('rides').scrollTop = 0;
+});
+// Menü „+ Fahrt“ auf/zu; offen bleibt es beim Wählen, zu mit „Fertig“, Esc oder Klick daneben
+function rideMenu(open, focus = true) {
+    $('ridePop').hidden = !open;
+    $('rideChips').querySelector('.add')?.setAttribute('aria-expanded', String(open));
+    if (open) { $('rides').scrollTop = 0; if (focus) $('rides').querySelector('button.ride')?.focus(); }
+    else if (focus) $('rideChips').querySelector('.add')?.focus();
+}
+$('rideChips').addEventListener('click', e => {
+    const x = e.target.closest('button[data-x]');
+    if (x) return pickRide(x.dataset.x, false);
+    if (e.target.closest('button.add')) rideMenu($('ridePop').hidden);
+});
+$('rideDone').addEventListener('click', () => rideMenu(false));
+document.addEventListener('click', e => { if (!$('ridePop').hidden && !e.composedPath().includes($('ridePick'))) rideMenu(false, false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ridePop').hidden) { e.preventDefault(); rideMenu(false); } });
 $('rides').addEventListener('click', e => {
     const b = e.target.closest('button.ride');
-    if (!b || !b.dataset.id) return;
-    const id = b.dataset.id;
-    if (sel.includes(id)) {
+    if (b?.dataset.id) pickRide(b.dataset.id, true);
+});
+// Fahrt wählen oder abwählen (Liste im Menü oder × am Chip)
+function pickRide(id, fromList) {
+    if (!comparable(byId(id))) {
+        // andere Version: sie allein zeigen (Fahrten verschiedener Versionen lassen sich nicht vergleichen)
+        const R = byId(id);
+        ver = isOld(R) ? R.version : null;
+        sel = [id];
+        assignColors();
+        setStatus(isOld(R) ? tx('Frühere Version der Route: vergleichbar nur mit Fahrten derselben Version.', 'Earlier version of the route: comparable only with rides of the same version.') : '');
+        clearTimeout(drawRides.t);
+        drawRides.t = setTimeout(() => { if (!overview?.running && !overview?.pending) setStatus(''); }, 4000);
+    } else if (sel.includes(id)) {
         if (sel.length === 1) {
             setStatus(tx('Eine Fahrt bleibt immer gewählt.', 'One ride always stays selected.'));
             clearTimeout(drawRides.t);
@@ -767,8 +900,9 @@ $('rides').addEventListener('click', e => {
     render();
     if (mets.length < nMets) metNote();
     writeUrl(false);
-    $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
-});
+    if (fromList) $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
+    else ($('rideChips').querySelector('button[data-x]') || $('rideChips').querySelector('.add'))?.focus();
+}
 $('ftpInfoBtn').addEventListener('click', e => {
     e.stopPropagation();
     const open = $('ftpInfo').hidden;
@@ -1087,6 +1221,8 @@ function drawTable() {
 }
 
 // --- Wertungen (sobald Fahrten sie haben): Name, Zeit, Ø Watt, Bestzeit, je weitere gewählte Fahrt deren Zeit und Abstand ---
+// Zeit einer Wertung: unter einer Minute in Sekunden mit Zehnteln (Sprints), sonst m:ss
+const segT = sec => (sec < 60 ? nf1.format(sec) + NB + 's' : fmt(sec));
 function drawSegs() {
     const list = shown(), box = $('segs');
     // Bezugsfahrt: die Hauptfahrt, sonst die erste gewählte mit Wertungen
@@ -1095,7 +1231,18 @@ function drawSegs() {
     const others = list.filter(x => x !== R);
     const seen = new Map();
     let t = `<h3>${esc(tx('Wertungen', 'Segments'))}</h3><table><thead><tr><th scope="col">${esc(tx('Name', 'Name'))}</th><th scope="col">${esc(tx('Zeit', 'Time'))} <small style="display:inline;color:${colorOf(R)}">${esc(dayLap(R))}</small></th><th scope="col">${esc(tx('Ø Watt', 'Avg power'))}</th>`
-        + others.map(o => `<th scope="col"><small style="display:inline;color:${colorOf(o)}">${esc(dayLap(o))}</small></th>`).join('') + '</tr></thead><tbody>';
+        + others.map(o => `<th scope="col"><small style="display:inline;color:${colorOf(o)}">${esc(dayLap(o))}</small></th>`).join('')
+        + `<th scope="col" title="${esc(tx('Beste gemessene Zeit aller Runden, auch auf anderen Routen mit derselben Wertung', 'Best time measured on any lap, including other routes with the same segment'))}">${esc(tx('Bestzeit', 'Best time'))}</th></tr></thead><tbody>`;
+    // Abstand a − b in s: schneller grün mit −, langsamer mit +
+    const delta = (a, b) => { const d = Math.round((a - b) * 10) / 10, f = Math.abs(d) < 10 ? nf1 : nf0; return `<span class="${d < 0 ? 'faster' : d > 0 ? 'slower' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${f.format(Math.abs(d))}${NB}s</span>`; };
+    // Bestzeit aller Fahrten: Zeit, Abstand der Bezugsfahrt dazu, darunter woher (Tag, Runde, andere Route)
+    const bestCell = g => {
+        const B = route.segBest?.[g.name];
+        if (!B) return '–';
+        const own = B.id === R.id && g.seconds === B.seconds;
+        const from = df.format(new Date(B.start)) + (B.laps > 1 ? NB + tx('R{n}', 'L{n}', {n: B.lap}) : '') + (B.routeKey !== route.key ? ' · ' + B.route : '');
+        return `${segT(B.seconds)}${own ? '' : g.seconds != null ? ' ' + delta(g.seconds, B.seconds) : ''}<small class="from">${esc(own ? tx('diese Fahrt', 'this ride') : from)}</small>`;
+    };
     for (const g of R.segs) {
         const k = (seen.get(g.name) || 0) + 1;
         seen.set(g.name, k);
@@ -1103,10 +1250,9 @@ function drawSegs() {
         const cmp = other => {
             const o = other.segs?.filter(x => x.name === g.name)[k - 1];
             if (o?.seconds == null || g.seconds == null) return '–';
-            const dlt = g.seconds - o.seconds;
-            return `${fmt(o.seconds)} <span class="${dlt < 0 ? 'faster' : dlt > 0 ? 'slower' : ''}">${dlt > 0 ? '+' : dlt < 0 ? '−' : '±'}${nf0.format(Math.abs(Math.round(dlt)))}${NB}s</span>`;
+            return `${segT(o.seconds)} ${delta(g.seconds, o.seconds)}`;
         };
-        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? fmt(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${others.map(o => `<td>${cmp(o)}</td>`).join('')}</tr>`;
+        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? segT(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${others.map(o => `<td>${cmp(o)}</td>`).join('')}<td>${bestCell(g)}</td></tr>`;
     }
     box.innerHTML = t + '</tbody></table>';
     box.hidden = false;

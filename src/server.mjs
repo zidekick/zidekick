@@ -28,7 +28,8 @@ const terrains = new Map(); // Welt -> Geländeraster
 import {findOffers, passesHere, guideFull} from './offers.mjs';
 import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
-import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
+import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments, hasRoad} from './planner.mjs';
+import {exportRoute, exportFileName, parseRouteFile, uniqueName, MAX_FILE_BYTES} from './routefile.mjs';
 import {routeVersion} from './attempts.mjs';
 import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions, COURSE_TO_WORLD} from './archive.mjs';
 import {listActivities, activityTotals} from './activities.mjs';
@@ -191,6 +192,16 @@ const replay = REPLAY_FILE ? {rows: fs.readFileSync(REPLAY_FILE, 'utf8').trim().
 const own = new OwnRoutes(path.join(DATA, args.includes('--demo') ? 'eigene-routen-demo.json' : 'eigene-routen.json'), path.join(SEED, 'eigene-routen.json'));
 // Bei Fahrtbeginn gelernte echte Startpunkte der Zwift-Routen (für Fähnchen und Einstiegsvorschläge).
 // Die Demo liest sie nur und lernt nichts dazu.
+// Gespeicherte Länge und Höhenmeter an den aktuellen Planer angleichen (beim Start und nach neuen Routendaten)
+function refreshOwnLengths() {
+    const n = own.refreshLengths(r => {
+        const routes = db.byWorld.get(r.world);
+        if (!routes || !Array.isArray(r.waypoints) || r.waypoints.length < 2) return null;
+        try { const p = planRoute(routes, r.waypoints, {loop: !!r.loop}); return p.error ? null : p; } catch { return null; }
+    });
+    if (n) console.log(`Eigene Routen: Länge und Höhenmeter bei ${n} neu berechnet`);
+}
+refreshOwnLengths();
 const starts = new LearnedStarts(path.join(DATA, 'startpunkte.json'), path.join(SEED, 'startpunkte.json'));
 setLearnedStarts(h => starts.get(h));
 
@@ -223,6 +234,7 @@ function useZwiftFolder(input) {
     if (zwift.data !== before.data) {
         Object.assign(db, readRoutes());
         if (routeMenu.map) applyRouteMenu(db, routeMenu.map);
+        refreshOwnLengths();
         if (!REPLAY_FILE) log.setDir(zwift.data);
         console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
     }
@@ -444,7 +456,25 @@ function archiveRoute(key) {
     // aktuelle Version: die der eigenen Route heute, wenn sie schon gefahren wurde, sonst die der neuesten Fahrt;
     // Altfahrten (Version aus der Rundenlänge) gleicher Länge gehören dazu (routeVersions in archive.mjs)
     const {versions, current} = routeVersions(rides, entry ? routeVersion(entry.waypoints) : null);
-    return {name: entry?.name ?? last.name, group: last.group, versions, current, rides};
+    return {name: entry?.name ?? last.name, group: last.group, versions, current, rides, segBest: segmentBests(rides)};
+}
+// Bestzeit je Wertung über alle Runden aller Routen (Wertungen gleichen Namens in derselben Welt sind dieselbe
+// Strecke, auch wenn mehrere Routen sie teilen). Nur für die Wertungen, die in den Fahrten dieser Route vorkommen.
+// Schlüssel: Name der Wertung; Wert: {seconds, watts, start, id, lap, laps, route, routeKey}
+function segmentBests(rides, records = listRecords(DATA)) {
+    const world = rides.at(-1)?.world ?? null, names = new Set(rides.flatMap(r => (r.segs || []).map(g => g.name)));
+    const best = {};
+    if (!names.size) return best;
+    for (const r of records) {
+        if (world != null && r.world != null && r.world !== world) continue;
+        for (const g of r.segs || []) {
+            if (!names.has(g.name) || !(g.seconds > 0)) continue;
+            const b = best[g.name];
+            if (b && b.seconds <= g.seconds) continue;
+            best[g.name] = {seconds: g.seconds, watts: g.watts ?? null, start: r.start, id: r.id, lap: r.lap ?? null, laps: r.laps ?? null, route: r.name, routeKey: r.routeKey};
+        }
+    }
+    return best;
 }
 // Eingabe für FTP bzw. Gewicht: leer = null, sonst Zahl im Bereich, gerundet; ungültig: undefined
 function olderValue(v, lo, hi, digits) {
@@ -495,6 +525,27 @@ function ownRoute(id) {
     return r;
 }
 // Gewählte eigene Route nach Speichern oder Löschen im Planer neu aufbauen bzw. abwählen
+// Nächster Einstieg einer eigenen Route für die Steuerung: die Zwift-Route mit der kürzesten Anfahrt zum
+// Startpunkt, wie der Planer sie als erste vorschlägt. Zwischengespeichert je Route und Speicherstand; neu
+// gelernte Startpunkte (startsLearned) rechnen alles neu.
+let startsLearned = 0;
+const ownStartCache = new Map();
+function ownStart(r) {
+    const key = `${r.saved}|${r.loop}|${startsLearned}`, hit = ownStartCache.get(r.id);
+    if (hit?.key === key) return hit.start;
+    let start = null;
+    const routes = db.byWorld.get(+r.world);
+    if (routes && r.waypoints?.length >= 2) {
+        try {
+            const plan = planRoute(routes, r.waypoints, {loop: !!r.loop});
+            const s = plan.error ? null : startSuggestions(routes, r.waypoints[0], plan.startFwd, 1)[0];
+            if (s) start = {name: s.routes[0].name, approach: s.approach, more: s.routes.length - 1};
+        } catch (e) { console.warn('Einstieg für', r.name, e.message); }
+    }
+    ownStartCache.set(r.id, {key, start});
+    return start;
+}
+
 function refreshOwn(id, removed = false) {
     const h = ownHash(id);
     if (ride.manualHash !== h) { db.byHash.delete(h); return; }
@@ -778,7 +829,7 @@ function applyState(state, user) {
         db.byHash.set(portal.hash, portal);
     }
     const route = inPortal ? portal : manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
-    if (!DEMO && state.routeId != null && starts.note(state.routeId, state)) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
+    if (!DEMO && state.routeId != null && starts.note(state.routeId, state) && ++startsLearned) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
     useRoute(route, !!manual);
     // Beim Nachspielen die aufgezeichnete Zeit, damit Wartezeiten (z. B. Einstieg mitten in der Route)
     // wie bei der echten Fahrt ablaufen
@@ -956,10 +1007,10 @@ function foreignRequest(req) {
 }
 let foreignWarned = 0;
 
-function readBody(req) {
+function readBody(req, limit = 10000) {
     return new Promise((resolve, reject) => {
         let data = '';
-        req.on('data', c => { data += c; if (data.length > 10000) req.destroy(); });
+        req.on('data', c => { data += c; if (data.length > limit) req.destroy(); });
         req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { reject(e); } });
         req.on('error', reject);
     });
@@ -1238,7 +1289,7 @@ const handler = async (req, res) => {
         }
         if (p === '/api/own' && req.method === 'GET') {
             return sendJSON(res, 200, {routes: own.list.map(({waypoints, ...meta}) => ({...meta, points: waypoints.length, hash: ownHash(meta.id),
-                active: ride.manualHash === ownHash(meta.id)}))});
+                active: ride.manualHash === ownHash(meta.id), start: ownStart({...meta, waypoints})}))});
         }
         if (p === '/api/own' && req.method === 'POST') {
             const {id, name, world, waypoints, loop} = await readBody(req);
@@ -1251,6 +1302,34 @@ const handler = async (req, res) => {
                 world: +world, sport: settings.sport, loop: !!loop, distance: plan.distance, ascent: plan.ascent, saved: new Date().toISOString(), waypoints: wps});
             refreshOwn(entry.id);
             return sendJSON(res, 200, {ok: true, id: entry.id});
+        }
+        if (p === '/api/own/import' && req.method === 'POST') {
+            // Fremde Routendatei: streng prüfen, Länge und Höhenmeter neu rechnen. save: false nur Vorschau.
+            let body;
+            try { body = await readBody(req, MAX_FILE_BYTES + 1000); }
+            catch { return sendJSON(res, 400, {error: tx('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.')}); }
+            const worlds = Object.fromEntries([...db.byWorld.keys()].map(w => [w, WORLD_NAMES[w] ?? String(w)]));
+            const r = parseRouteFile(body.route, {worlds, hasRoad: (w, road) => hasRoad(db.byWorld.get(w), road)});
+            if (r.error) return sendJSON(res, 400, {error: r.error});
+            const plan = planRoute(db.byWorld.get(r.route.world), r.route.waypoints, {loop: r.route.loop});
+            if (plan.error) return sendJSON(res, 400, {error: tx('Die Route lässt sich nicht nachfahren: {e}.', 'The route cannot be followed: {e}.', {e: plan.error})});
+            const name = uniqueName(r.route.name, own.list.map(q => q.name));
+            const info = {name, world: r.route.world, worldName: worlds[r.route.world], sport: r.route.sport, loop: r.route.loop,
+                distance: plan.distance, ascent: plan.ascent, points: r.route.waypoints.length};
+            if (!body.save) return sendJSON(res, 200, {ok: true, preview: info});
+            let id;
+            do id = randomUUID().slice(0, 8); while (own.get(id));
+            own.upsert({id, name, world: r.route.world, sport: r.route.sport, loop: r.route.loop, distance: plan.distance, ascent: plan.ascent,
+                saved: new Date().toISOString(), waypoints: r.route.waypoints});
+            return sendJSON(res, 200, {ok: true, id, ...info});
+        }
+        if ((m = p.match(/^\/api\/own\/([\w-]+)\/export$/)) && req.method === 'GET') {
+            const r = own.get(m[1]);
+            if (!r) return sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});
+            const fname = exportFileName(r.name);
+            res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+                'Content-Disposition': `attachment; filename="${fname.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fname)}`});
+            return res.end(JSON.stringify(exportRoute(r), null, 1) + '\n');
         }
         if ((m = p.match(/^\/api\/own\/([\w-]+)$/))) {
             if (req.method === 'DELETE') { const ok = own.remove(m[1]); refreshOwn(m[1], true); return sendJSON(res, 200, {ok}); }

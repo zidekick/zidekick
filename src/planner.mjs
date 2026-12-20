@@ -94,6 +94,9 @@ function snapPoints(c) {
 }
 
 // Klick (Weltkoordinaten, cm) -> nächste Stelle auf einer befahrbaren Straße, oder null
+// Gibt es die Straße im Straßennetz der Welt (für den Import fremder Routen)
+export const hasRoad = (routes, road) => context(routes).g.roadLen.has(road);
+
 export function snap(routes, x, z) {
     const c = context(routes);
     let best = null, bd = Infinity;
@@ -428,6 +431,19 @@ export class OwnRoutes {
         if (i >= 0) this.list[i] = r; else this.list.push(r);
         this.save();
         return r;
+    }
+    // Länge und Höhenmeter mit dem aktuellen Planer neu: Ältere Planer rechneten anders, gespeichert blieb die
+    // alte Zahl. plan(entry) liefert {distance, ascent} oder null (Welt fehlt, kein Weg). Wegpunkte bleiben,
+    // also auch die Routenversion. Gibt die Zahl der geänderten Routen zurück; gespeichert wird nur bei Änderung.
+    refreshLengths(plan) {
+        let n = 0;
+        for (const r of this.list) {
+            const p = plan(r);
+            if (!p || !(p.distance > 0) || (p.distance === r.distance && p.ascent === r.ascent)) continue;
+            r.distance = p.distance; r.ascent = p.ascent; n++;
+        }
+        if (n) this.save();
+        return n;
     }
     remove(id) { const n = this.list.length; this.list = this.list.filter(q => q.id !== id); if (this.list.length !== n) this.save(); return n !== this.list.length; }
 }

@@ -6,6 +6,36 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+## 0.8.2 – 2026-12-20
+
+- Steuerung: Unter jeder eigenen Route steht der nächste Einstieg wie im Planer, also die Zwift-Route mit der kürzesten
+  Anfahrt und die km bis zum Start (oder „direkt am Start“). Der Umweg über den Planer entfällt.
+- Datenseite: Am selben Tag stehen die Runden in ihrer Reihenfolge (R1 vor R2 …), die Tage bleiben neueste zuerst.
+- Datenseite: Fahrten auf einer früheren Version der Route lassen sich wieder anklicken; ein Klick zeigt sie allein (mit
+  Fahrten derselben Version vergleichbar), ein Klick auf eine Fahrt der aktuellen Version wechselt zurück.
+- Datenseite: „1 Fahrt“ statt „1 Fahrten“ im Tooltip der Routenliste.
+- Datenseite: Die Wertungen zeigen in der letzten Spalte die Bestzeit aller Runden, auch von anderen Routen mit
+  derselben Wertung (gleicher Name, gleiche Welt), dazu den Abstand der gewählten Fahrt und woher die Bestzeit stammt.
+  Wertungen unter einer Minute (Sprints) in Sekunden mit Zehnteln.
+- Datenseite: Die gewählten Fahrten einer Route stehen als Chips mit Farbe und Zeit unter dem Namen; × wählt ab.
+  Weitere Fahrten kommen über „+ Fahrt (n) ▾“: ein Menü mit allen Fahrten (Datum/Runde, Zeit, Ø Tempo), sortierbar nach
+  „Neueste zuerst“, „Schnellste zuerst“ und „Langsamste zuerst“ (Teilrunden und fast vollständige dabei hinten; die Wahl
+  bleibt im Browser). Es bleibt beim Wählen offen und schließt mit „Fertig“, Esc oder Klick daneben. So bleibt die Auswahl
+  auch bei vielen Fahrten übersichtlich.
+- Datenseite: Die Felder „Für ältere Fahrten: FTP · Gewicht“ sind eingeklappt. Neben FTP und Gewicht der Fahrt steht
+  „ändern“, wenn gezeigte Fahrten diese Vorgabe nutzen (Fahrten aus der Zeit vor der Mitschrift); ein Klick öffnet die
+  Felder. Fehlt die Vorgabe ganz, stehen sie gleich offen.
+- Routenplaner: Eigene Routen lassen sich als Datei weitergeben. Unter „Meine Routen“ speichert „Exportieren“ je Route
+  eine kleine Datei (`Name.zidekick.json`), „Route importieren …“ oben in der Liste liest eine ein. Vor dem Speichern
+  zeigt der Planer Name, Welt, km und Höhenmeter; nach „Übernehmen“ öffnet er die Route auf der Karte. Die Datei wird
+  streng geprüft: Übernommen werden nur Name, Welt, Sportart, Rundkurs und Wegpunkte (höchstens 200, jede Straße muss es
+  in der Welt geben, alle Werte im erlaubten Bereich), alles andere wird verworfen; Länge und Höhenmeter rechnet
+  ZIDEKICK neu. Fehlerhafte Dateien werden mit Grund abgelehnt. Eine importierte Route überschreibt nichts; bei gleichem
+  Namen kommt „(2)“ dazu.
+- Eigene Routen: Beim Start rechnet ZIDEKICK Länge und Höhenmeter aller eigenen Routen mit dem aktuellen Planer neu
+  und speichert sie, wenn sie abweichen. Routen aus älteren Versionen hatten noch die damals berechnete Länge (z. B.
+  5,18 statt 5,00 km); Steuerung, Planer, Datenseite und Export zeigen jetzt dieselbe. Die Wegpunkte bleiben unverändert.
+
 ## 0.8.1 – 2026-12-17
 
 - Steuerung und Routenplaner folgen jetzt auch der Darstellung hell/dunkel/wie Gerät. Die Kartenfläche im

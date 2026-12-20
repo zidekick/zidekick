@@ -125,6 +125,7 @@
   #ownList .t { flex: 1; min-width: 0; }
   #ownList b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #ownList small { color: var(--muted); font-size: .8rem; }
+  #ownList small.st { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #ownList li.on b { color: var(--todo); }
   #ownList button { padding: 8px 14px; }
   #ownList .goOn { margin-top: 0; }
@@ -597,6 +598,15 @@ async function listOwn() {
         const s = document.createElement('small');
         s.textContent = `${worldNames[r.world] || r.world} · ${kmOf(r.distance)} · ${Math.round(r.ascent / 100)} m${r.loop ? tx(' · Runde', ' · loop') : ''}`;
         t.append(b, s);
+        // Nächster Einstieg wie im Planer: Zwift-Route mit der kürzesten Anfahrt zum Start
+        const st = document.createElement('small'); st.className = 'st';
+        if (r.start) {
+            st.textContent = tx('Einstieg: ', 'Getting there: ') + tx('„{t}“', '“{t}”', {t: r.start.name}) + (r.start.more ? ` (+${r.start.more})` : '')
+                + ' · ' + (r.start.approach < 5000 ? tx('direkt am Start', 'right at the start') // unter 50 m
+                    : tx('{d} bis zum Start', '{d} to the start', {d: kmOf(r.start.approach)}));
+            st.title = st.textContent;
+        } else st.textContent = tx('Keine Zwift-Route startet in der Nähe (bis 15 km).', 'No Zwift route starts nearby (within 15 km).');
+        t.append(st);
         // Aktive Route: orange gefüllt; nochmal tippen wählt sie im Navi wieder ab
         const go = document.createElement('button'); go.type = 'button';
         go.className = r.active ? 'btn primary goOn' : 'ghost';

@@ -81,6 +81,15 @@
   #mine li b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #mine li small { color: var(--muted); }
   #mine li button { padding: 5px 9px; font-size: .82rem; }
+  #mineImport { display: flex; justify-content: flex-end; margin: -2px 0 8px; }
+  #mineImport button { padding: 5px 9px; font-size: .82rem; }
+  #importBox { margin: 0 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2, var(--panel)); font-size: .85rem; }
+  #importBox.err { border-color: var(--warn); }
+  #importBox p { margin: 0 0 8px; overflow-wrap: anywhere; }
+  #importBox b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #importBox small { display: block; color: var(--muted); }
+  #importBox .row { display: flex; gap: 8px; justify-content: flex-end; }
+  #importBox button { padding: 5px 9px; font-size: .82rem; }
   #mine li button.del { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
   footer { background: var(--panel); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
   .stats { display: flex; gap: 20px; flex-wrap: wrap; font-variant-numeric: tabular-nums; align-items: baseline; }
@@ -126,6 +135,11 @@
     <div id="msg" role="status"></div>
     <div id="mine" hidden>
       <h2><span data-t="Meine Routen|My routes">Meine Routen</span><button type="button" id="mineClose" aria-label="Schließen">✕</button></h2>
+      <div id="mineImport">
+        <button type="button" id="importBtn" data-t="Route importieren …|Import route …">Route importieren …</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+      <div id="importBox" role="status" hidden></div>
       <div id="mineSort">
         <label for="sortBy" data-t="Sortieren:|Sort:">Sortieren:</label>
         <select id="sortBy"></select>
@@ -622,9 +636,57 @@ async function listMine() {
             go.textContent = tx('▶ Fahren', '▶ Ride'); go.title = tx('Als Route aktivieren', 'Activate as route');
             go.addEventListener('click', () => ride(r.id));
         }
-        li.append(t, open, go, del); ul.append(li);
+        // Als Datei weitergeben (Import: „Route importieren …“ oben in dieser Liste)
+        const exp = document.createElement('button'); exp.type = 'button'; exp.textContent = tx('Exportieren', 'Export');
+        exp.title = tx('„{name}“ als Datei speichern, z. B. zum Weitergeben', 'Save “{name}” as a file, e.g. to share it', {name: r.name});
+        exp.addEventListener('click', () => { const a = document.createElement('a'); a.href = '/api/own/' + encodeURIComponent(r.id) + '/export'; a.download = ''; document.body.append(a); a.click(); a.remove(); });
+        li.append(t, open, go, exp, del); ul.append(li);
     }
 }
+// Route aus einer Datei übernehmen: erst prüfen und zeigen, dann auf Wunsch speichern und auf der Karte öffnen.
+// Der Server prüft streng (nur Name, Welt, Sportart, Rundkurs, Wegpunkte; alles andere wird verworfen) und rechnet neu.
+const MAX_IMPORT = 100 * 1024;
+const postOk = async (url, body) => { const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); return {ok: r.ok, j: await r.json().catch(() => ({}))}; };
+function importBox({title = '', text = '', err = false, actions = []}) {
+    const box = $('importBox');
+    box.textContent = ''; box.hidden = false; box.classList.toggle('err', err);
+    const p = document.createElement('p');
+    if (title) { const b = document.createElement('b'); b.textContent = title; b.title = title; p.append(b); }
+    if (text) { const sm = document.createElement(title ? 'small' : 'span'); sm.textContent = text; p.append(sm); }
+    const row = document.createElement('div'); row.className = 'row';
+    for (const [label, fn, primary] of [...actions, [actions.length ? tx('Abbrechen', 'Cancel') : tx('Schließen', 'Close'), () => { box.hidden = true; $('importBtn').focus(); }]]) {
+        const b = document.createElement('button'); b.type = 'button'; if (primary) b.className = 'primary';
+        b.textContent = label; b.addEventListener('click', fn); row.append(b);
+    }
+    box.append(p, row);
+    row.querySelector('button').focus();
+}
+const importFail = e => importBox({err: true, title: tx('Nicht übernommen', 'Not imported'), text: e || tx('unbekannter Fehler', 'unknown error')});
+$('importBtn').addEventListener('click', () => { $('importFile').value = ''; $('importFile').click(); });
+$('importFile').addEventListener('change', async () => {
+    const f = $('importFile').files[0];
+    if (!f) return;
+    if (f.size > MAX_IMPORT) return importFail(tx('Die Datei ist zu groß für eine Route (höchstens 100 KB).', 'The file is too big for a route (at most 100 KB).'));
+    let route;
+    try { route = JSON.parse(await f.text()); } catch { return importFail(tx('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.')); }
+    let r;
+    try { r = await postOk('/api/own/import', {route, save: false}); } catch { return importFail(); }
+    if (!r.ok) return importFail(r.j?.error);
+    const v = r.j.preview;
+    const other = v.sport !== PAGE_SPORT ? ' ' + (v.sport === 'run' ? tx('Laufroute: erscheint unter „Meine Routen“ im Laufmodus.', 'Running route: shows under “My routes” in running mode.')
+        : tx('Radroute: erscheint unter „Meine Routen“ im Radmodus.', 'Cycling route: shows under “My routes” in cycling mode.')) : '';
+    importBox({title: v.name, text: `${v.worldName} · ${km(v.distance)} · ${Math.round(v.ascent / 100)} m${v.loop ? tx(' · Runde', ' · loop') : ''} – `
+        + tx('geprüft, die Strecke ist befahrbar.', 'checked, the route can be followed.') + other,
+        actions: [[tx('Übernehmen', 'Import'), async () => {
+            let s;
+            try { s = await postOk('/api/own/import', {route, save: true}); } catch { return importFail(); }
+            if (!s.ok) return importFail(s.j?.error);
+            $('importBox').hidden = true;
+            await listMine();
+            if (v.sport === PAGE_SPORT) await openOwn(s.j.id);
+            msg(tx('„{name}“ ist gespeichert.', '“{name}” is saved.', {name: s.j.name}));
+        }, true]]});
+});
 async function openOwn(id) {
     if (dirty && wps.length && !confirm(tx('Aktuelle Planung verwerfen?', 'Discard the current plan?'))) return;
     const r = await (await fetch('/api/own/' + id)).json();
