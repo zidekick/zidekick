@@ -494,5 +494,12 @@
  "abgebrochene Runden (heller)": "vueltas interrumpidas (más claro)",
  "abgebrochene Runden": "vueltas interrumpidas",
  "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Rodado en una ruta, pero sin completar la vuelta: última vuelta empezada o vuelta antes de un cambio. Color del grupo de rutas, más claro y rayado.",
- "direkt am Start": "justo en la salida"
+ "direkt am Start": "justo en la salida",
+ "{n} gewählt": "{n} seleccionadas",
+ "Beste gemessene Zeit aller Runden, auch auf anderen Routen mit derselben Wertung": "Mejor tiempo medido en todas las vueltas, también en otras rutas con el mismo segmento",
+ "Bestzeit": "Mejor tiempo",
+ "diese Fahrt": "esta salida",
+ "Sortieren": "Ordenar",
+ "Schnellste zuerst": "Las más rápidas primero",
+ "Langsamste zuerst": "Las más lentas primero"
 }

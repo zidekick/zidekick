@@ -444,7 +444,25 @@ function archiveRoute(key) {
     // aktuelle Version: die der eigenen Route heute, wenn sie schon gefahren wurde, sonst die der neuesten Fahrt;
     // Altfahrten (Version aus der Rundenlänge) gleicher Länge gehören dazu (routeVersions in archive.mjs)
     const {versions, current} = routeVersions(rides, entry ? routeVersion(entry.waypoints) : null);
-    return {name: entry?.name ?? last.name, group: last.group, versions, current, rides};
+    return {name: entry?.name ?? last.name, group: last.group, versions, current, rides, segBest: segmentBests(rides)};
+}
+// Bestzeit je Wertung über alle Runden aller Routen (Wertungen gleichen Namens in derselben Welt sind dieselbe
+// Strecke, auch wenn mehrere Routen sie teilen). Nur für die Wertungen, die in den Fahrten dieser Route vorkommen.
+// Schlüssel: Name der Wertung; Wert: {seconds, watts, start, id, lap, laps, route, routeKey}
+function segmentBests(rides, records = listRecords(DATA)) {
+    const world = rides.at(-1)?.world ?? null, names = new Set(rides.flatMap(r => (r.segs || []).map(g => g.name)));
+    const best = {};
+    if (!names.size) return best;
+    for (const r of records) {
+        if (world != null && r.world != null && r.world !== world) continue;
+        for (const g of r.segs || []) {
+            if (!names.has(g.name) || !(g.seconds > 0)) continue;
+            const b = best[g.name];
+            if (b && b.seconds <= g.seconds) continue;
+            best[g.name] = {seconds: g.seconds, watts: g.watts ?? null, start: r.start, id: r.id, lap: r.lap ?? null, laps: r.laps ?? null, route: r.name, routeKey: r.routeKey};
+        }
+    }
+    return best;
 }
 // Eingabe für FTP bzw. Gewicht: leer = null, sonst Zahl im Bereich, gerundet; ungültig: undefined
 function olderValue(v, lo, hi, digits) {

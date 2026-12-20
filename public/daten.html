@@ -123,15 +123,28 @@
   .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; }
   /* Routenansicht: kompakt, gleiche Farben und Karte wie die Übersicht */
   .title { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
-  .title h2 { margin:0 8px 0 0; font-size:18px; }
+  .title h2 { margin:0 8px 0 0; font-size:18px; flex-basis:100%; }
   .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:var(--panel); white-space:nowrap; }
   button.chip { cursor:pointer; }
   button.chip:hover { border-color:var(--dim); background:var(--panel2); }
-  .chip.ride[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
-  .chip.ride[aria-pressed="true"] { border-color:var(--dim); }
-  .chip.ride.other { opacity:.6; text-decoration:none; border-style:dashed; color:var(--muted); }
+  /* Fahrtauswahl: Liste mit fester Höhe (scrollt), sortierbar nach Datum oder Tempo */
+  .ridePick { flex:1 1 100%; max-width:560px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  .rideHead { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .rideHead select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:1px 4px; margin-left:4px; }
+  #rides { max-height:172px; overflow:auto; }
+  button.ride { display:grid; grid-template-columns:14px 1fr auto auto; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:13px;
+    color:var(--text); background:none; border:0; border-top:1px solid var(--line); padding:5px 10px; cursor:pointer; }
+  button.ride:first-child { border-top:0; }
+  button.ride:hover { background:var(--panel2); }
+  button.ride[aria-pressed="true"] { background:color-mix(in srgb, var(--panel2) 70%, transparent); font-weight:600; }
+  button.ride .dot { box-sizing:border-box; }
+  button.ride[aria-pressed="false"] .dot { background:none !important; border:2px solid var(--dim); }
+  button.ride .n small { color:var(--muted); font-weight:400; margin-left:6px; }
+  button.ride .v { font-variant-numeric:tabular-nums; color:var(--muted); font-weight:400; }
+  button.ride .v.tm { color:inherit; }
+  button.ride.other { color:var(--muted); }
+  button.ride.other .dot { border-style:dashed; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
-  #rides { display:flex; flex-wrap:wrap; gap:6px; }
   .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--muted); margin-bottom:6px; }
   .ftpRow form { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
   .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
@@ -213,6 +226,7 @@
   .segs h3 { font-size:13px; margin:0 0 4px; }
   .segs table { border:1px solid var(--line); border-radius:8px; }
   .segs th { position:static; }
+  .segs small.from { display:block; color:var(--muted); font-size:11px; }
   @media (max-width: 1350px) {
     .grid2 { grid-template-columns:1fr; }
     .tablebox { max-height:420px; }
@@ -293,7 +307,19 @@
     <section class="card" id="view" hidden>
       <div class="title">
         <h2 id="rname"></h2>
-        <div id="rides" role="group" aria-label="Fahrten"></div>
+        <div class="ridePick">
+          <div class="rideHead">
+            <span id="rideCount"></span>
+            <label><span data-t="Sortieren|Sort">Sortieren</span>
+              <select id="rideSort">
+                <option value="date" data-t="Neueste zuerst|Newest first">Neueste zuerst</option>
+                <option value="fast" data-t="Schnellste zuerst|Fastest first">Schnellste zuerst</option>
+                <option value="slow" data-t="Langsamste zuerst|Slowest first">Langsamste zuerst</option>
+              </select>
+            </label>
+          </div>
+          <div id="rides" role="group" aria-label="Fahrten"></div>
+        </div>
       </div>
       <div class="ftpRow">
         <span><span id="ftpShown"></span> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
@@ -392,6 +418,8 @@ darkMq.addEventListener('change', () => { applyTheme(); if (route) render(); els
 let overview = null, route = null, rides = [], sel = [], mets = ['v'], hoverZone = null, pinZone = null, curKm = null;
 // ver: gezeigte Version der Route (null = aktuelle); nur Fahrten dieser Version lassen sich vergleichen
 let ver = null;
+// rideSort: Reihenfolge der Fahrtliste (date: neueste zuerst, fast/slow: nach Ø Tempo); bleibt im Browser
+let rideSort = 'date';
 let pollTimer = null, wasRunning = false, olderDirty = false, ovRides = null, ovActs = [];
 // Farbe einer Fahrt: Platz in der Palette (_ci), frühere Versionen grau
 const colorOf = R => (R && R._ci >= 0 ? PALETTE[R._ci % PALETTE.length] : GREY);
@@ -723,31 +751,39 @@ $('older').addEventListener('submit', async e => {
 });
 
 // --- Kopf: Fahrt-Knöpfe, FTP/Gewicht ---
-function rideLabel(R) {
-    let s = day(R);
-    if (R.laps > 1) s += ' ' + tx('R{n}', 'L{n}', {n: R.lap});
-    return s + ' · ' + fmt(R.time) + (R.nearly ? ' · ' + tx('fast vollst.', 'nearly compl.') : '') + (R.partial ? ' · ' + fromLabel(R.partial) : '');
-}
 // Hinweis zur Teilrunde: die Fahrt beginnt mitten in der Runde, die Zeit ist nicht vergleichbar
 const partialHint = R => tx('Die Fahrt beginnt erst bei {p} der Runde – Start fehlt, Zeit nicht vergleichbar.',
     'The ride only starts at {p} of the lap – start missing, time not comparable.', {p: pct(R.partial)});
 function drawRides() {
     const entry = overview?.routes.find(x => x.routeKey === route.key);
     $('rname').innerHTML = esc(route.name) + (entry?.deleted ? `<span class="tag">${esc(tx('gelöscht', 'deleted'))}</span>` : '');
-    $('rides').innerHTML = rides.map(R => {
+    // Liste: gezeigte Version oben, sortiert nach Datum (am selben Tag Runde 1 zuerst) oder Ø Tempo; andere Versionen darunter
+    const speed = R => (R.time > 0 ? R.dist / R.time : 0);
+    // Nach Tempo: Teilrunden und fast vollständige hinter den vollen Runden (ihr Tempo ist nicht vergleichbar)
+    const order = {date: null, fast: (a, b) => speed(b) - speed(a), slow: (a, b) => speed(a) - speed(b)}[rideSort];
+    const part = R => (order && (R.partial || R.nearly) ? 1 : 0);
+    const rows = rides.slice().sort((a, b) => !comparable(a) - !comparable(b) || part(a) - part(b) || (order ? order(a, b) : 0) || rides.indexOf(a) - rides.indexOf(b));
+    $('rideCount').textContent = (rides.length === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: rides.length}))
+        + ' · ' + tx('{n} gewählt', '{n} selected', {n: sel.length});
+    $('rideSort').value = rideSort;
+    $('rides').innerHTML = rows.map(R => {
         const when = dfLong.format(new Date(R.start));
+        const name = esc(day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : ''));
+        const kmh = R.time > 0 ? nf1.format(speed(R) * 3.6) + NB + 'km/h' : '–';
+        const cells = n => `<span class="n">${name}${n ? `<small>${esc(n)}</small>` : ''}</span><span class="v tm">${esc(fmt(R.time))}</span><span class="v">${esc(kmh)}</span>`;
         if (!comparable(R)) {
             // andere Version: nicht mit den gezeigten vergleichbar, ein Klick zeigt sie allein
             const t = isOld(R)
                 ? tx('Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.', 'Earlier version of the route ({km}): not comparable with the current one. Click to show this ride.', {km: nf1.format(R.dist / 1000) + NB + 'km'})
                 : tx('Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.', 'Current version of the route: click to show its rides again.');
-            return `<button type="button" class="chip ride other" data-id="${esc(R.id)}" aria-pressed="false" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${esc(rideLabel(R))}${isOld(R) ? ' · ' + esc(tx('frühere Version', 'earlier version')) : ''}</button>`;
+            return `<button type="button" class="ride other" data-id="${esc(R.id)}" aria-pressed="false" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${cells(isOld(R) ? tx('frühere Version', 'earlier version') : '')}</button>`;
         }
         let t = when;
         if (R.nearly) t += ' – ' + tx('fast vollständig: Vergleich nur über die gefahrene Strecke', 'nearly complete: compared over the distance ridden only');
         if (R.partial) t += ' – ' + partialHint(R);
         const desc = R.partial ? ` aria-describedby="part-${esc(R.id)}"` : '';
-        return `<button type="button" class="chip ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${colorOf(R)}"></span>${esc(rideLabel(R))}</button>`
+        const note = R.nearly ? tx('fast vollst.', 'nearly compl.') : R.partial ? fromLabel(R.partial) : '';
+        return `<button type="button" class="ride" data-id="${esc(R.id)}" aria-pressed="${sel.includes(R.id)}" title="${esc(t)}"${desc}><span class="dot" style="background:${colorOf(R)};border-color:${colorOf(R)}"></span>${cells(note)}</button>`
             + (R.partial ? `<span id="part-${esc(R.id)}" hidden>${esc(partialHint(R))}</span>` : '');
     }).join('');
     // Teilrunden unter den gezeigten Fahrten: Hinweis als sichtbarer Text
@@ -765,6 +801,13 @@ function drawRides() {
         'Rides from before ZIDEKICK recorded FTP and weight have no values of their own; the fields apply to them. Changing them recalculates W/kg, IF and zones of these rides. Newer rides use the values from your Zwift profile.')));
     $('ftpInfo').innerHTML = lines.map(l => `<p>${l}</p>`).join('');
 }
+rideSort = ['date', 'fast', 'slow'].includes(lsGet('zk.daten.rideSort')) ? lsGet('zk.daten.rideSort') : 'date';
+$('rideSort').addEventListener('change', () => {
+    rideSort = $('rideSort').value;
+    lsSet('zk.daten.rideSort', rideSort);
+    drawRides();
+    $('rides').scrollTop = 0;
+});
 $('rides').addEventListener('click', e => {
     const b = e.target.closest('button.ride');
     if (!b || !b.dataset.id) return;
@@ -1116,6 +1159,8 @@ function drawTable() {
 }
 
 // --- Wertungen (sobald Fahrten sie haben): Name, Zeit, Ø Watt, Bestzeit, je weitere gewählte Fahrt deren Zeit und Abstand ---
+// Zeit einer Wertung: unter einer Minute in Sekunden mit Zehnteln (Sprints), sonst m:ss
+const segT = sec => (sec < 60 ? nf1.format(sec) + NB + 's' : fmt(sec));
 function drawSegs() {
     const list = shown(), box = $('segs');
     // Bezugsfahrt: die Hauptfahrt, sonst die erste gewählte mit Wertungen
@@ -1124,7 +1169,18 @@ function drawSegs() {
     const others = list.filter(x => x !== R);
     const seen = new Map();
     let t = `<h3>${esc(tx('Wertungen', 'Segments'))}</h3><table><thead><tr><th scope="col">${esc(tx('Name', 'Name'))}</th><th scope="col">${esc(tx('Zeit', 'Time'))} <small style="display:inline;color:${colorOf(R)}">${esc(dayLap(R))}</small></th><th scope="col">${esc(tx('Ø Watt', 'Avg power'))}</th>`
-        + others.map(o => `<th scope="col"><small style="display:inline;color:${colorOf(o)}">${esc(dayLap(o))}</small></th>`).join('') + '</tr></thead><tbody>';
+        + others.map(o => `<th scope="col"><small style="display:inline;color:${colorOf(o)}">${esc(dayLap(o))}</small></th>`).join('')
+        + `<th scope="col" title="${esc(tx('Beste gemessene Zeit aller Runden, auch auf anderen Routen mit derselben Wertung', 'Best time measured on any lap, including other routes with the same segment'))}">${esc(tx('Bestzeit', 'Best time'))}</th></tr></thead><tbody>`;
+    // Abstand a − b in s: schneller grün mit −, langsamer mit +
+    const delta = (a, b) => { const d = Math.round((a - b) * 10) / 10, f = Math.abs(d) < 10 ? nf1 : nf0; return `<span class="${d < 0 ? 'faster' : d > 0 ? 'slower' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${f.format(Math.abs(d))}${NB}s</span>`; };
+    // Bestzeit aller Fahrten: Zeit, Abstand der Bezugsfahrt dazu, darunter woher (Tag, Runde, andere Route)
+    const bestCell = g => {
+        const B = route.segBest?.[g.name];
+        if (!B) return '–';
+        const own = B.id === R.id && g.seconds === B.seconds;
+        const from = df.format(new Date(B.start)) + (B.laps > 1 ? NB + tx('R{n}', 'L{n}', {n: B.lap}) : '') + (B.routeKey !== route.key ? ' · ' + B.route : '');
+        return `${segT(B.seconds)}${own ? '' : g.seconds != null ? ' ' + delta(g.seconds, B.seconds) : ''}<small class="from">${esc(own ? tx('diese Fahrt', 'this ride') : from)}</small>`;
+    };
     for (const g of R.segs) {
         const k = (seen.get(g.name) || 0) + 1;
         seen.set(g.name, k);
@@ -1132,10 +1188,9 @@ function drawSegs() {
         const cmp = other => {
             const o = other.segs?.filter(x => x.name === g.name)[k - 1];
             if (o?.seconds == null || g.seconds == null) return '–';
-            const dlt = g.seconds - o.seconds;
-            return `${fmt(o.seconds)} <span class="${dlt < 0 ? 'faster' : dlt > 0 ? 'slower' : ''}">${dlt > 0 ? '+' : dlt < 0 ? '−' : '±'}${nf0.format(Math.abs(Math.round(dlt)))}${NB}s</span>`;
+            return `${segT(o.seconds)} ${delta(g.seconds, o.seconds)}`;
         };
-        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? fmt(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${others.map(o => `<td>${cmp(o)}</td>`).join('')}</tr>`;
+        t += `<tr><td>${esc(g.name)}${pr}</td><td>${g.seconds != null ? segT(g.seconds) : '–'}</td><td>${g.watts != null ? nf0.format(g.watts) + NB + 'W' : '–'}</td>${others.map(o => `<td>${cmp(o)}</td>`).join('')}<td>${bestCell(g)}</td></tr>`;
     }
     box.innerHTML = t + '</tbody></table>';
     box.hidden = false;

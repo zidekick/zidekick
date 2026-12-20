@@ -494,5 +494,12 @@
  "abgebrochene Runden (heller)": "giri interrotti (più chiaro)",
  "abgebrochene Runden": "giri interrotti",
  "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Pedalato su un percorso, ma non un giro completo: ultimo giro iniziato o giro prima di un cambio. Colore del gruppo di percorsi, più chiaro e tratteggiato.",
- "direkt am Start": "direttamente alla partenza"
+ "direkt am Start": "direttamente alla partenza",
+ "{n} gewählt": "{n} selezionate",
+ "Beste gemessene Zeit aller Runden, auch auf anderen Routen mit derselben Wertung": "Miglior tempo misurato su tutti i giri, anche su altri percorsi con lo stesso segmento",
+ "Bestzeit": "Miglior tempo",
+ "diese Fahrt": "questa uscita",
+ "Sortieren": "Ordina",
+ "Schnellste zuerst": "Le più veloci prima",
+ "Langsamste zuerst": "Le più lente prima"
 }

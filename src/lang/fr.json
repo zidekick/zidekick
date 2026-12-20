@@ -494,5 +494,12 @@
  "abgebrochene Runden (heller)": "tours interrompus (plus clair)",
  "abgebrochene Runden": "tours interrompus",
  "Auf einer Route gefahren, aber keine volle Runde: angefangene letzte Runde oder Runde vor einem Wechsel. Farbe der Routengruppe, heller und schraffiert.": "Roulé sur un parcours, mais pas un tour complet : dernier tour commencé ou tour avant un changement. Couleur du groupe de parcours, plus claire et hachurée.",
- "direkt am Start": "directement au départ"
+ "direkt am Start": "directement au départ",
+ "{n} gewählt": "{n} sélectionnées",
+ "Beste gemessene Zeit aller Runden, auch auf anderen Routen mit derselben Wertung": "Meilleur temps mesuré sur tous les tours, y compris sur d’autres parcours avec le même segment",
+ "Bestzeit": "Meilleur temps",
+ "diese Fahrt": "cette sortie",
+ "Sortieren": "Trier",
+ "Schnellste zuerst": "Les plus rapides d’abord",
+ "Langsamste zuerst": "Les plus lentes d’abord"
 }

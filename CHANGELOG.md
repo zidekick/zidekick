@@ -14,6 +14,12 @@ Vorschlag: 0.8.2
 - Datenseite: Fahrten auf einer früheren Version der Route lassen sich wieder anklicken; ein Klick zeigt sie allein (mit
   Fahrten derselben Version vergleichbar), ein Klick auf eine Fahrt der aktuellen Version wechselt zurück.
 - Datenseite: „1 Fahrt“ statt „1 Fahrten“ im Tooltip der Routenliste.
+- Datenseite: Die Wertungen zeigen in der letzten Spalte die Bestzeit aller Runden, auch von anderen Routen mit
+  derselben Wertung (gleicher Name, gleiche Welt), dazu den Abstand der gewählten Fahrt und woher die Bestzeit stammt.
+  Wertungen unter einer Minute (Sprints) in Sekunden mit Zehnteln.
+- Datenseite: Die Fahrten einer Route stehen in einer Liste mit fester Höhe (scrollt) statt als Knöpfe nebeneinander,
+  je Zeile Datum/Runde, Zeit und Ø Tempo. Sortierbar nach „Neueste zuerst“, „Schnellste zuerst“ und „Langsamste zuerst“
+  (Teilrunden und fast vollständige dabei hinten); die Wahl bleibt im Browser.
 
 ## 0.8.1 – 2026-12-17
 

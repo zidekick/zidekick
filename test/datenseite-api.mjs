@@ -44,6 +44,9 @@ const s3 = rows('Lightning', 1);   // alte Zeilen ohne ownId: Zuordnung nur übe
 clock += 60 * MIN; odo = 0;
 // neue Zeilen derselben Route: mit athlete, Kennung und Fingerabdruck (Version) der Route
 const s4 = rows('Lightning', 1).map(x => ({...x, athlete: {ftp: null, kg: null}, ownId: 'bb22', ownVersion: routeVersion(OWN[1].waypoints)}));
+// Wertung „Sprint“ auf zwei Routen: Quick 30 s (Runde 1) und 28 s (Runde 2), Lightning (neue Fahrt) 25 s – die Bestzeit gilt routenübergreifend
+const seg = (row, seconds) => { row.seg = [{name: 'Sprint', phase: 'finish', t: row.t, seconds, watts: 400}]; };
+seg(s1[60], 30); seg(s1[N + 60], 28); seg(s4[60], 25);
 fs.writeFileSync(path.join(dataDir, 'fahrt.jsonl'), jsonl([...s1, ...s2, ...s3, ...s4]));
 fs.writeFileSync(path.join(dataDir, 'eigene-routen.json'), JSON.stringify(OWN));
 
@@ -232,14 +235,19 @@ try {
     check(r.body.rides?.[0]?.start < r.body.rides?.[1]?.start && r.body.rides?.[0]?.lap === 1, 'Fahrten nach Start geordnet');
     check(Array.isArray(r.body.versions) && r.body.versions.length === 1 && r.body.current === r.body.versions[0], 'eine Version, die aktuelle', JSON.stringify({v: r.body.versions, c: r.body.current}));
     check(r.body.rides?.[0]?.ftp === null && r.body.rides?.[0]?.ftpFrom === 'vorgabe', 'vor der Vorgabe: FTP leer', String(r.body.rides?.[0]?.ftp));
+    const sb = r.body.segBest?.Sprint;
+    check(r.body.rides?.map(x => x.segs?.[0]?.seconds).join() === '30,28' && sb?.seconds === 25 && sb.routeKey === 'own:bb22' && sb.route === 'Lightning' && sb.watts === 400,
+        'Wertung: Bestzeit über alle Routen (Lightning 25 s für Quick)', JSON.stringify({segs: r.body.rides?.map(x => x.segs), sb}));
 
     // Altfahrt (Version aus der Rundenlänge) und neue Fahrt (Fingerabdruck) derselben Länge: beide vergleichbar
     r = await get('/api/daten/route?key=' + encodeURIComponent('own:bb22'));
     check(r.code === 200 && r.body.rides?.length === 2 && r.body.current === routeVersion(OWN[1].waypoints), 'Lightning: 2 Fahrten, aktuelle Version = Fingerabdruck', JSON.stringify({c: r.body.current, v: r.body.versions}));
+    check(r.body.segBest?.Sprint?.seconds === 25 && r.body.segBest.Sprint.id === r.body.rides?.[1]?.id, 'Wertung: Bestzeit auf der eigenen Route verweist auf die Fahrt', JSON.stringify(r.body.segBest));
     check(r.body.rides?.every(x => x.version === r.body.current) && r.body.versions?.length === 1, 'Altfahrt gleicher Länge zählt zur aktuellen Version', JSON.stringify({c: r.body.current, v: r.body.versions, r: r.body.rides?.map(x => x.version)}));
 
     r = await get('/api/daten/route?key=' + encodeURIComponent('zwift:Flat Route'));
     const fr = r.body.rides?.[0];
+    check(r.body.segBest && !Object.keys(r.body.segBest).length, 'Route ohne Wertungen: segBest leer', JSON.stringify(r.body.segBest));
     check(fr?.partial === 0.25 && fr?.from === 500 && fr?.dist === 1500 && fr?.km?.length === 2 && fr.km[0].w != null && fr.q?.[0]?.w === null && fr.q?.[2]?.w != null, 'Teilrunde mit partial, from und km nach Lage in der Runde', JSON.stringify(fr && {p: fr.partial, f: fr.from, km: fr.km?.length}));
 
     // Übersicht: alle Fahrten kompakt, Teilrunde gekennzeichnet, id wie in der Routenansicht
