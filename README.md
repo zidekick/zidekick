@@ -70,7 +70,10 @@ im Ordner auf.
    Laufen unter „Einstellungen“. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“. Steuerung versehentlich geschlossen?
    Ein erneuter Doppelklick öffnet sie wieder, ohne ZIDEKICK doppelt zu starten.
 3. Aufs Handy oder Tablet im selben WLAN: In der Steuerung unter „Navi öffnen“ den
-   QR-Code mit der Kamera scannen. Wer ein App-Symbol möchte, findet die Schritte dort unter
+   QR-Code mit der Kamera scannen. Das koppelt das Gerät zugleich: Nur gekoppelte Geräte dürfen
+   abbiegen, die Automatik schalten und Routen ändern, ansehen darf jedes. Ohne Kamera (z. B. in
+   der App vom Home-Bildschirm): im Menü ☰ der Karte „Gerät koppeln“ wählen und den Code aus der
+   Steuerung eingeben. Wer ein App-Symbol möchte, findet die Schritte dort unter
    „Als App einrichten, Zertifikat, Code klappt nicht“. Beim ersten Start fragt die Windows-Firewall nach einer Freigabe für
    Node.js im privaten Netz.
 
@@ -337,7 +340,8 @@ lange gedrückt wendet). Das ist die einzige Stelle, an der ZIDEKICK nicht nur l
   führt, wenn das nicht ihre Pfeilrichtung ist (z. B. „geradeaus“ unter ←).
 - Es klappt nur, wenn Zwift am PC das aktive Fenster ist. Sonst löst ZIDEKICK nichts aus und
   zeigt einen Hinweis.
-- Jedes Gerät im Heimnetz, das die Karte öffnet, kann diese Tasten auslösen.
+- Nur gekoppelte Geräte (QR-Code oder Code aus der Steuerung) und der Zwift-PC selbst können diese
+  Tasten auslösen. Die Steuerung listet die gekoppelten Geräte und kann sie wieder entfernen.
 - Nur unter Windows. `ZIDEKICK starten.cmd --nur-lesen` schaltet die Funktion ab.
 
 ### Automatisch abbiegen („Auto“)

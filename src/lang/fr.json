@@ -538,5 +538,21 @@
  "Die Route lässt sich nicht nachfahren: {e}.": "Le parcours ne peut pas être suivi : {e}.",
  "Abbrechen": "Annuler",
  "Nicht übernommen": "Non importé",
- "geprüft, die Strecke ist befahrbar.": "vérifié, le parcours est praticable."
+ "geprüft, die Strecke ist befahrbar.": "vérifié, le parcours est praticable.",
+ "Gekoppelt: Dieses Gerät darf jetzt abbiegen und Routen ändern.": "Appairé : cet appareil peut maintenant tourner et modifier les itinéraires.",
+ "Gerät koppeln": "Appairer l’appareil",
+ "Code": "Code",
+ "Koppeln": "Appairer",
+ "Damit dieses Gerät abbiegen, die Automatik schalten und Routen ändern darf: den Code aus der Steuerung am Zwift-PC eingeben (unter „Navi öffnen“). Oder dort den QR-Code scannen.": "Pour que cet appareil puisse tourner, activer le virage automatique et modifier les itinéraires : saisir le code de la page de contrôle sur le PC Zwift (sous « Ouvrir la carte »). Ou y scanner le QR code.",
+ "gekoppelt am {d}": "appairé le {d}",
+ "Entfernen": "Retirer",
+ "Alle gekoppelten Geräte entfernen? Sie können danach nur noch ansehen, bis sie neu gekoppelt sind.": "Retirer tous les appareils appairés ? Ils pourront seulement regarder jusqu’à un nouvel appairage.",
+ "Oder auf dem Handy im Menü ☰ „Gerät koppeln“ wählen und diesen Code eingeben:": "Ou choisir « Appairer l’appareil » dans le menu ☰ du téléphone et saisir ce code :",
+ "Nur gekoppelte Geräte dürfen abbiegen, die Automatik schalten und Routen ändern. Ansehen darf die Karte jedes Gerät im WLAN.": "Seuls les appareils appairés peuvent tourner, activer le virage automatique et modifier les itinéraires. Tout appareil du Wi-Fi peut regarder la carte.",
+ "Gekoppelte Geräte": "Appareils appairés",
+ "Alle entfernen": "Tout retirer",
+ "Gerät": "Appareil",
+ "Zu viele falsche Codes. Bitte eine Minute warten und den neuen Code aus der Steuerung nehmen.": "Trop de codes erronés. Attendre une minute et utiliser le nouveau code de la page de contrôle.",
+ "Der Code stimmt nicht oder ist abgelaufen. Den aktuellen Code zeigt die Steuerung am Zwift-PC.": "Le code est faux ou a expiré. La page de contrôle sur le PC Zwift affiche le code actuel.",
+ "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Cet appareil n’est pas appairé. Choisir « Appairer l’appareil » dans le menu et saisir le code de la page de contrôle sur le PC Zwift, ou y scanner le QR code."
 }

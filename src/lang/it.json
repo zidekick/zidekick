@@ -538,5 +538,21 @@
  "Die Route lässt sich nicht nachfahren: {e}.": "Il percorso non si può seguire: {e}.",
  "Abbrechen": "Annulla",
  "Nicht übernommen": "Non importato",
- "geprüft, die Strecke ist befahrbar.": "verificato, il percorso è percorribile."
+ "geprüft, die Strecke ist befahrbar.": "verificato, il percorso è percorribile.",
+ "Gekoppelt: Dieses Gerät darf jetzt abbiegen und Routen ändern.": "Associato: questo dispositivo ora può svoltare e modificare i percorsi.",
+ "Gerät koppeln": "Associa dispositivo",
+ "Code": "Codice",
+ "Koppeln": "Associa",
+ "Damit dieses Gerät abbiegen, die Automatik schalten und Routen ändern darf: den Code aus der Steuerung am Zwift-PC eingeben (unter „Navi öffnen“). Oder dort den QR-Code scannen.": "Perché questo dispositivo possa svoltare, attivare la svolta automatica e modificare i percorsi: inserisci il codice del pannello di controllo sul PC di Zwift (sotto «Apri la mappa»). Oppure scansiona lì il codice QR.",
+ "gekoppelt am {d}": "associato il {d}",
+ "Entfernen": "Rimuovi",
+ "Alle gekoppelten Geräte entfernen? Sie können danach nur noch ansehen, bis sie neu gekoppelt sind.": "Rimuovere tutti i dispositivi associati? Potranno solo guardare finché non verranno associati di nuovo.",
+ "Oder auf dem Handy im Menü ☰ „Gerät koppeln“ wählen und diesen Code eingeben:": "Oppure scegli «Associa dispositivo» nel menu ☰ del telefono e inserisci questo codice:",
+ "Nur gekoppelte Geräte dürfen abbiegen, die Automatik schalten und Routen ändern. Ansehen darf die Karte jedes Gerät im WLAN.": "Solo i dispositivi associati possono svoltare, attivare la svolta automatica e modificare i percorsi. Qualsiasi dispositivo nella Wi-Fi può guardare la mappa.",
+ "Gekoppelte Geräte": "Dispositivi associati",
+ "Alle entfernen": "Rimuovi tutti",
+ "Gerät": "Dispositivo",
+ "Zu viele falsche Codes. Bitte eine Minute warten und den neuen Code aus der Steuerung nehmen.": "Troppi codici errati. Attendi un minuto e usa il nuovo codice del pannello di controllo.",
+ "Der Code stimmt nicht oder ist abgelaufen. Den aktuellen Code zeigt die Steuerung am Zwift-PC.": "Il codice è errato o scaduto. Il pannello di controllo sul PC di Zwift mostra il codice attuale.",
+ "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Questo dispositivo non è associato. Scegli «Associa dispositivo» nel menu e inserisci il codice del pannello di controllo sul PC di Zwift, oppure scansiona lì il codice QR."
 }

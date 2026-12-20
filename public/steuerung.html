@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f1f3f4">
 <title>ZIDEKICK</title>
+<script src="/kopplung.js"></script>
 <link rel="icon" href="/icon-192.png">
 <style>
   /* Farben hell und dunkel wie Karte und Datenseite: <html data-theme> (light, dark, auto) setzt der Server,
@@ -111,6 +112,16 @@
   /* QR-Code immer schwarz auf weiß (eigener weißer Grund im SVG), damit Kameras ihn lesen */
   #qr svg { display: block; width: 168px; height: 168px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff; }
   .qrRow > div:last-child { flex: 1 1 260px; min-width: 0; }
+  /* Kopplung: Code zum Abtippen und gekoppelte Geräte */
+  /* Zwei Dreiergruppen nur optisch getrennt (kein Leerzeichen: abgetippt wird der Code am Stück) */
+  #pairCode { font: 650 1.25rem/1 ui-monospace, Consolas, monospace; letter-spacing: .08em; white-space: nowrap; }
+  #pairCode span + span { margin-left: .25em; }
+  #pairDevs { margin-top: 14px; font-size: .88rem; }
+  #pairDevs ul { list-style: none; padding: 0; margin: 6px 0 0; }
+  #pairDevs li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  #pairDevs li span { flex: 1; min-width: 0; }
+  #pairDevs li small { color: var(--muted); }
+  #pairDevs .ghost { padding: 4px 10px; font-size: .82rem; }
   .why { margin-top: 12px; font-size: .85rem; }
   .why summary { cursor: pointer; color: var(--done); }
   .why p { color: var(--muted); margin: 6px 0 0; }
@@ -205,10 +216,18 @@
           <p><b data-t="Auf Handy oder Tablet:|On a phone or tablet:">Auf Handy oder Tablet:</b>
             <span data-t="ins selbe WLAN gehen und den Code mit der Kamera scannen.|join the same Wi-Fi and scan the code with the camera.">ins selbe WLAN gehen und den Code mit der Kamera scannen.</span></p>
           <p><code id="lanMain"></code></p>
+          <p><span data-t="Oder auf dem Handy im Menü ☰ „Gerät koppeln“ wählen und diesen Code eingeben:|Or choose “Pair device” in the phone’s menu ☰ and enter this code:">Oder auf dem Handy im Menü ☰ „Gerät koppeln“ wählen und diesen Code eingeben:</span>
+            <b id="pairCode">–</b></p>
+          <p class="hint" data-t="Nur gekoppelte Geräte dürfen abbiegen, die Automatik schalten und Routen ändern. Ansehen darf die Karte jedes Gerät im WLAN.|Only paired devices may turn, switch auto-turn and change routes. Any device on the Wi-Fi may view the map.">Nur gekoppelte Geräte dürfen abbiegen, die Automatik schalten und Routen ändern. Ansehen darf die Karte jedes Gerät im WLAN.</p>
           <p class="orPc"><b data-t="Oder auf diesem PC:|Or on this PC:">Oder auf diesem PC:</b></p>
         </div>
         <a class="btn primary" id="openMap" href="/" target="zidekick-karte" data-t="Karte öffnen|Open map">Karte öffnen</a>
       </div>
+    </div>
+    <div id="pairDevs" hidden>
+      <b data-t="Gekoppelte Geräte|Paired devices">Gekoppelte Geräte</b>
+      <ul id="pairList"></ul>
+      <button type="button" class="ghost" id="pairAll" data-t="Alle entfernen|Remove all">Alle entfernen</button>
     </div>
     <details class="why" id="lanHelp" hidden>
       <summary data-t="Als App einrichten, Zertifikat, Code klappt nicht|Set up as an app, certificate, code does not work">Als App einrichten, Zertifikat, Code klappt nicht</summary>
@@ -787,6 +806,52 @@ $('dataPick').addEventListener('click', async () => {
     if (j.dir) { $('dataOld').value = j.dir; takeData(); } else dataMsg('');
 });
 
+// --- Kopplung: Code anzeigen (auch im QR-Code), gekoppelte Geräte auflisten und entfernen ---
+function startPairing(url) {
+    let shown = null, devKey = '';
+    const qr = import('/qr.js');
+    const when = t => new Date(t).toLocaleDateString(PAGE_LANG, {day: 'numeric', month: 'short'});
+    const drawDevices = list => {
+        const k = JSON.stringify(list.map(d => [d.id, d.name]));
+        $('pairDevs').hidden = !list.length;
+        if (k === devKey) return;
+        devKey = k;
+        $('pairList').replaceChildren(...list.map(d => {
+            const li = document.createElement('li');
+            const t = document.createElement('span');
+            t.textContent = d.name + ' ';
+            const sm = document.createElement('small');
+            sm.textContent = tx('gekoppelt am {d}', 'paired on {d}', {d: when(d.created)});
+            t.append(sm);
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'ghost'; b.textContent = tx('Entfernen', 'Remove');
+            b.addEventListener('click', () => removeDev(d.id));
+            li.append(t, b);
+            return li;
+        }));
+    };
+    const apply = j => {
+        if (j.code && j.code !== shown) {
+            shown = j.code;
+            $('pairCode').replaceChildren(...[j.code.slice(0, 3), j.code.slice(3)].map(t => Object.assign(document.createElement('span'), {textContent: t})));
+            qr.then(q => { $('qr').innerHTML = q.qrSvg(url + '/#koppeln=' + j.code); $('qr').hidden = false; }).catch(() => {});
+        }
+        if (j.devices) drawDevices(j.devices);
+    };
+    async function refresh() {
+        try { const r = await fetch('/api/kopplung', {cache: 'no-store'}); if (r.ok) apply(await r.json()); } catch { /* Navi beendet */ }
+    }
+    async function removeDev(id) {
+        if (id === 'alle' && !confirm(tx('Alle gekoppelten Geräte entfernen? Sie können danach nur noch ansehen, bis sie neu gekoppelt sind.',
+            'Remove all paired devices? They can then only view until paired again.'))) return;
+        const {j} = await post('/api/kopplung/entfernen', {id});
+        if (j.devices) drawDevices(j.devices);
+    }
+    $('pairAll').addEventListener('click', () => removeDev('alle'));
+    refresh();
+    setInterval(refresh, 4000);
+}
+
 let last = {};
 fetch('/api/status').then(r => r.json()).then(s => {
     local = !!s.local; last = s; show(s);
@@ -800,7 +865,8 @@ fetch('/api/status').then(r => r.json()).then(s => {
         $('lanBox').hidden = $('lanHelp').hidden = false;
         $('openMap').className = 'btn ghost';
         $('lanMain').textContent = urls[0];
-        import('/qr.js').then(q => { $('qr').innerHTML = q.qrSvg(urls[0]); $('qr').hidden = false; }).catch(() => {});
+        // Der QR-Code enthält den Code zum Koppeln (#koppeln=…); er wechselt nach jeder Kopplung und alle zehn Minuten
+        startPairing(urls[0]);
         if (urls.length > 1) {
             $('lanMore').hidden = false;
             $('lanMore').textContent = tx('Klappt der Code nicht, eine dieser Adressen probieren: ', 'If the code does not work, try one of these addresses: ') + urls.slice(1).join(' · ');

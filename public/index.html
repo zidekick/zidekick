@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>ZIDEKICK</title>
+<script src="/kopplung.js"></script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -43,6 +44,8 @@
   #menu a[hidden] { display: none; }
   #menu a:hover, #menu a:focus-visible { background: var(--bg); outline: none; }
   #menu a::after { content: " ↗"; color: var(--muted); font-size: .8em; }
+  #menu a#menuPair { color: var(--todo); font-weight: 650; }
+  #menu a#menuPair::after { content: none; }
   .row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   #routeName { font-size: 1.15rem; font-weight: 650; letter-spacing: .01em; }
   #lapBadge { font-size: .8rem; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: var(--todo); color: #ffffff; }
@@ -183,7 +186,12 @@
   label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
   input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
   .card button { margin-top: 16px; width: 100%; padding: 11px; border: 0; border-radius: 9px; background: var(--todo); color: #ffffff; font: inherit; font-weight: 650; cursor: pointer; }
-  #loginErr { color: var(--kom); font-size: .85rem; min-height: 1.2em; margin-top: 10px; }
+  #loginErr, #pairErr { color: var(--kom); font-size: .85rem; min-height: 1.2em; margin-top: 10px; }
+  /* Gerät koppeln: eigenes Fenster über der Karte, Code aus der Steuerung eingeben */
+  #pairBox { position: fixed; inset: 0; display: none; place-items: center; background: rgba(32, 33, 36, .45); padding: 16px; z-index: 30; }
+  #pairBox.open { display: grid; }
+  #pairCode { font-size: 1.4rem; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+  .card button.ghost { margin-top: 8px; background: transparent; color: var(--muted); border: 1px solid var(--line); }
   @media (max-width: 520px) { #routeName { font-size: 1rem; } .nums { font-size: .85rem; } #profile { height: 60px; } }
   /* Kleine Handys: die Kartentasten sollen in einer Zeile bleiben */
   @media (max-width: 400px) { #btns { gap: 5px; } #btns button { padding: 0 8px; font-size: .76rem; } #btns button.zoom, #btns button.icon { width: 40px; padding: 0; font-size: 1.3rem; } }
@@ -204,6 +212,7 @@
       <a href="/planer" target="_blank" rel="noopener" id="menuPlan">Routenplaner</a>
       <a href="/daten" target="_blank" rel="noopener" id="menuData">Daten</a>
       <a href="/zertifikat" target="_blank" rel="noopener" id="menuCert" hidden>Zertifikat</a>
+      <a href="#" id="menuPair" hidden>Gerät koppeln</a>
     </nav>
     <div id="bar"><div id="barDone"></div></div>
     <div class="nums">
@@ -303,6 +312,19 @@
   </div>
 </div>
 
+<!-- Gerät koppeln: ohne Kopplung darf ein Handy die Karte nur ansehen -->
+<div id="pairBox" role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+  <form class="card" id="pairForm" autocomplete="off">
+    <h1 id="pairTitle">Gerät koppeln</h1>
+    <p>Damit dieses Gerät abbiegen, die Automatik schalten und Routen ändern darf: den Code aus der Steuerung am Zwift-PC eingeben (unter „Navi öffnen“). Oder dort den QR-Code scannen.</p>
+    <label for="pairCode">Code</label>
+    <input id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+    <button type="submit">Koppeln</button>
+    <button type="button" class="ghost" id="pairCancel">Abbrechen</button>
+    <div id="pairErr" role="alert"></div>
+  </form>
+</div>
+
 <script src="/terrain.js"></script>
 <script>
 'use strict';
@@ -358,6 +380,9 @@ const DICT_EN = {
         'directly on the Zwift PC once and sign in with your Zwift account there. After that the map runs here by itself.',
     'Menü': 'Menu', 'Steuerung': 'Control panel', 'Routenplaner': 'Route planner', 'Daten': 'Data', 'Zertifikat': 'Certificate',
     'Einmal tippen, damit der Bildschirm an bleibt': 'Tap once to keep the screen on',
+    'Gerät koppeln': 'Pair device', 'Code': 'Code', 'Koppeln': 'Pair', 'Abbrechen': 'Cancel',
+    'Damit dieses Gerät abbiegen, die Automatik schalten und Routen ändern darf: den Code aus der Steuerung am Zwift-PC eingeben (unter „Navi öffnen“). Oder dort den QR-Code scannen.':
+        'To let this device turn, switch auto-turn and change routes: enter the code from the control page on the Zwift PC (under “Open the map”). Or scan the QR code there.',
 };
 // Menü ☰ oben rechts: Steuerung und Routenplaner in neuen Tabs
 {
@@ -1437,6 +1462,7 @@ $('arrowSetup').addEventListener('click', async () => {
     catch { r = {ok: false, reason: tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.')}; }
     steerNote = r.ok ? (body.learn ? tx('Routenpfeil gemerkt. Beim Abbiegen klickt ZIDEKICK zuerst dort.', 'Route arrow saved. When turning, ZIDEKICK clicks there first.') : tx('Einrichtung gelöscht.', 'Setup deleted.')) : (r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'));
     steerNoteUntil = performance.now() + 6000;
+    needPair(r);
     if (st) { st.steerArrow = r.ok ? !!body.learn : st.steerArrow; onStatus(st, true); }
 });
 
@@ -1446,7 +1472,7 @@ $('autoBtn').addEventListener('click', async () => {
     let r;
     try { r = await (await fetch('/api/steer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({auto: on})})).json(); }
     catch { r = {ok: false, reason: tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.')}; }
-    if (!r.ok) { steerNote = r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'); steerNoteUntil = performance.now() + 6000; }
+    if (!r.ok) { steerNote = r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'); steerNoteUntil = performance.now() + 6000; needPair(r); }
     else if (st && st.auto) st.auto.on = r.on;
     if (st) onStatus(st, true);
 });
@@ -1461,6 +1487,7 @@ for (const btn of document.querySelectorAll('#steer button[data-dir]')) {
         btn.disabled = false; btn.classList.remove('sent'); btn.classList.toggle('fail', !r.ok);
         if (!r.ok) {
             steerNote = r.reason || tx('Hat nicht geklappt.', 'That didn’t work.'); steerNoteUntil = performance.now() + 6000;
+            needPair(r);
             if (st) onStatus(st, true);
             setTimeout(() => { btn.classList.remove('fail'); if (st) onStatus(st, true); }, 6100);
         }
@@ -1588,10 +1615,44 @@ $('loginForm').addEventListener('submit', async ev => {
         $('loginErr').textContent = r.ok ? '' : (j.error || tx('Anmeldung fehlgeschlagen', 'Sign-in failed'));
     } catch (e) { $('loginErr').textContent = tx('Server nicht erreichbar', 'Server not reachable'); }
 });
-fetch('/api/status').then(r => r.json()).then(s => {
-    isLocal = !!s.local; onStatus(s);
-    secureCheck(s);
+// --- Gerät koppeln (public/kopplung.js): ohne Kopplung nur ansehen ---
+const pairBox = $('pairBox');
+function openPair(err) {
+    $('pairErr').textContent = err || '';
+    $('pairCode').value = '';
+    pairBox.classList.add('open');
+    $('pairCode').focus();
+}
+const closePair = () => pairBox.classList.remove('open');
+const showPaired = on => { $('menuPair').hidden = on; };
+// Antwort „nicht gekoppelt“ (z. B. beim Abbiegen): Menüpunkt zeigen und Fenster öffnen
+function needPair(r) { if (r && r.pair) { showPaired(false); openPair(); } }
+$('menuPair').addEventListener('click', ev => { ev.preventDefault(); openPair(); });
+$('pairCancel').addEventListener('click', closePair);
+pairBox.addEventListener('click', ev => { if (ev.target === pairBox) closePair(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && pairBox.classList.contains('open')) closePair(); });
+const pairedNote = () => {
+    steerNote = tx('Gekoppelt: Dieses Gerät darf jetzt abbiegen und Routen ändern.', 'Paired: this device may now turn and change routes.');
+    steerNoteUntil = performance.now() + 6000;
+    if (st) onStatus(st, true);
+};
+$('pairForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const btn = ev.submitter; if (btn) btn.disabled = true;
+    const r = await zkPairing.pair($('pairCode').value);
+    if (btn) btn.disabled = false;
+    if (!r.ok) { $('pairErr').textContent = r.error || tx('ZIDEKICK nicht erreichbar.', 'ZIDEKICK not reachable.'); return; }
+    closePair(); showPaired(true); pairedNote();
 });
+
+// Erst eine Kopplung aus dem QR-Code abwarten, dann den Status holen
+zkPairing.ready.then(pr => fetch('/api/status').then(r => r.json()).then(s => {
+    isLocal = !!s.local; onStatus(s);
+    showPaired(s.paired !== false);
+    if (pr && pr.ok) pairedNote();
+    else if (pr) openPair(pr.error);
+    secureCheck(s);
+}));
 // Mit Zertifikat geht es über https (echter Wake Lock, App-Installation). Über http (im Heimnetz,
 // nicht am Zwift-PC) prüfen, ob das Gerät dem Zertifikat des Navis vertraut: Die Anfrage an den
 // Prüf-Port gelingt nur dann, sonst bricht der Browser sie still ab. Dort gilt ein eigenes, vom
@@ -1618,7 +1679,8 @@ async function secureCheck(s) {
         return;
     }
     const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-    if (ok && !standalone) { location.replace(base + location.pathname + location.search + location.hash); return; }
+    // Der Geräteschlüssel kommt mit (#zk=…), denn https hat einen eigenen Speicher
+    if (ok && !standalone) { const k = zkPairing.key(); location.replace(base + location.pathname + location.search + (k ? '#zk=' + k : location.hash)); return; }
     if (ok) {
         // App vom Home-Bildschirm, über http angelegt: Die sichere Adresse läge außerhalb der App
         a.href = base + '/'; a.target = '_blank';

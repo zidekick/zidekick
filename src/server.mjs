@@ -36,6 +36,7 @@ import {listActivities, activityTotals} from './activities.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
+import {Pairing} from './pairing.mjs';
 import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
 import {standardDataDir, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
 import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
@@ -1007,6 +1008,18 @@ function foreignRequest(req) {
 }
 let foreignWarned = 0;
 
+// Kopplung: Befehle aus dem Heimnetz nur von gekoppelten Geräten (src/pairing.mjs). Am Zwift-PC selbst
+// (localhost oder eine eigene Adresse dieses PCs) braucht es keine. Reines Rechnen im Planer und das
+// Koppeln selbst gehen ohne.
+const pairing = new Pairing(DATA);
+const PAIR_FREE = new Set(['/api/koppeln', '/api/plan/snap', '/api/plan/route']);
+// Nur für Tests: Mit ZK_TEST_REMOTE=1 zählt eine Anfrage als fremdes Gerät, wenn sie die Kopfzeile
+// x-zk-test-remote trägt (test/kopplung.mjs) oder an 127.0.0.1 geht (im Browser: localhost = Zwift-PC).
+const TEST_REMOTE = process.env.ZK_TEST_REMOTE === '1';
+const onThisPc = req => !(TEST_REMOTE && (req.headers['x-zk-test-remote'] || /^127\.0\.0\.1(:|$)/.test(req.headers.host || '')))
+    && (isLocal(req) || lanIps.includes(String(req.socket.remoteAddress || '').replace(/^::ffff:/, '')));
+const trusted = req => onThisPc(req) || pairing.check(req.headers['x-zidekick-key']);
+
 function readBody(req, limit = 10000) {
     return new Promise((resolve, reject) => {
         let data = '';
@@ -1049,6 +1062,25 @@ const handler = async (req, res) => {
                 if (Date.now() - foreignWarned > 60000) { foreignWarned = Date.now(); console.warn(`Fremde Anfrage abgewiesen (${why}): ${req.method} ${p} von ${req.headers.origin || req.headers.host || '?'}`); }
                 return sendJSON(res, 403, {error: tx('Anfrage abgewiesen: nur von ZIDEKICK selbst.', 'Request refused: only from ZIDEKICK itself.')});
             }
+            if (req.method !== 'GET' && req.method !== 'HEAD' && !PAIR_FREE.has(p) && !trusted(req)) {
+                const msg = tx('Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.',
+                    'This device is not paired. Choose “Pair device” in the menu and enter the code from the control page on the Zwift PC, or scan the QR code there.');
+                return sendJSON(res, 403, {ok: false, error: msg, reason: msg, pair: true});
+            }
+        }
+        if (p === '/api/koppeln' && req.method === 'POST') {
+            const r = pairing.pair((await readBody(req)).code, req.headers['user-agent']);
+            if (r.key) console.log(`Gerät gekoppelt: ${pairing.list().at(-1).name}`);
+            return sendJSON(res, r.key ? 200 : 403, r.key ? {ok: true, key: r.key} : {ok: false, error: r.error});
+        }
+        if (p === '/api/kopplung' || p === '/api/kopplung/entfernen') {
+            if (!onThisPc(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            if (req.method === 'POST') {
+                const n = pairing.remove(String((await readBody(req)).id ?? ''));
+                if (n) console.log(`Kopplung aufgehoben: ${n} Gerät(e).`);
+                return sendJSON(res, 200, {ok: true, removed: n, devices: pairing.list()});
+            }
+            return sendJSON(res, 200, {...pairing.code(), devices: pairing.list()});
         }
         if (p === '/api/events') {
             res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive'});
@@ -1083,7 +1115,7 @@ const handler = async (req, res) => {
                 'Content-Disposition': 'attachment; filename="ZIDEKICK.crt"'});
             return res.end(certDer(certPem));
         }
-        if (p === '/api/status') return sendJSON(res, 200, {...status, local: isLocal(req), pollMs: pollDelay, httpsPort: httpsOn ? HTTPS_PORT : null, probePort: httpsOn && probeOn ? PROBE_PORT : null,
+        if (p === '/api/status') return sendJSON(res, 200, {...status, local: isLocal(req), paired: trusted(req), pollMs: pollDelay, httpsPort: httpsOn ? HTTPS_PORT : null, probePort: httpsOn && probeOn ? PROBE_PORT : null,
             port: PORT, lan: lanIps, readOnly: !steer, demo: DEMO, background: BACKGROUND, zwift: {data: !!zwift.data && db.byHash.size > 0, install: !!zwift.install}});
         // Datenseite: Routenliste mit Gesamtwerten; der erste Abruf vor dem ersten Lauf stößt die Archivierung an
         if (p === '/api/daten' && req.method === 'GET') {

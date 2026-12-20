@@ -6,6 +6,19 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+Vorschlag: 0.9.0
+
+- Kopplung: Abbiegen, Automatik, Routen ändern und Einstellungen gehen im Heimnetz nur noch von gekoppelten
+  Geräten aus, nicht mehr von jedem Gerät im WLAN. Ansehen darf die Karte weiterhin jedes. Der QR-Code in der
+  Steuerung koppelt beim Scannen gleich mit; ohne Kamera (z. B. App vom Home-Bildschirm) im Menü ☰ der Karte
+  „Gerät koppeln“ wählen und den sechsstelligen Code aus der Steuerung eingeben. Der Code gilt zehn Minuten und
+  nur einmal, nach fünf Fehlversuchen gibt es eine Minute Sperre. Die Steuerung listet die gekoppelten Geräte
+  und kann sie entfernen. Am Zwift-PC selbst braucht es keine Kopplung. Bereits genutzte Handys müssen nach dem
+  Update einmal neu koppeln.
+- Paket: Neue Datei THIRD-PARTY-NOTICES.txt nennt alle fremden Bestandteile (Node.js, Kartendaten von
+  OpenStreetMap) mit ihren Lizenzen. node/LICENSE.txt enthält jetzt den vollständigen Lizenztext von Node.js
+  samt V8, OpenSSL, ICU und libuv statt nur eines Links; der Paketbau lädt ihn einmal je Node-Version.
+
 ## 0.8.2 – 2026-12-20
 
 - Steuerung: Unter jeder eigenen Route steht der nächste Einstieg wie im Planer, also die Zwift-Route mit der kürzesten

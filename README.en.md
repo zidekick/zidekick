@@ -69,7 +69,10 @@ in the folder.
    cycling or running under “Settings”. To stop it: “QUIT ZIDEKICK” at the bottom of the control panel. Closed the control panel by
    accident? Double-clicking again reopens it without starting ZIDEKICK twice.
 3. On a phone or tablet in the same Wi-Fi: scan the QR code in the control panel under “Open the
-   map” with the camera. If you want an app icon, the steps are there under “Set up as an app,
+   map” with the camera. This also pairs the device: only paired devices may turn, switch
+   auto-turn and change routes; any device may view. Without a camera (e.g. in the app on the home
+   screen): choose “Pair device” in the map’s menu ☰ and enter the code from the control panel.
+   If you want an app icon, the steps are there under “Set up as an app,
    certificate, code does not work”. On first start the Windows firewall asks to allow
    Node.js on the private network.
 
@@ -328,7 +331,8 @@ makes a U-turn). This is the only place where ZIDEKICK does more than read.
   direction (e.g. “straight on” under ←).
 - It only works when Zwift is the active window on the PC. Otherwise ZIDEKICK triggers nothing and
   shows a hint.
-- Every device on the home network that opens the map can trigger these keys.
+- Only paired devices (QR code or code from the control panel) and the Zwift PC itself can trigger
+  these keys. The control panel lists the paired devices and can remove them again.
 - Windows only. `ZIDEKICK starten.cmd --nur-lesen` switches the feature off.
 
 ### Auto-steer (“Auto”)

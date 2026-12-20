@@ -538,5 +538,21 @@
  "Die Route lässt sich nicht nachfahren: {e}.": "La ruta no se puede seguir: {e}.",
  "Abbrechen": "Cancelar",
  "Nicht übernommen": "No importada",
- "geprüft, die Strecke ist befahrbar.": "comprobada, la ruta se puede seguir."
+ "geprüft, die Strecke ist befahrbar.": "comprobada, la ruta se puede seguir.",
+ "Gekoppelt: Dieses Gerät darf jetzt abbiegen und Routen ändern.": "Emparejado: este dispositivo ya puede girar y cambiar rutas.",
+ "Gerät koppeln": "Emparejar dispositivo",
+ "Code": "Código",
+ "Koppeln": "Emparejar",
+ "Damit dieses Gerät abbiegen, die Automatik schalten und Routen ändern darf: den Code aus der Steuerung am Zwift-PC eingeben (unter „Navi öffnen“). Oder dort den QR-Code scannen.": "Para que este dispositivo pueda girar, activar el giro automático y cambiar rutas: introduce el código del panel de control en el PC de Zwift (en «Abrir el mapa»). O escanea allí el código QR.",
+ "gekoppelt am {d}": "emparejado el {d}",
+ "Entfernen": "Quitar",
+ "Alle gekoppelten Geräte entfernen? Sie können danach nur noch ansehen, bis sie neu gekoppelt sind.": "¿Quitar todos los dispositivos emparejados? Después solo podrán ver hasta que se emparejen de nuevo.",
+ "Oder auf dem Handy im Menü ☰ „Gerät koppeln“ wählen und diesen Code eingeben:": "O elige «Emparejar dispositivo» en el menú ☰ del móvil e introduce este código:",
+ "Nur gekoppelte Geräte dürfen abbiegen, die Automatik schalten und Routen ändern. Ansehen darf die Karte jedes Gerät im WLAN.": "Solo los dispositivos emparejados pueden girar, activar el giro automático y cambiar rutas. Cualquier dispositivo de la wifi puede ver el mapa.",
+ "Gekoppelte Geräte": "Dispositivos emparejados",
+ "Alle entfernen": "Quitar todos",
+ "Gerät": "Dispositivo",
+ "Zu viele falsche Codes. Bitte eine Minute warten und den neuen Code aus der Steuerung nehmen.": "Demasiados códigos erróneos. Espera un minuto y usa el nuevo código del panel de control.",
+ "Der Code stimmt nicht oder ist abgelaufen. Den aktuellen Code zeigt die Steuerung am Zwift-PC.": "El código no es correcto o ha caducado. El panel de control en el PC de Zwift muestra el código actual.",
+ "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Este dispositivo no está emparejado. Elige «Emparejar dispositivo» en el menú e introduce el código del panel de control en el PC de Zwift, o escanea allí el código QR."
 }
