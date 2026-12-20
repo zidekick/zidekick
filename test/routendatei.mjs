@@ -1,6 +1,10 @@
 // Prüft Export und Import eigener Routen als Datei (src/routefile.mjs): Hin und zurück unverändert,
 // fehlerhafte und manipulierte Dateien werden mit Grund abgelehnt. Aufruf: node test/routendatei.mjs
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {checker} from './replay.mjs';
+import {OwnRoutes} from '../src/planner.mjs';
 import {exportRoute, exportFileName, parseRouteFile, uniqueName, cleanName, MAX_WAYPOINTS} from '../src/routefile.mjs';
 
 const {check, report} = checker('Routendatei');
@@ -79,5 +83,22 @@ check(uniqueName('y'.repeat(80), ['y'.repeat(80)]).length <= 80, 'nummerierter N
 check(exportFileName('Um den Pudding') === 'Um den Pudding.zidekick.json', 'Dateiname');
 check(exportFileName('../a/b:c*?"<>|') === 'a b c.zidekick.json', 'Dateiname ohne Pfad- und Sonderzeichen', exportFileName('../a/b:c*?"<>|'));
 check(exportFileName('') === 'Route.zidekick.json', 'Dateiname ohne Namen');
+
+// Gespeicherte Länge an den aktuellen Planer angleichen (OwnRoutes.refreshLengths)
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zk-own-'));
+const ownFile = path.join(dir, 'eigene-routen.json');
+fs.writeFileSync(ownFile, JSON.stringify([{...entry, distance: 518286, ascent: 10}, {...entry, id: 'ee', distance: 100, ascent: 1}, {...entry, id: 'ff', world: 99}]));
+const own = new OwnRoutes(ownFile);
+const wpsBefore = JSON.stringify(own.list.map(r => r.waypoints));
+const n = own.refreshLengths(r => r.world === 99 ? null : r.id === 'ee' ? {distance: 100, ascent: 1} : {distance: 499996, ascent: 0});
+const saved = JSON.parse(fs.readFileSync(ownFile, 'utf8'));
+check(n === 1, 'Länge: nur die abweichende Route geändert', String(n));
+check(saved[0].distance === 499996 && saved[0].ascent === 0, 'Länge: neue Werte gespeichert', JSON.stringify(saved[0]).slice(0, 80));
+check(saved[2].distance === entry.distance, 'Länge: Route ohne Ergebnis bleibt');
+check(JSON.stringify(saved.map(r => r.waypoints)) === wpsBefore, 'Länge: Wegpunkte unverändert');
+const mtime = fs.statSync(ownFile).mtimeMs;
+check(own.refreshLengths(r => r.world === 99 ? null : r.id === 'ee' ? {distance: 100, ascent: 1} : {distance: 499996, ascent: 0}) === 0 && fs.statSync(ownFile).mtimeMs === mtime,
+    'Länge: ohne Abweichung wird nichts geschrieben');
+fs.rmSync(dir, {recursive: true, force: true});
 
 report();

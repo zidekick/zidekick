@@ -32,6 +32,9 @@ Vorschlag: 0.8.2
   in der Welt geben, alle Werte im erlaubten Bereich), alles andere wird verworfen; Länge und Höhenmeter rechnet
   ZIDEKICK neu. Fehlerhafte Dateien werden mit Grund abgelehnt. Eine importierte Route überschreibt nichts; bei gleichem
   Namen kommt „(2)“ dazu.
+- Eigene Routen: Beim Start rechnet ZIDEKICK Länge und Höhenmeter aller eigenen Routen mit dem aktuellen Planer neu
+  und speichert sie, wenn sie abweichen. Routen aus älteren Versionen hatten noch die damals berechnete Länge (z. B.
+  5,18 statt 5,00 km); Steuerung, Planer, Datenseite und Export zeigen jetzt dieselbe. Die Wegpunkte bleiben unverändert.
 
 ## 0.8.1 – 2026-12-17
 

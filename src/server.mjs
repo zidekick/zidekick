@@ -192,6 +192,16 @@ const replay = REPLAY_FILE ? {rows: fs.readFileSync(REPLAY_FILE, 'utf8').trim().
 const own = new OwnRoutes(path.join(DATA, args.includes('--demo') ? 'eigene-routen-demo.json' : 'eigene-routen.json'), path.join(SEED, 'eigene-routen.json'));
 // Bei Fahrtbeginn gelernte echte Startpunkte der Zwift-Routen (für Fähnchen und Einstiegsvorschläge).
 // Die Demo liest sie nur und lernt nichts dazu.
+// Gespeicherte Länge und Höhenmeter an den aktuellen Planer angleichen (beim Start und nach neuen Routendaten)
+function refreshOwnLengths() {
+    const n = own.refreshLengths(r => {
+        const routes = db.byWorld.get(r.world);
+        if (!routes || !Array.isArray(r.waypoints) || r.waypoints.length < 2) return null;
+        try { const p = planRoute(routes, r.waypoints, {loop: !!r.loop}); return p.error ? null : p; } catch { return null; }
+    });
+    if (n) console.log(`Eigene Routen: Länge und Höhenmeter bei ${n} neu berechnet`);
+}
+refreshOwnLengths();
 const starts = new LearnedStarts(path.join(DATA, 'startpunkte.json'), path.join(SEED, 'startpunkte.json'));
 setLearnedStarts(h => starts.get(h));
 
@@ -224,6 +234,7 @@ function useZwiftFolder(input) {
     if (zwift.data !== before.data) {
         Object.assign(db, readRoutes());
         if (routeMenu.map) applyRouteMenu(db, routeMenu.map);
+        refreshOwnLengths();
         if (!REPLAY_FILE) log.setDir(zwift.data);
         console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
     }
