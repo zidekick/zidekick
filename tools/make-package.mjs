@@ -2,6 +2,7 @@
 // eigenem Node.js (node.exe aus der Node-Installation dieses PCs). Beim Tester: entpacken,
 // „ZIDEKICK starten.cmd“ doppelklicken – keine Node-Installation nötig.
 //
+// Lizenzen: LICENSE (ZIDEKICK), node/LICENSE.txt (Node.js, vollständig), THIRD-PARTY-NOTICES.txt (Übersicht).
 // Nicht im Paket: data/ (Anmeldung, eigene Routen, Fahrtmitschriften, Gelerntes), test/, tools/.
 // Keine Kartendaten aus Zwift: ZIDEKICK erzeugt sie beim ersten Start aus der Zwift-Installation
 // des Testers (src/landbuild.mjs, nur die gemessene Lage der Kacheln steht in src/landfit.json).
@@ -35,6 +36,34 @@ const bump = nextVersion(process.argv[2], pkg.version);
 if (process.platform !== 'win32') { console.error('Das Paket enthält node.exe für Windows und wird unter Windows gebaut.'); process.exit(1); }
 const major = +process.versions.node.split('.')[0], need = +String(pkg.engines?.node || '').replace(/\D+/g, '') || 0;
 if (major < need) { console.error(`Node ${process.versions.node} ist älter als ${pkg.engines.node}.`); process.exit(1); }
+
+// Vollständiger Lizenztext von Node.js samt der darin enthaltenen Fremdbestandteile (V8, OpenSSL,
+// ICU, libuv …). Die Windows-Installation bringt ihn nicht mit; einmal je Node-Version von GitHub
+// laden und in dist/_lizenzen merken. Vor dem Erhöhen der Version, damit ein Abbruch nichts verändert.
+async function nodeLicense() {
+    const local = ['LICENSE', 'LICENSE.txt'].map(f => path.join(path.dirname(process.execPath), f)).find(f => fs.existsSync(f));
+    if (local) return fs.readFileSync(local, 'utf8');
+    const cache = path.join(ROOT, 'dist', '_lizenzen', `node-${process.version}-LICENSE.txt`);
+    if (fs.existsSync(cache)) return fs.readFileSync(cache, 'utf8');
+    const url = `https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`;
+    console.log(`Lade Lizenztext von Node.js ${process.version} …`);
+    let text;
+    try {
+        const r = await fetch(url, {signal: AbortSignal.timeout(30000)});
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        text = await r.text();
+    } catch (e) {
+        console.error(`Lizenztext von Node.js nicht ladbar (${url}): ${e.message}\nOhne ihn wird kein Paket gebaut. Internet prüfen und erneut starten.`);
+        process.exit(1);
+    }
+    if (!/Node\.js is licensed for use as follows/.test(text) || text.length < 20000) {
+        console.error(`Unerwarteter Inhalt unter ${url} – kein Paket gebaut.`); process.exit(1);
+    }
+    fs.mkdirSync(path.dirname(cache), {recursive: true});
+    fs.writeFileSync(cache, text);
+    return text;
+}
+const NODE_LICENSE = await nodeLicense();
 // Erst nach den Prüfungen erhöhen, damit ein Abbruch die Version nicht verändert. Nur die Zeile mit
 // der Version ersetzen, damit der Rest der Datei bleibt, wie er ist.
 // Änderungsprotokoll: Abschnitt „Unveröffentlicht“ (mit der vorgeschlagenen Version) wird beim
@@ -93,38 +122,46 @@ try {
     if (pick.length) { fs.writeFileSync(path.join(SEED, 'eigene-routen.json'), JSON.stringify(pick, null, 1)); seeded.push(`Beispielroute ${pick.map(r => r.name).join(', ')}`); }
 } catch { console.warn('  data/eigene-routen.json fehlt – keine Beispielroute.'); }
 
-// Eigenes Node.js mitgeben (mit Lizenz)
-const nodeDir = path.dirname(process.execPath);
+// Eigenes Node.js mitgeben, mit vollständigem Lizenztext (Windows-Zeilenenden für den Editor)
 fs.mkdirSync(path.join(OUT, 'node'));
 fs.copyFileSync(process.execPath, path.join(OUT, 'node', 'node.exe'));
-// Die Windows-Installation von Node bringt keine LICENSE-Datei mit; dann den MIT-Hinweis selbst beilegen.
-const lic = ['LICENSE', 'LICENSE.txt'].map(f => path.join(nodeDir, f)).find(f => fs.existsSync(f));
-if (lic) fs.copyFileSync(lic, path.join(OUT, 'node', 'LICENSE.txt'));
-else fs.writeFileSync(path.join(OUT, 'node', 'LICENSE.txt'), `Node.js ${process.version} (node.exe) – https://nodejs.org
-Full license text including bundled third-party components: https://github.com/nodejs/node/blob/${process.version}/LICENSE
+const crlf = s => s.replace(/\r?\n/g, '\r\n');
+fs.writeFileSync(path.join(OUT, 'node', 'LICENSE.txt'), crlf(`Node.js ${process.version} (node/node.exe) – https://nodejs.org\nSource of this text: https://github.com/nodejs/node/blob/${process.version}/LICENSE\n\n${NODE_LICENSE}`));
 
-Node.js is licensed for use as follows:
+// Übersicht über alle fremden Bestandteile im Paket
+fs.writeFileSync(path.join(OUT, 'THIRD-PARTY-NOTICES.txt'), crlf(`ZIDEKICK ${pkg.version} – Fremde Bestandteile / Third-party components
+=====================================================================
 
-Copyright Node.js contributors. All rights reserved.
+ZIDEKICK selbst steht unter der MIT-Lizenz (Datei LICENSE). Das Paket enthält außerdem:
+ZIDEKICK itself is MIT licensed (file LICENSE). This package also contains:
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Node.js ${process.version} (Ordner/folder node)
+   Laufzeitumgebung, damit nichts installiert werden muss. / Runtime, so nothing needs installing.
+   Lizenz / License: MIT, mit weiteren Lizenzen der darin enthaltenen Bestandteile
+   (u. a. V8, OpenSSL, ICU, libuv) / plus the licences of its bundled components.
+   Vollständiger Text / Full text: node/LICENSE.txt
+   https://nodejs.org
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+2. Kartendaten von OpenStreetMap / Map data from OpenStreetMap (Ordner/folder karten/portal)
+   Karten der Climb-Portal-Anstiege. / Maps of the Climb Portal climbs.
+   © OpenStreetMap-Mitwirkende / contributors, Open Database License (ODbL) 1.0
+   https://www.openstreetmap.org/copyright – Details: karten/portal/LIZENZ.md
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-`.replace(/\n/g, '\r\n'));
+Weitere Fremdbibliotheken gibt es nicht: ZIDEKICK nutzt keine npm-Pakete.
+There are no other third-party libraries: ZIDEKICK uses no npm packages.
+
+Dank / Thanks
+-------------
+Das Lesen von Zwifts Archivdateien (*.wad) folgt der öffentlichen Beschreibung des Formats im
+Projekt zwift-utils (https://gitlab.com/r3dey3/zwift-utils); Code daraus ist nicht enthalten.
+Reading Zwift's archive files (*.wad) follows the public description of the format in the
+zwift-utils project; no code from it is included.
+
+Zwift ist eine Marke von Zwift, Inc. ZIDEKICK ist ein unabhängiges Projekt und nicht mit Zwift
+verbunden. Kartendaten aus Zwift sind nicht im Paket; ZIDEKICK liest sie auf deinem PC.
+Zwift is a trademark of Zwift, Inc. ZIDEKICK is an independent project, not affiliated with Zwift.
+No map data from Zwift is included; ZIDEKICK reads it on your PC.
+`));
 
 // Startdateien: nehmen das mitgelieferte Node
 const cmd = (comment, args) => [
