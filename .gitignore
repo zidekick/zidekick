@@ -29,3 +29,5 @@ dist/
 Thumbs.db
 desktop.ini
 .superpowers/
+# Pressekit fuer die Presseseite ausnahmsweise versionieren
+!docs/presse/ZIDEKICK-Pressekit.zip
