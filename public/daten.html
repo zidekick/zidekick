@@ -162,6 +162,9 @@
   .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
   .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; font-size:12px; }
   .ftpRow button.small:hover { background:var(--panel2); }
+  .ftpRow form[hidden], .ftpRow button[hidden] { display:none; }
+  .ftpRow button.edit { border:0; background:none; padding:0 2px; cursor:pointer; color:var(--muted); font-size:12px; text-decoration:underline; }
+  .ftpRow button.edit:hover { color:var(--text); }
   .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--muted); font-size:14px; line-height:1; border-radius:50%; }
   .info:hover, .info[aria-expanded="true"] { color:var(--text); }
   .pop { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--text); margin:4px 0 8px; max-width:780px; }
@@ -339,15 +342,15 @@
         </div>
       </div>
       <div class="ftpRow">
-        <span><span id="ftpShown"></span> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
-        <form id="older">
+        <span><span id="ftpShown"></span> <button type="button" class="edit" id="olderEdit" aria-expanded="false" aria-controls="older" hidden data-t="ändern|change">ändern</button> <button type="button" class="info" id="ftpInfoBtn" aria-expanded="false" aria-controls="ftpInfo" aria-label="Woher FTP und Gewicht stammen">ⓘ</button></span>
+        <form id="older" hidden>
           <label for="ftp" data-t="Für ältere Fahrten: FTP|For older rides: FTP">Für ältere Fahrten: FTP</label>
           <input id="ftp" type="number" min="50" max="1000" step="1" inputmode="numeric"> W ·
           <label for="kg" data-t="Gewicht|Weight">Gewicht</label>
           <input id="kg" type="number" min="30" max="200" step="0.1" inputmode="decimal"> kg
           <button type="submit" class="small" data-t="Übernehmen|Apply">Übernehmen</button>
-          <span id="olderMsg" role="status"></span>
         </form>
+        <span id="olderMsg" role="status"></span>
       </div>
       <div class="pop" id="ftpInfo" hidden></div>
       <p class="partnote" id="partNote" hidden></p>
@@ -653,6 +656,7 @@ async function loadOverview() {
     }
     overview = r.body;
     fillOlder();
+    if (route) olderShow();
     drawSide();
     // running: Lauf im Gang; pending: Lauf steht aus, beginnt aber erst nach der laufenden Fahrt (Navigation geht vor)
     const busy = overview.running || overview.pending;
@@ -762,6 +766,7 @@ $('older').addEventListener('submit', async e => {
     } catch { r = {ok: false, body: null}; }
     if (!r.ok) { m.className = 'err'; m.textContent = r.body?.error || tx('Nicht gespeichert.', 'Not saved.'); return; }
     olderDirty = false;
+    olderOpen = false;
     m.textContent = tx('Gespeichert, Werte werden neu berechnet …', 'Saved, recalculating …');
     setTimeout(() => { if (m.textContent && !m.className) m.textContent = ''; }, 6000);
     wasRunning = true;
@@ -825,7 +830,21 @@ function drawRides() {
     lines.push(esc(tx('Fahrten aus der Zeit, bevor ZIDEKICK FTP und Gewicht mitschrieb, haben keine eigenen Werte; für sie gelten die Felder. Ändern rechnet W/kg, IF und Zonen dieser Fahrten neu. Neuere Fahrten nehmen die Werte aus deinem Zwift-Profil.',
         'Rides from before ZIDEKICK recorded FTP and weight have no values of their own; the fields apply to them. Changing them recalculates W/kg, IF and zones of these rides. Newer rides use the values from your Zwift profile.')));
     $('ftpInfo').innerHTML = lines.map(l => `<p>${l}</p>`).join('');
+    olderShow();
 }
+// Felder für ältere Fahrten: nur auf Klick „ändern“, und den nur, wenn gezeigte Fahrten die Vorgabe nutzen.
+// Fehlt die Vorgabe ganz (kein Zwift-Profil gelesen), stehen die Felder gleich offen.
+let olderOpen = false;
+function olderShow() {
+    const missing = overview && overview.olderRides?.ftp == null;
+    const uses = shown().some(R => R.ftpFrom !== 'fahrt');
+    const open = olderOpen || missing;
+    $('older').hidden = !open;
+    $('olderEdit').hidden = open || !(uses || olderDirty);
+    $('olderEdit').setAttribute('aria-expanded', String(open));
+}
+$('olderEdit').addEventListener('click', () => { olderOpen = true; olderShow(); $('ftp').focus(); });
+$('olderEdit').title = tx('FTP und Gewicht für Fahrten ohne eigene Werte ändern', 'Change FTP and weight for rides without values of their own');
 rideSort = ['date', 'fast', 'slow'].includes(lsGet('zk.daten.rideSort')) ? lsGet('zk.daten.rideSort') : 'date';
 $('rideSort').addEventListener('change', () => {
     rideSort = $('rideSort').value;

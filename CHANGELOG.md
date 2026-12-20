@@ -22,6 +22,9 @@ Vorschlag: 0.8.2
   „Neueste zuerst“, „Schnellste zuerst“ und „Langsamste zuerst“ (Teilrunden und fast vollständige dabei hinten; die Wahl
   bleibt im Browser). Es bleibt beim Wählen offen und schließt mit „Fertig“, Esc oder Klick daneben. So bleibt die Auswahl
   auch bei vielen Fahrten übersichtlich.
+- Datenseite: Die Felder „Für ältere Fahrten: FTP · Gewicht“ sind eingeklappt. Neben FTP und Gewicht der Fahrt steht
+  „ändern“, wenn gezeigte Fahrten diese Vorgabe nutzen (Fahrten aus der Zeit vor der Mitschrift); ein Klick öffnet die
+  Felder. Fehlt die Vorgabe ganz, stehen sie gleich offen.
 
 ## 0.8.1 – 2026-12-17
 

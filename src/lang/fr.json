@@ -506,5 +506,7 @@
  "Abwählen": "Désélectionner",
  "+ Fahrt ({n})": "+ Sortie ({n})",
  "Klick wählt oder wählt ab · Esc schließt": "Clic : sélectionner ou désélectionner · Échap ferme",
- "Fertig": "Terminé"
+ "Fertig": "Terminé",
+ "ändern": "modifier",
+ "FTP und Gewicht für Fahrten ohne eigene Werte ändern": "Modifier la FTP et le poids des sorties sans valeurs propres"
 }

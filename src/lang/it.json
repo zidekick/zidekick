@@ -506,5 +506,7 @@
  "Abwählen": "Deseleziona",
  "+ Fahrt ({n})": "+ Uscita ({n})",
  "Klick wählt oder wählt ab · Esc schließt": "Clic seleziona o deseleziona · Esc chiude",
- "Fertig": "Fatto"
+ "Fertig": "Fatto",
+ "ändern": "modifica",
+ "FTP und Gewicht für Fahrten ohne eigene Werte ändern": "Modifica FTP e peso delle uscite senza valori propri"
 }
