@@ -94,6 +94,9 @@ function snapPoints(c) {
 }
 
 // Klick (Weltkoordinaten, cm) -> nächste Stelle auf einer befahrbaren Straße, oder null
+// Gibt es die Straße im Straßennetz der Welt (für den Import fremder Routen)
+export const hasRoad = (routes, road) => context(routes).g.roadLen.has(road);
+
 export function snap(routes, x, z) {
     const c = context(routes);
     let best = null, bd = Infinity;

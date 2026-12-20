@@ -28,7 +28,8 @@ const terrains = new Map(); // Welt -> Geländeraster
 import {findOffers, passesHere, guideFull} from './offers.mjs';
 import {Steer} from './steer.mjs';
 import {setLang, getLang, tx, word, dict, LANGS} from './i18n.mjs';
-import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments} from './planner.mjs';
+import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, ownToRoute, ownHash, isOwnHash, setLearnedStarts, worldSegments, hasRoad} from './planner.mjs';
+import {exportRoute, exportFileName, parseRouteFile, uniqueName, MAX_FILE_BYTES} from './routefile.mjs';
 import {routeVersion} from './attempts.mjs';
 import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions, COURSE_TO_WORLD} from './archive.mjs';
 import {listActivities, activityTotals} from './activities.mjs';
@@ -995,10 +996,10 @@ function foreignRequest(req) {
 }
 let foreignWarned = 0;
 
-function readBody(req) {
+function readBody(req, limit = 10000) {
     return new Promise((resolve, reject) => {
         let data = '';
-        req.on('data', c => { data += c; if (data.length > 10000) req.destroy(); });
+        req.on('data', c => { data += c; if (data.length > limit) req.destroy(); });
         req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { reject(e); } });
         req.on('error', reject);
     });
@@ -1290,6 +1291,34 @@ const handler = async (req, res) => {
                 world: +world, sport: settings.sport, loop: !!loop, distance: plan.distance, ascent: plan.ascent, saved: new Date().toISOString(), waypoints: wps});
             refreshOwn(entry.id);
             return sendJSON(res, 200, {ok: true, id: entry.id});
+        }
+        if (p === '/api/own/import' && req.method === 'POST') {
+            // Fremde Routendatei: streng prüfen, Länge und Höhenmeter neu rechnen. save: false nur Vorschau.
+            let body;
+            try { body = await readBody(req, MAX_FILE_BYTES + 1000); }
+            catch { return sendJSON(res, 400, {error: tx('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.')}); }
+            const worlds = Object.fromEntries([...db.byWorld.keys()].map(w => [w, WORLD_NAMES[w] ?? String(w)]));
+            const r = parseRouteFile(body.route, {worlds, hasRoad: (w, road) => hasRoad(db.byWorld.get(w), road)});
+            if (r.error) return sendJSON(res, 400, {error: r.error});
+            const plan = planRoute(db.byWorld.get(r.route.world), r.route.waypoints, {loop: r.route.loop});
+            if (plan.error) return sendJSON(res, 400, {error: tx('Die Route lässt sich nicht nachfahren: {e}.', 'The route cannot be followed: {e}.', {e: plan.error})});
+            const name = uniqueName(r.route.name, own.list.map(q => q.name));
+            const info = {name, world: r.route.world, worldName: worlds[r.route.world], sport: r.route.sport, loop: r.route.loop,
+                distance: plan.distance, ascent: plan.ascent, points: r.route.waypoints.length};
+            if (!body.save) return sendJSON(res, 200, {ok: true, preview: info});
+            let id;
+            do id = randomUUID().slice(0, 8); while (own.get(id));
+            own.upsert({id, name, world: r.route.world, sport: r.route.sport, loop: r.route.loop, distance: plan.distance, ascent: plan.ascent,
+                saved: new Date().toISOString(), waypoints: r.route.waypoints});
+            return sendJSON(res, 200, {ok: true, id, ...info});
+        }
+        if ((m = p.match(/^\/api\/own\/([\w-]+)\/export$/)) && req.method === 'GET') {
+            const r = own.get(m[1]);
+            if (!r) return sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});
+            const fname = exportFileName(r.name);
+            res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+                'Content-Disposition': `attachment; filename="${fname.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fname)}`});
+            return res.end(JSON.stringify(exportRoute(r), null, 1) + '\n');
         }
         if ((m = p.match(/^\/api\/own\/([\w-]+)$/))) {
             if (req.method === 'DELETE') { const ok = own.remove(m[1]); refreshOwn(m[1], true); return sendJSON(res, 200, {ok}); }

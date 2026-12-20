@@ -25,6 +25,12 @@ Vorschlag: 0.8.2
 - Datenseite: Die Felder „Für ältere Fahrten: FTP · Gewicht“ sind eingeklappt. Neben FTP und Gewicht der Fahrt steht
   „ändern“, wenn gezeigte Fahrten diese Vorgabe nutzen (Fahrten aus der Zeit vor der Mitschrift); ein Klick öffnet die
   Felder. Fehlt die Vorgabe ganz, stehen sie gleich offen.
+- Steuerung: Eigene Routen lassen sich als Datei weitergeben. „Exportieren“ unter jeder Route speichert eine kleine
+  Datei (`Name.zidekick.json`), „Route importieren …“ neben „Routenplaner öffnen“ liest eine ein. Vor dem Speichern
+  zeigt ZIDEKICK Name, Welt, km und Höhenmeter. Die Datei wird streng geprüft: Übernommen werden nur Name, Welt,
+  Sportart, Rundkurs und Wegpunkte (höchstens 200, jede Straße muss es in der Welt geben, alle Werte im erlaubten
+  Bereich), alles andere wird verworfen; Länge und Höhenmeter rechnet ZIDEKICK neu. Fehlerhafte Dateien werden mit Grund
+  abgelehnt. Eine importierte Route überschreibt nichts; bei gleichem Namen kommt „(2)“ dazu.
 
 ## 0.8.1 – 2026-12-17
 

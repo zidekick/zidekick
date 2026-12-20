@@ -129,6 +129,14 @@
   #ownList li.on b { color: var(--todo); }
   #ownList button { padding: 8px 14px; }
   #ownList .goOn { margin-top: 0; }
+  #ownList a.exp { color: var(--muted); font-size: .8rem; }
+  #ownList a.exp:hover { color: inherit; }
+  #ownImport { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  #ownImport p { margin: 0 0 8px; }
+  #ownImport .row { gap: 8px; }
+  #ownImport.err { border-color: var(--bad, #c33); }
+  .headRow .linkBtn { border: 0; background: none; padding: 4px 0; color: var(--done); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  .headRow .linkBtn:hover { text-decoration: underline; }
   .danger { color: var(--kom); border-color: color-mix(in srgb, var(--kom) 45%, var(--line)); }
   /* Deine Daten: Speicherort; Eingabe wie beim Zwift-Ordner */
   #dataRow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -228,8 +236,11 @@
       <h3 data-t="Meine Routen|My routes">Meine Routen</h3>
       <span class="links">
         <a href="/planer" target="zidekick-planer" data-t="Routenplaner öffnen ›|Open route planner ›">Routenplaner öffnen ›</a>
+        <button type="button" class="linkBtn" id="ownImportBtn" data-t="Route importieren …|Import route …">Route importieren …</button>
+        <input type="file" id="ownImportFile" accept=".json,application/json" hidden>
       </span>
     </div>
+    <div id="ownImport" role="status" hidden></div>
     <div class="row" id="ownSortRow" style="gap:8px">
       <span class="hint" style="margin:0" data-t="Sortieren:|Sort:">Sortieren:</span>
       <select id="ownSortBy" aria-label="Sortieren"></select>
@@ -607,6 +618,11 @@ async function listOwn() {
             st.title = st.textContent;
         } else st.textContent = tx('Keine Zwift-Route startet in der Nähe (bis 15 km).', 'No Zwift route starts nearby (within 15 km).');
         t.append(st);
+        const ex = document.createElement('a'); ex.className = 'exp';
+        ex.href = '/api/own/' + encodeURIComponent(r.id) + '/export'; ex.download = '';
+        ex.textContent = tx('Exportieren', 'Export');
+        ex.title = tx('„{name}“ als Datei speichern, z. B. zum Weitergeben', 'Save “{name}” as a file, e.g. to share it', {name: r.name});
+        s.append(' · ', ex);
         // Aktive Route: orange gefüllt; nochmal tippen wählt sie im Navi wieder ab
         const go = document.createElement('button'); go.type = 'button';
         go.className = r.active ? 'btn primary goOn' : 'ghost';
@@ -629,6 +645,42 @@ async function listOwn() {
         li.append(t, go); ul.append(li);
     }
 }
+// Route aus einer Datei übernehmen: erst prüfen und zeigen, dann auf Wunsch speichern. Der Server prüft
+// streng (nur Name, Welt, Sportart, Rundkurs, Wegpunkte; alles andere wird verworfen) und rechnet neu.
+const MAX_IMPORT = 100 * 1024;
+function importBox(text, err, actions = []) {
+    const box = $('ownImport');
+    box.textContent = ''; box.hidden = false; box.classList.toggle('err', !!err);
+    const p = document.createElement('p'); p.textContent = text; box.append(p);
+    const row = document.createElement('div'); row.className = 'row';
+    for (const [label, fn, primary] of [...actions, [tx('Schließen', 'Close'), () => { box.hidden = true; }]]) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = primary ? 'btn primary' : 'ghost';
+        b.textContent = label; b.addEventListener('click', fn); row.append(b);
+    }
+    box.append(row);
+}
+$('ownImportBtn').addEventListener('click', () => { $('ownImportFile').value = ''; $('ownImportFile').click(); });
+$('ownImportFile').addEventListener('change', async () => {
+    const f = $('ownImportFile').files[0];
+    if (!f) return;
+    if (f.size > MAX_IMPORT) return importBox(tx('Die Datei ist zu groß für eine Route (höchstens 100 KB).', 'The file is too big for a route (at most 100 KB).'), true);
+    let route;
+    try { route = JSON.parse(await f.text()); }
+    catch { return importBox(tx('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.'), true); }
+    const {ok, j} = await post('/api/own/import', {route, save: false});
+    if (!ok) return importBox(tx('Nicht übernommen: {e}', 'Not imported: {e}', {e: j.error || tx('unbekannter Fehler', 'unknown error')}), true);
+    const v = j.preview;
+    const other = v.sport !== PAGE_SPORT ? ' ' + (v.sport === 'run' ? tx('Laufroute: erscheint unter „Meine Routen“ im Laufmodus.', 'Running route: shows under “My routes” in running mode.')
+        : tx('Radroute: erscheint unter „Meine Routen“ im Radmodus.', 'Cycling route: shows under “My routes” in cycling mode.')) : '';
+    importBox(tx('„{name}“ · {world} · {km} · {hm} m{loop} – geprüft, die Strecke ist befahrbar.', '“{name}” · {world} · {km} · {hm} m{loop} – checked, the route can be followed.',
+        {name: v.name, world: v.worldName, km: kmOf(v.distance), hm: Math.round(v.ascent / 100), loop: v.loop ? tx(' · Runde', ' · loop') : ''}) + other, false,
+        [[tx('Übernehmen', 'Import'), async () => {
+            const r = await post('/api/own/import', {route, save: true});
+            if (!r.ok) return importBox(tx('Nicht übernommen: {e}', 'Not imported: {e}', {e: r.j.error || tx('unbekannter Fehler', 'unknown error')}), true);
+            importBox(tx('„{name}“ ist gespeichert.', '“{name}” is saved.', {name: r.j.name}), false);
+            listOwn();
+        }, true]]);
+});
 fetch('/api/plan/worlds').then(r => r.json()).then(r => { for (const w of r.worlds || []) worldNames[w.world] = w.name; })
     .catch(() => {}).finally(listOwn);
 // Zurück aus Planer oder Karte: Liste und Auswahl auffrischen
