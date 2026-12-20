@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.8.2
+## 0.8.2 – 2026-12-20
 
 - Steuerung: Unter jeder eigenen Route steht der nächste Einstieg wie im Planer, also die Zwift-Route mit der kürzesten
   Anfahrt und die km bis zum Start (oder „direkt am Start“). Der Umweg über den Planer entfällt.
