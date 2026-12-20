@@ -501,5 +501,10 @@
  "diese Fahrt": "cette sortie",
  "Sortieren": "Trier",
  "Schnellste zuerst": "Les plus rapides d’abord",
- "Langsamste zuerst": "Les plus lentes d’abord"
+ "Langsamste zuerst": "Les plus lentes d’abord",
+ "{r} abwählen": "Désélectionner {r}",
+ "Abwählen": "Désélectionner",
+ "+ Fahrt ({n})": "+ Sortie ({n})",
+ "Klick wählt oder wählt ab · Esc schließt": "Clic : sélectionner ou désélectionner · Échap ferme",
+ "Fertig": "Terminé"
 }

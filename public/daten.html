@@ -128,10 +128,22 @@
   button.chip { cursor:pointer; }
   button.chip:hover { border-color:var(--dim); background:var(--panel2); }
   /* Fahrtauswahl: Liste mit fester Höhe (scrollt), sortierbar nach Datum oder Tempo */
-  .ridePick { flex:1 1 100%; max-width:560px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  /* Fahrtauswahl: gewählte Fahrten als Chips (× wählt ab), weitere über das Menü „+ Fahrt“ (Liste mit Sortierung) */
+  .ridePick { position:relative; flex:1 1 100%; max-width:560px; }
+  .rideChips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .rideChips .chip { padding:3px 4px 3px 10px; }
+  .rideChips .chip .tm { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .rideChips .chip button { font:inherit; border:0; background:none; color:var(--muted); cursor:pointer; padding:0 5px; border-radius:50%; line-height:1.3; }
+  .rideChips .chip button:hover { background:var(--panel2); color:var(--text); }
+  .rideChips .add { font:inherit; font-size:13px; border:1px dashed var(--dim); border-radius:999px; padding:3px 12px; background:none; color:var(--text); cursor:pointer; }
+  .rideChips .add:hover, .rideChips .add[aria-expanded="true"] { background:var(--panel2); }
+  .ridePop { position:absolute; z-index:20; left:0; right:0; top:calc(100% + 4px); background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  .rideFoot { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .rideFoot button { font:inherit; background:var(--text); color:var(--panel); border:0; border-radius:6px; padding:4px 12px; cursor:pointer; }
   .rideHead { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
   .rideHead select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:1px 4px; margin-left:4px; }
-  #rides { max-height:172px; overflow:auto; }
+  #rides { max-height:min(340px, 55vh); overflow:auto; }
   button.ride { display:grid; grid-template-columns:14px 1fr auto auto; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:13px;
     color:var(--text); background:none; border:0; border-top:1px solid var(--line); padding:5px 10px; cursor:pointer; }
   button.ride:first-child { border-top:0; }
@@ -307,7 +319,9 @@
     <section class="card" id="view" hidden>
       <div class="title">
         <h2 id="rname"></h2>
-        <div class="ridePick">
+        <div class="ridePick" id="ridePick">
+          <div class="rideChips" id="rideChips"></div>
+          <div class="ridePop" id="ridePop" hidden>
           <div class="rideHead">
             <span id="rideCount"></span>
             <label><span data-t="Sortieren|Sort">Sortieren</span>
@@ -319,6 +333,9 @@
             </label>
           </div>
           <div id="rides" role="group" aria-label="Fahrten"></div>
+          <div class="rideFoot"><span data-t="Klick wählt oder wählt ab · Esc schließt|Click selects or deselects · Esc closes">Klick wählt oder wählt ab · Esc schließt</span>
+            <button type="button" id="rideDone" data-t="Fertig|Done">Fertig</button></div>
+          </div>
         </div>
       </div>
       <div class="ftpRow">
@@ -706,6 +723,7 @@ async function loadRoute(key, {push = false, initial = false, keep = false} = {}
     if (!sel.length) { ver = null; sel = assignColors().map(x => x.id).slice(0, MAX_SEL); }
     if (initial && url.mets.length) mets = url.mets;
     pinZone = hoverZone = null; curKm = null;
+    rideMenu(false, false);
     showMsg('');
     $('ov').hidden = true;
     $('view').hidden = false;
@@ -766,6 +784,13 @@ function drawRides() {
     $('rideCount').textContent = (rides.length === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: rides.length}))
         + ' · ' + tx('{n} gewählt', '{n} selected', {n: sel.length});
     $('rideSort').value = rideSort;
+    const open = !$('ridePop').hidden;
+    $('rideChips').innerHTML = shown().map(R => {
+        const n = day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : '');
+        // eine Fahrt bleibt immer gewählt: die letzte ohne ×
+        return `<span class="chip"><span class="dot" style="background:${colorOf(R)}"></span>${esc(n)} <span class="tm">${esc(fmt(R.time))}</span>`
+            + (sel.length < 2 ? '' : `<button type="button" data-x="${esc(R.id)}" aria-label="${esc(tx('{r} abwählen', 'Deselect {r}', {r: n}))}" title="${esc(tx('Abwählen', 'Deselect'))}">×</button>`) + '</span>';
+    }).join('') + `<button type="button" class="add" aria-expanded="${open}" aria-controls="ridePop">${esc(tx('+ Fahrt ({n})', '+ Ride ({n})', {n: rides.length}))} ▾</button>`;
     $('rides').innerHTML = rows.map(R => {
         const when = dfLong.format(new Date(R.start));
         const name = esc(day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : ''));
@@ -808,10 +833,27 @@ $('rideSort').addEventListener('change', () => {
     drawRides();
     $('rides').scrollTop = 0;
 });
+// Menü „+ Fahrt“ auf/zu; offen bleibt es beim Wählen, zu mit „Fertig“, Esc oder Klick daneben
+function rideMenu(open, focus = true) {
+    $('ridePop').hidden = !open;
+    $('rideChips').querySelector('.add')?.setAttribute('aria-expanded', String(open));
+    if (open) { $('rides').scrollTop = 0; if (focus) $('rides').querySelector('button.ride')?.focus(); }
+    else if (focus) $('rideChips').querySelector('.add')?.focus();
+}
+$('rideChips').addEventListener('click', e => {
+    const x = e.target.closest('button[data-x]');
+    if (x) return pickRide(x.dataset.x, false);
+    if (e.target.closest('button.add')) rideMenu($('ridePop').hidden);
+});
+$('rideDone').addEventListener('click', () => rideMenu(false));
+document.addEventListener('click', e => { if (!$('ridePop').hidden && !e.composedPath().includes($('ridePick'))) rideMenu(false, false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ridePop').hidden) { e.preventDefault(); rideMenu(false); } });
 $('rides').addEventListener('click', e => {
     const b = e.target.closest('button.ride');
-    if (!b || !b.dataset.id) return;
-    const id = b.dataset.id;
+    if (b?.dataset.id) pickRide(b.dataset.id, true);
+});
+// Fahrt wählen oder abwählen (Liste im Menü oder × am Chip)
+function pickRide(id, fromList) {
     if (!comparable(byId(id))) {
         // andere Version: sie allein zeigen (Fahrten verschiedener Versionen lassen sich nicht vergleichen)
         const R = byId(id);
@@ -839,8 +881,9 @@ $('rides').addEventListener('click', e => {
     render();
     if (mets.length < nMets) metNote();
     writeUrl(false);
-    $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
-});
+    if (fromList) $('rides').querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
+    else ($('rideChips').querySelector('button[data-x]') || $('rideChips').querySelector('.add'))?.focus();
+}
 $('ftpInfoBtn').addEventListener('click', e => {
     e.stopPropagation();
     const open = $('ftpInfo').hidden;

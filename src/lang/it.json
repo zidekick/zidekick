@@ -501,5 +501,10 @@
  "diese Fahrt": "questa uscita",
  "Sortieren": "Ordina",
  "Schnellste zuerst": "Le più veloci prima",
- "Langsamste zuerst": "Le più lente prima"
+ "Langsamste zuerst": "Le più lente prima",
+ "{r} abwählen": "Deseleziona {r}",
+ "Abwählen": "Deseleziona",
+ "+ Fahrt ({n})": "+ Uscita ({n})",
+ "Klick wählt oder wählt ab · Esc schließt": "Clic seleziona o deseleziona · Esc chiude",
+ "Fertig": "Fatto"
 }

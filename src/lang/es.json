@@ -501,5 +501,10 @@
  "diese Fahrt": "esta salida",
  "Sortieren": "Ordenar",
  "Schnellste zuerst": "Las más rápidas primero",
- "Langsamste zuerst": "Las más lentas primero"
+ "Langsamste zuerst": "Las más lentas primero",
+ "{r} abwählen": "Quitar {r}",
+ "Abwählen": "Quitar",
+ "+ Fahrt ({n})": "+ Salida ({n})",
+ "Klick wählt oder wählt ab · Esc schließt": "Clic selecciona o quita · Esc cierra",
+ "Fertig": "Listo"
 }
