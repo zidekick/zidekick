@@ -304,11 +304,9 @@
  "Welt oder Wegpunkte fehlen": "Faltan el mundo o los puntos de paso",
  "Mindestens zwei Wegpunkte nötig": "Se necesitan al menos dos puntos de paso",
  "Eigene Route": "Ruta propia",
- "Abbiegen per Tipp geht nur, wenn ZIDEKICK auf dem Windows-PC mit Zwift läuft.": "Girar tocando solo funciona si ZIDEKICK se ejecuta en el PC con Windows y Zwift.",
  "Unbekannte Richtung.": "Dirección desconocida.",
  "Zwift ist nicht das aktive Fenster am PC – dort einmal ins Zwift-Fenster klicken.": "Zwift no es la ventana activa en el PC: haz clic una vez en la ventana de Zwift allí.",
  "Tastendruck fehlgeschlagen.": "Error al pulsar la tecla.",
- "Geht nur unter Windows.": "Solo funciona en Windows.",
  "Zwift-Fenster nicht gefunden. Läuft Zwift?": "No se encuentra la ventana de Zwift. ¿Está abierto Zwift?",
  "Der Mauszeiger liegt nicht im Zwift-Fenster.": "El puntero del ratón no está dentro de la ventana de Zwift.",
  "in": "en",
@@ -554,5 +552,8 @@
  "Gerät": "Dispositivo",
  "Zu viele falsche Codes. Bitte eine Minute warten und den neuen Code aus der Steuerung nehmen.": "Demasiados códigos erróneos. Espera un minuto y usa el nuevo código del panel de control.",
  "Der Code stimmt nicht oder ist abgelaufen. Den aktuellen Code zeigt die Steuerung am Zwift-PC.": "El código no es correcto o ha caducado. El panel de control en el PC de Zwift muestra el código actual.",
- "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Este dispositivo no está emparejado. Elige «Emparejar dispositivo» en el menú e introduce el código del panel de control en el PC de Zwift, o escanea allí el código QR."
+ "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Este dispositivo no está emparejado. Elige «Emparejar dispositivo» en el menú e introduce el código del panel de control en el PC de Zwift, o escanea allí el código QR.",
+ "Abbiegen per Tipp ist auf diesem System nicht verfügbar.": "El giro mediante pulsación no está disponible en este sistema.",
+ "Auf diesem System nicht verfügbar.": "No disponible en este sistema.",
+ "Erlaube in den Systemeinstellungen die Bedienungshilfen für ZIDEKICK.": "Permite el acceso de accesibilidad para la aplicación que ejecuta ZIDEKICK en Ajustes del Sistema."
 }

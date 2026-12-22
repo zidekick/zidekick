@@ -49,7 +49,8 @@ try {
     // Server ohne Zwift: startet, meldet es und nimmt den Ordner aus der Steuerung
     const port = 8793, base = `http://localhost:${port}`, daten = mk('zidekick-daten');
     srv = spawn(process.execPath, ['src/server.mjs', '--daten', daten, '--zwift-daten', empty, '--zwift-install', empty, '--port', String(port),
-        '--https-port', String(port + 1), '--ohne-fenster', '--nur-lesen', '--ohne-landkarte'], {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']});
+        '--https-port', String(port + 1), '--ohne-fenster', '--nur-lesen', '--ohne-landkarte'], {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+            env: {...process.env, ...(process.platform === 'darwin' ? {HOME: tmp} : {})}});
     let out = '';
     srv.stdout.on('data', d => { out += d; }); srv.stderr.on('data', d => { out += d; });
     for (let i = 0; ; i++) {
@@ -77,6 +78,8 @@ try {
     // Mit echten Zwift-Daten (nur gelesen), falls auf diesem Rechner vorhanden
     const real = findDataDir();
     if (real.dir) {
+        // macOS routes live in the program archives, so select the real install first.
+        if (process.platform === 'darwin' && findInstallDir().dir) await post(findInstallDir().dir);
         r = await post(path.join(real.dir, 'Logs', 'Log.txt'));
         check(r.status === 200 && r.j.found.data && r.j.routes > 100, 'Datenordner über Log.txt angegeben: Routen geladen', JSON.stringify({...r.j, data: undefined}));
         const st2 = await (await fetch(base + '/api/status')).json();
@@ -93,7 +96,11 @@ try {
         const l = land(['--zwift-daten', real.dir], 'land');
         check(l.status === 0 && fs.existsSync(path.join(tmp, 'land', 'world1-land.gz')), 'Landkarte mit Datenordner an anderem Ort', (l.stdout + l.stderr).slice(-300));
         const o = land(['--zwift-daten', empty], 'land-ohne');
-        check(o.status !== 0 && !fs.existsSync(path.join(tmp, 'land-ohne', 'world1.json')), 'Landkarte ohne Routendaten: nichts vermerkt, nächster Start versucht es neu', (o.stdout + o.stderr).slice(-300));
+        if (process.platform === 'darwin') {
+            check(o.status === 0 && fs.existsSync(path.join(tmp, 'land-ohne', 'world1-land.gz')), 'Landkarte aus Mac-Programmarchiv ohne DLC', (o.stdout + o.stderr).slice(-300));
+        } else {
+            check(o.status !== 0 && !fs.existsSync(path.join(tmp, 'land-ohne', 'world1.json')), 'Landkarte ohne Routendaten: nichts vermerkt, nächster Start versucht es neu', (o.stdout + o.stderr).slice(-300));
+        }
     } else console.log('  (Zwift nicht vollständig auf diesem Rechner: Landkarte übersprungen)');
 } catch (e) { abort(e); }
 finally { srv?.kill(); try { fs.rmSync(tmp, {recursive: true, force: true}); } catch {} }

@@ -37,8 +37,8 @@ import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
 import {Pairing} from './pairing.mjs';
-import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
-import {standardDataDir, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
+import {launchInBackground, setupLogging, logFileFor, appendMacLog} from './background.mjs';
+import {standardDataDir, prepareMacData, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
 import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
 import {portalNetwork, portalTerrain, portalLand, portalMapRot} from './portalmap.mjs';
 
@@ -58,7 +58,7 @@ function makeLand() {
     try { fd = fs.openSync(lock, 'wx'); } catch { return; } // läuft schon (z. B. Lauf-Modus daneben)
     fs.closeSync(fd);
     const out = fs.openSync(path.join(LAND_DIR, 'erzeugen.log'), 'w');
-    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install, '--zwift-daten', zwift.data], {stdio: ['ignore', out, out], windowsHide: true});
+    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install, ...(MAC ? ['--daten', DATA] : []), ...(zwift.data ? ['--zwift-daten', zwift.data] : [])], {stdio: ['ignore', out, out], windowsHide: true});
     child.on('exit', code => {
         try { fs.rmSync(lock); } catch {}
         fs.closeSync(out);
@@ -73,8 +73,11 @@ const args = process.argv.slice(2);
 const argVal = (name, def) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
 // Datenordner (Anmeldung, eigene Routen, Mitschriften …): fester Ort je Benutzer, damit ein Update nichts
 // verliert (siehe datadir.mjs); Tests nehmen mit --daten einen eigenen.
+const MAC = process.platform === 'darwin';
+if (MAC) process.umask(0o077);
 const DATA_ARG = argVal('--daten', null);
 const DATA = path.resolve(DATA_ARG || standardDataDir());
+if (MAC) prepareMacData(DATA);
 // Nur für Tests: eine Mitschrift (eine JSON-Zeile je Abfrage, {state} oder {logLine}) Schritt für Schritt
 // nachspielen, gesteuert über POST /api/nachspielen. Ohne Zwift, ohne Anmeldung, ohne Tastendruck.
 const REPLAY_FILE = argVal('--nachspielen', null);
@@ -85,7 +88,8 @@ const BACKGROUND = args.includes('--im-hintergrund');
 // Erster Start mit dem festen Ordner: Daten einer älteren Version daneben übernehmen, bevor etwas gelesen wird
 let adopted = null, adoptError = null;
 if (!DATA_ARG) try { adopted = adoptOldData(DATA); } catch (e) { adoptError = e; }
-const logBook = setupLogging(logFileFor(DATA, PORT0));
+const nativeLauncher = MAC && args.includes('--mac-launcher');
+const logBook = setupLogging(logFileFor(DATA, PORT0), 600, nativeLauncher);
 console.log(`Datenordner: ${DATA}`);
 if (adopted) console.log(`Daten der älteren Version übernommen aus ${adopted.from} (${adopted.copied.length} Dateien).`);
 if (adopted?.failed.length) console.warn(`Nicht übernommen: ${adopted.failed.join(', ')}`);
@@ -177,9 +181,12 @@ const SEED = path.join(ROOT, 'vorgaben');
 const learner = new SegmentLearner(path.join(DATA, 'wertungen.json'), path.join(SEED, 'wertungen.json'));
 // Routendaten; ohne Zwift-Ordner leer (dann zeigt die Karte keine Route, bis der Ordner angegeben ist)
 function readRoutes() {
-    if (zwift.data) try { const d = loadRoutes(zwift.data, learner.byWorld()); fixPortalLeadins(d); return d; }
-    catch (e) { console.warn(`Routendaten: ${e.message}`); }
-    return {source: null, byHash: new Map(), byWorld: new Map()};
+    let d = {source: null, byHash: new Map(), byWorld: new Map()};
+    if (zwift.data || zwift.install) try {
+        d = loadRoutes(zwift.data || '', learner.byWorld(), zwift.install);
+        fixPortalLeadins(d);
+    } catch (e) { console.warn(`Routendaten: ${e.message}`); }
+    return d;
 }
 const db = readRoutes();
 const history = [];  // Positionsverlauf der letzten Zeit, zum Lernen von Wertungen
@@ -232,11 +239,13 @@ function useZwiftFolder(input) {
     // Startoptionen gelten nur bis zum nächsten Start; jetzt zählt die Angabe aus der Steuerung
     if (c.data) Object.assign(zwift, {data: c.data, dataSource: 'gespeichert'});
     if (c.install) { Object.assign(zwift, {install: c.install, installSource: 'gespeichert'}); setZwiftInstall(c.install); }
-    if (zwift.data !== before.data) {
+    if (zwift.data !== before.data || zwift.install !== before.install) {
         Object.assign(db, readRoutes());
         if (routeMenu.map) applyRouteMenu(db, routeMenu.map);
         refreshOwnLengths();
-        if (!REPLAY_FILE) log.setDir(zwift.data);
+    }
+    if (zwift.data !== before.data) {
+        if (!REPLAY_FILE && zwift.data) log.setDir(zwift.data);
         console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
     }
     if (zwift.install !== before.install) {
@@ -569,7 +578,13 @@ function autoLog(what, extra = {}) {
     if (DEMO) return;
     try {
         fs.mkdirSync(DATA, {recursive: true});
-        fs.appendFileSync(path.join(DATA, 'automatik.log'), JSON.stringify({t: new Date().toISOString(), what, ...extra}) + '\n');
+        const file = path.join(DATA, 'automatik.log');
+        const entry = {t: new Date().toISOString(), what, ...extra};
+        if (MAC) {
+            delete entry.manual;
+            delete entry.zwiftRoute;
+            appendMacLog(file, JSON.stringify(entry) + '\n');
+        } else fs.appendFileSync(file, JSON.stringify(entry) + '\n');
     } catch { /* nur Mitschrift */ }
 }
 function autoNote(text, extra) { auto.note = text; auto.noteAt = Date.now(); autoLog(text, extra); }
@@ -588,7 +603,7 @@ async function pressTurn(dir, source) {
     let r = null;
     for (const [n, withClick] of attempts.entries()) {
         const t0 = Date.now();
-        r = await steer.send(dir, {withClick});
+        r = await steer.send(dir, {withClick, requestPermission: source === 'tipp' && n === 0});
         let confirmed = false;
         if (r.ok) {
             // Vor einem weiteren Versuch nur 1 s warten (das Fenster ist kurz), beim letzten 2 s
@@ -1215,7 +1230,7 @@ const handler = async (req, res) => {
                 if (r.ok && !r.confirmed) return sendJSON(res, 200, {ok: false, reason: tx('Zwift hat die Taste nicht angenommen. Bitte noch einmal tippen.', 'Zwift didn’t accept the key. Please tap again.')});
                 return sendJSON(res, 200, r);
             }
-            return sendJSON(res, 200, await steer.send(dir));
+            return sendJSON(res, 200, await steer.send(dir, {requestPermission: true}));
         }
         if (p === '/api/select' && req.method === 'POST') {
             // Nur die Anzeige wechselt die Route; an Zwift wird nichts gesendet.
@@ -1444,6 +1459,12 @@ server.on('error', e => {
     setTimeout(() => process.exit(1), 200);
 });
 server.listen(PORT, '0.0.0.0', () => {
+    // Erst nach erfolgreichem Binden öffnen. Ein fremder Dienst kann keine Bereitschaft vortäuschen.
+    if (nativeLauncher) process.stdout.write('ready\n');
+    if (MAC && args.includes('--mac-open') && !REPLAY_FILE && !args.includes('--ohne-fenster')) {
+        spawn('/usr/bin/open', [`http://127.0.0.1:${PORT}/steuerung`], {stdio: 'ignore'})
+            .on('error', e => console.warn('Steuerung nicht geöffnet:', e.message));
+    }
     console.log(`${appName(true)} läuft${DEMO ? ' im DEMO-Modus' : ''}${RUN ? ' (Laufen)' : ''}.`);
     console.log(db.source ? `  Routendaten: ${db.byHash.size} Routen aus ${db.source}` : '  Zwift-Daten nicht gefunden: Ordner in der Steuerung angeben.');
     console.log(zwift.install ? `  Zwift-Programm: ${zwift.install}` : '  Zwift-Programm nicht gefunden: ohne Kreuzungen und Landkarte (Ordner in der Steuerung angeben).');
