@@ -9,6 +9,7 @@
 // Was der Server meldet (console.log/warn/error), landet zusätzlich in einer Protokolldatei unter
 // dem Datenordner (siehe datadir.mjs) und in einem Puffer, den die Steuerung am Zwift-PC anzeigt.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 
@@ -85,31 +86,72 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     return done(1);
 }
 
+// Auf dem Mac eine Vorgängerdatei behalten, auch bei langen Sitzungen.
+// Die fortlaufende Fahrtaufzeichnung des Archivs ist kein Diagnoseprotokoll.
+export function appendMacLog(file, line) {
+    const limit = 2 * 1024 * 1024;
+    if (Buffer.byteLength(line) > limit) return;
+    const {O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW, O_NONBLOCK} = fs.constants;
+    const open = () => {
+        const fd = fs.openSync(file, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0o600);
+        try {
+            const st = fs.fstatSync(fd);
+            if (st.uid !== process.getuid() || !st.isFile() || st.nlink !== 1) throw new Error('Unsichere Protokolldatei');
+            if ((st.mode & 0o777) !== 0o600) fs.fchmodSync(fd, 0o600);
+            return fd;
+        } catch (e) { fs.closeSync(fd); throw e; }
+    };
+    let fd = open();
+    try {
+        if (fs.fstatSync(fd).size + Buffer.byteLength(line) > limit) {
+            fs.renameSync(file, file.replace(/\.log$/, '.alt.log'));
+            fs.closeSync(fd);
+            fd = null;
+            fd = open();
+        }
+        fs.writeFileSync(fd, line);
+    } finally { if (fd !== null) fs.closeSync(fd); }
+}
+
+export function macLogText(text) {
+    return text.replace(/^(Route:|Startpunkt gelernt:|Einstieg für|Log: Route gewählt|Gerät gekoppelt:)[\s\S]*/, '$1 …')
+        .replaceAll(os.homedir(), '~')
+        .replace(/\/Users\/[^/\s]+/g, '~')
+        .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]');
+}
+
 // console.* zusätzlich in Datei und Puffer schreiben. Liefert {lines(since)}.
-export function setupLogging(file, keep = 600) {
+export function setupLogging(file, keep = 600, silent = false) {
     const buf = [];
     let n = 0, stream = null;
+    const mac = process.platform === 'darwin';
     try {
         fs.mkdirSync(path.dirname(file), {recursive: true});
-        // Große Datei: einmal zur Seite legen (eine Vorgängerdatei bleibt)
-        try { if (fs.statSync(file).size > 2 * 1048576) fs.renameSync(file, file.replace(/\.log$/, '.alt.log')); } catch { /* neu */ }
-        stream = fs.createWriteStream(file, {flags: 'a'});
-        stream.on('error', () => { stream = null; });
+        if (!mac) {
+            // Große Datei: einmal zur Seite legen (eine Vorgängerdatei bleibt)
+            try { if (fs.statSync(file).size > 2 * 1048576) fs.renameSync(file, file.replace(/\.log$/, '.alt.log')); } catch { /* neu */ }
+            stream = fs.createWriteStream(file, {flags: 'a'});
+            stream.on('error', () => { stream = null; });
+        }
     } catch { stream = null; }
     const pad = v => String(v).padStart(2, '0');
     const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     const fmt = a => a instanceof Error ? (a.stack || a.message) : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })();
     const record = (lvl, list) => {
-        const text = list.map(fmt).join(' '), t = stamp(new Date());
+        const raw = list.map(fmt).join(' '), t = stamp(new Date());
+        const text = mac ? macLogText(raw) : raw;
         buf.push({n: ++n, t, lvl, text});
         if (buf.length > keep) buf.shift();
-        if (stream) stream.write(`${t} ${lvl === 'log' ? '' : lvl.toUpperCase() + ' '}${text}\n`);
+        const line = `${t} ${lvl === 'log' ? '' : lvl.toUpperCase() + ' '}${text}\n`;
+        if (mac) {
+            try { appendMacLog(file, line); } catch { /* Puffer bleibt verfügbar */ }
+        } else if (stream) stream.write(line);
     };
     for (const lvl of ['log', 'warn', 'error']) {
         const orig = console[lvl].bind(console);
-        console[lvl] = (...a) => { record(lvl, a); orig(...a); };
+        console[lvl] = (...a) => { record(lvl, a); if (!silent) orig(...a); };
     }
     process.on('uncaughtException', e => { record('error', ['Unerwarteter Fehler:', e]); setTimeout(() => process.exit(1), 200); });
-    record('log', [`--- Start ${process.argv.slice(2).join(' ')}`.trim()]);
+    record('log', [mac ? '--- Start' : `--- Start ${process.argv.slice(2).join(' ')}`.trim()]);
     return {lines: since => buf.filter(l => l.n > since), file};
 }

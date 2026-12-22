@@ -2,16 +2,17 @@
 // (Pfeiltasten links/rechts, unten = Wenden). Das ist die einzige Stelle, an der das Navi nicht nur
 // liest: Es drückt eine Taste bzw. klickt, so als säße man selbst am PC. An Zwifts Server geht nichts.
 // Ausgelöst wird nur, wenn Zwift das aktive Fenster ist; sonst landete die Eingabe in einem anderen
-// Programm. Funktioniert nur unter Windows.
+// Programm. Unter Windows und macOS verfügbar.
 //
 // Fährt man in Zwift eine Route, zeigt Zwift an Kreuzungen nur den Pfeil der Route; die anderen
 // Abzweigungen erscheinen erst nach einem Mausklick auf diesen Pfeil, Pfeiltasten allein wirken
 // dann nicht. Deshalb kann man dem Navi einmal zeigen, wo dieser Pfeil im Zwift-Fenster liegt
 // (Mauszeiger darauf legen, im Navi "Position übernehmen"). Danach klickt das Navi beim Abbiegen
 // erst dort hin und drückt dann die Pfeiltaste. Der Mauszeiger springt danach zurück.
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {tx} from './i18n.mjs';
 
 // Virtueller Tastencode, Scancode, Haltedauer in ms. Wenden verlangt in Zwift einen langen Druck.
@@ -73,9 +74,24 @@ while ($true) {
   [Console]::Out.WriteLine('ok')
 }`;
 
+// Ein App-Paket darf nie auf einen Compiler oder Helfer aus dem Suchpfad ausweichen.
+export function macSteeringCommand(moduleURL = import.meta.url, executable = process.execPath, run = spawnSync) {
+    const helpers = fileURLToPath(new URL('../../../Helpers/', moduleURL));
+    if (executable === path.join(helpers, 'node')) {
+        const helper = path.join(helpers, 'steer-macos');
+        try { fs.accessSync(helper, fs.constants.X_OK); } catch { throw new Error('Missing bundled steering helper'); }
+        return [helper, []];
+    }
+    const options = {stdio: 'ignore', timeout: 3000};
+    if (run('/usr/bin/xcode-select', ['-p'], options).status !== 0 ||
+        run('/usr/bin/xcrun', ['--find', 'swift'], options).status !== 0) return null;
+    return ['/usr/bin/swift', [fileURLToPath(new URL('./steer-macos.swift', moduleURL))]];
+}
+
 export class Steer {
     constructor(configFile) {
-        this.available = process.platform === 'win32';
+        this.macCommand = process.platform === 'darwin' ? macSteeringCommand() : null;
+        this.available = process.platform === 'win32' || !!this.macCommand;
         this.configFile = configFile;
         this.proc = null;
         this.waiting = [];
@@ -86,8 +102,11 @@ export class Steer {
 
     _start() {
         if (this.proc) return;
-        this.proc = spawn('powershell.exe', ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', HELPER],
-            {stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true});
+        this.proc = this.macCommand
+            ? spawn(...this.macCommand, {stdio: ['pipe', 'pipe', 'ignore']})
+            : spawn('powershell.exe', ['-NoProfile', '-NoLogo', '-NonInteractive', '-Command', HELPER],
+                {stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true});
+        this.proc.stdin.on('error', () => {});
         let buf = '';
         this.proc.stdout.on('data', d => {
             buf += d.toString();
@@ -120,22 +139,25 @@ export class Steer {
 
     // dir: 'left' | 'right' | 'uturn'. Liefert {ok, reason}.
     // withClick: false = nur die Taste (Zwift zeigt die Abzweigungen schon an)
-    async send(dir, {withClick = true} = {}) {
+    async send(dir, {withClick = true, requestPermission = false} = {}) {
         const key = KEYS[dir];
-        if (!this.available) return {ok: false, reason: tx('Abbiegen per Tipp geht nur, wenn ZIDEKICK auf dem Windows-PC mit Zwift läuft.', 'Tap-to-turn only works when ZIDEKICK runs on the Windows PC with Zwift.')};
+        if (!this.available) return {ok: false, reason: tx('Abbiegen per Tipp ist auf diesem System nicht verfügbar.', 'Tap-to-turn is unavailable on this system.')};
         if (!key) return {ok: false, reason: tx('Unbekannte Richtung.', 'Unknown direction.')};
         // Links/rechts: zuerst auf den Routenpfeil klicken (falls eingerichtet), damit Zwift die Abzweigungen zeigt
         const click = withClick && dir !== 'uturn' && this.arrow ? ` ${this.arrow.x} ${this.arrow.y}` : '';
-        const line = await this._run(`K ${key.join(' ')}${click}`, key[2] + 8000);
+        // Nur eine manuell ausgelöste Eingabe darf den macOS-Dialog öffnen.
+        const prompt = process.platform === 'darwin' && requestPermission ? ' prompt' : '';
+        const line = await this._run(`K ${key.join(' ')}${click}${prompt}`, key[2] + (process.platform === 'darwin' ? 60000 : 8000));
         if (line === 'ok') return {ok: true, clicked: !!click};
+        if (line.startsWith('permission:')) return {ok: false, reason: tx('Erlaube in den Systemeinstellungen die Bedienungshilfen für ZIDEKICK.', 'Allow Accessibility access for the app running ZIDEKICK in System Settings.')};
         if (line.startsWith('no:')) return {ok: false, fg: line.slice(3) || null, reason: tx('Zwift ist nicht das aktive Fenster am PC – dort einmal ins Zwift-Fenster klicken.', 'Zwift is not the active window on the PC – click into the Zwift window there once.')};
         return {ok: false, reason: tx('Tastendruck fehlgeschlagen.', 'Key press failed.')};
     }
 
     // Aktuelle Lage des Mauszeigers als Lage des Routenpfeils übernehmen
     async learnArrow() {
-        if (!this.available) return {ok: false, reason: tx('Geht nur unter Windows.', 'Only works on Windows.')};
-        const line = await this._run('P', 8000);
+        if (!this.available) return {ok: false, reason: tx('Auf diesem System nicht verfügbar.', 'Unavailable on this system.')};
+        const line = await this._run('P', process.platform === 'darwin' ? 60000 : 8000);
         const m = line.match(/^pos:([-\d.]+) ([-\d.]+)$/);
         if (!m) return {ok: false, reason: tx('Zwift-Fenster nicht gefunden. Läuft Zwift?', 'Zwift window not found. Is Zwift running?')};
         const x = +m[1], y = +m[2];

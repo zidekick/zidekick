@@ -8,7 +8,7 @@ import os from 'node:os';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {loadRoutes, mapSegments} from './routes.mjs';
+import {loadRoutes, loadVideoRoutes, isVideoWorld, videoRouteForState, videoStartState, mapSegments} from './routes.mjs';
 import {findDataDir, findInstallDir, checkFolder, hasLog} from './zwiftpaths.mjs';
 import {SegmentLearner, sampleFromState} from './learn.mjs';
 import {pointAt} from './tracker.mjs';
@@ -37,8 +37,8 @@ import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
 import {Pairing} from './pairing.mjs';
-import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
-import {standardDataDir, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
+import {launchInBackground, setupLogging, logFileFor, appendMacLog} from './background.mjs';
+import {standardDataDir, prepareMacData, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
 import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
 import {portalNetwork, portalTerrain, portalLand, portalMapRot} from './portalmap.mjs';
 
@@ -58,7 +58,7 @@ function makeLand() {
     try { fd = fs.openSync(lock, 'wx'); } catch { return; } // läuft schon (z. B. Lauf-Modus daneben)
     fs.closeSync(fd);
     const out = fs.openSync(path.join(LAND_DIR, 'erzeugen.log'), 'w');
-    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install, '--zwift-daten', zwift.data], {stdio: ['ignore', out, out], windowsHide: true});
+    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'landbuild.mjs'), '--zwift', install, ...(MAC ? ['--daten', DATA] : []), ...(zwift.data ? ['--zwift-daten', zwift.data] : [])], {stdio: ['ignore', out, out], windowsHide: true});
     child.on('exit', code => {
         try { fs.rmSync(lock); } catch {}
         fs.closeSync(out);
@@ -73,8 +73,11 @@ const args = process.argv.slice(2);
 const argVal = (name, def) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
 // Datenordner (Anmeldung, eigene Routen, Mitschriften …): fester Ort je Benutzer, damit ein Update nichts
 // verliert (siehe datadir.mjs); Tests nehmen mit --daten einen eigenen.
+const MAC = process.platform === 'darwin';
+if (MAC) process.umask(0o077);
 const DATA_ARG = argVal('--daten', null);
 const DATA = path.resolve(DATA_ARG || standardDataDir());
+if (MAC) prepareMacData(DATA);
 // Nur für Tests: eine Mitschrift (eine JSON-Zeile je Abfrage, {state} oder {logLine}) Schritt für Schritt
 // nachspielen, gesteuert über POST /api/nachspielen. Ohne Zwift, ohne Anmeldung, ohne Tastendruck.
 const REPLAY_FILE = argVal('--nachspielen', null);
@@ -85,7 +88,8 @@ const BACKGROUND = args.includes('--im-hintergrund');
 // Erster Start mit dem festen Ordner: Daten einer älteren Version daneben übernehmen, bevor etwas gelesen wird
 let adopted = null, adoptError = null;
 if (!DATA_ARG) try { adopted = adoptOldData(DATA); } catch (e) { adoptError = e; }
-const logBook = setupLogging(logFileFor(DATA, PORT0));
+const nativeLauncher = MAC && args.includes('--mac-launcher');
+const logBook = setupLogging(logFileFor(DATA, PORT0), 600, nativeLauncher);
 console.log(`Datenordner: ${DATA}`);
 if (adopted) console.log(`Daten der älteren Version übernommen aus ${adopted.from} (${adopted.copied.length} Dateien).`);
 if (adopted?.failed.length) console.warn(`Nicht übernommen: ${adopted.failed.join(', ')}`);
@@ -177,11 +181,21 @@ const SEED = path.join(ROOT, 'vorgaben');
 const learner = new SegmentLearner(path.join(DATA, 'wertungen.json'), path.join(SEED, 'wertungen.json'));
 // Routendaten; ohne Zwift-Ordner leer (dann zeigt die Karte keine Route, bis der Ordner angegeben ist)
 function readRoutes() {
-    if (zwift.data) try { const d = loadRoutes(zwift.data, learner.byWorld()); fixPortalLeadins(d); return d; }
-    catch (e) { console.warn(`Routendaten: ${e.message}`); }
-    return {source: null, byHash: new Map(), byWorld: new Map()};
+    let d = {source: null, byHash: new Map(), byWorld: new Map()};
+    if (zwift.data || zwift.install) try {
+        d = loadRoutes(zwift.data || '', learner.byWorld(), zwift.install);
+        fixPortalLeadins(d);
+    } catch (e) { console.warn(`Routendaten: ${e.message}`); }
+    return d;
 }
 const db = readRoutes();
+// Videos haben eigene Koordinaten und sind nur für die Anzeige bestimmt.
+// Getrennt halten, damit weder Planer/Import noch ein veralteter Log-Eintrag sie auswählen.
+// Replays dürfen ausschließlich den ausdrücklich angegebenen Test-Cache lesen.
+const videoCache = REPLAY_FILE ? argVal('--video-cache', null) : DEMO ? null : undefined;
+let videos = loadVideoRoutes(videoCache);
+const activeVideo = () => status.riding && status.route?.video ? status.route : null;
+const mapRoutes = w => (isVideoWorld(w) ? videos : db).byWorld.get(w) || [];
 const history = [];  // Positionsverlauf der letzten Zeit, zum Lernen von Wertungen
 let segVer = 0;      // zählt hoch, wenn sich Wertungen geändert haben: Die Anzeige lädt sie dann neu
 const api = new ZwiftAPI(path.join(DATA, 'token.json'));
@@ -232,11 +246,13 @@ function useZwiftFolder(input) {
     // Startoptionen gelten nur bis zum nächsten Start; jetzt zählt die Angabe aus der Steuerung
     if (c.data) Object.assign(zwift, {data: c.data, dataSource: 'gespeichert'});
     if (c.install) { Object.assign(zwift, {install: c.install, installSource: 'gespeichert'}); setZwiftInstall(c.install); }
-    if (zwift.data !== before.data) {
+    if (zwift.data !== before.data || zwift.install !== before.install) {
         Object.assign(db, readRoutes());
         if (routeMenu.map) applyRouteMenu(db, routeMenu.map);
         refreshOwnLengths();
-        if (!REPLAY_FILE) log.setDir(zwift.data);
+    }
+    if (zwift.data !== before.data) {
+        if (!REPLAY_FILE && zwift.data) log.setDir(zwift.data);
         console.log(`Zwift-Daten: ${zwift.data} (${db.byHash.size} Routen)`);
     }
     if (zwift.install !== before.install) {
@@ -319,7 +335,7 @@ let errorCount = 0; // fehlgeschlagene Abfragen in Folge
 const clients = new Set();
 
 function publish(patch) {
-    status = {...patch, ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, segVer, steer: !!steer?.available, steerArrow: !!steer?.arrow,
+    status = {...patch, ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, segVer, steer: !!steer?.available && !patch.route?.video, steerArrow: !!steer?.arrow,
         zwiftTurns: !DEMO && log ? turnWindow() : null}; // null = unbekannt (Demo)
     const msg = `data: ${JSON.stringify(status)}\n\n`;
     for (const res of clients) res.write(msg);
@@ -509,7 +525,7 @@ function averages(state) {
 }
 
 function routeMeta(r) {
-    return r && {hash: r.hash, name: r.name, world: r.world, loop: r.loop, own: !!r.own, ...(r.portal ? {portal: true, down: !!r.down, mapM: r.mapM ?? null} : {})};
+    return r && {hash: r.hash, name: r.name, world: r.world, loop: r.loop, own: !!r.own, ...(r.video ? {video: true} : {}), ...(r.portal ? {portal: true, down: !!r.down, mapM: r.mapM ?? null} : {})};
 }
 
 // Eigene Route (Planer) als Navi-Route bereitstellen: aus den Wegpunkten neu berechnet und unter
@@ -569,7 +585,13 @@ function autoLog(what, extra = {}) {
     if (DEMO) return;
     try {
         fs.mkdirSync(DATA, {recursive: true});
-        fs.appendFileSync(path.join(DATA, 'automatik.log'), JSON.stringify({t: new Date().toISOString(), what, ...extra}) + '\n');
+        const file = path.join(DATA, 'automatik.log');
+        const entry = {t: new Date().toISOString(), what, ...extra};
+        if (MAC) {
+            delete entry.manual;
+            delete entry.zwiftRoute;
+            appendMacLog(file, JSON.stringify(entry) + '\n');
+        } else fs.appendFileSync(file, JSON.stringify(entry) + '\n');
     } catch { /* nur Mitschrift */ }
 }
 function autoNote(text, extra) { auto.note = text; auto.noteAt = Date.now(); autoLog(text, extra); }
@@ -588,7 +610,7 @@ async function pressTurn(dir, source) {
     let r = null;
     for (const [n, withClick] of attempts.entries()) {
         const t0 = Date.now();
-        r = await steer.send(dir, {withClick});
+        r = await steer.send(dir, {withClick, requestPermission: source === 'tipp' && n === 0});
         let confirmed = false;
         if (r.ok) {
             // Vor einem weiteren Versuch nur 1 s warten (das Fenster ist kurz), beim letzten 2 s
@@ -621,7 +643,7 @@ function turnWindow() {
 function autoSteer(state, route, track, manual, zt, way = null) {
     // Beim Laufen wie beim Rad: Zwift nimmt ← / → dort genauso an (Kreuzungen zählen nur Lauf-Richtungen)
     // can: für diese Navi-Route grundsätzlich möglich; avail: jetzt zuständig (auf der Route eingerastet)
-    const can = !!steer?.available && !!manual && (DEMO || log.route?.hash !== manual.hash);
+    const can = !!steer?.available && !route?.video && !!manual && !manual.video && (DEMO || log.route?.hash !== manual.hash);
     const avail = can && !!track && track.u != null && !track.offRoute;
     // onWay: noch nicht (wieder) auf der Route, aber der Weg dorthin ist bekannt (Anfahrt zum Start
     // einer eigenen Route, zurück nach Verlassen): Die Automatik folgt dem angezeigten Weg. Nicht beim
@@ -632,7 +654,7 @@ function autoSteer(state, route, track, manual, zt, way = null) {
     const active = avail || onWay;
     if (ride.autoFollows(manual)) autoLog('Automatik aus: gewählte Route gewechselt', {manual: manual?.name ?? null});
     let wr = null;
-    try { wr = route ? worldRoads(route.world) : null; } catch { /* ohne Kreuzungstabelle */ }
+    try { wr = route && !route.video ? worldRoads(route.world) : null; } catch { /* ohne Kreuzungstabelle */ }
     // Welche Kreuzung? Aus Zwifts Kreuzungstabelle, damit jede nur einmal behandelt wird, auch wenn
     // Zwifts Log das Fenster meldet und die Tabelle es ebenfalls kennt.
     const jn = wr && active ? junctionAt(wr, state) : null;
@@ -780,7 +802,10 @@ function navInfo(state, route, track, manual) {
         });
         ride.lastProg = {hash: route.hash, lap: prog.lap, lapDone: prog.lapDone};
     }
-    if (++ride.offerTick % 3 === 1) {
+    if (route?.video) {
+        ride.offers = [];
+        ride.offerTick = 0;
+    } else if (++ride.offerTick % 3 === 1) {
         // Lage auf der Runde nur, wenn sie sicher ist (abseits der Route wäre sie veraltet)
         const lapPos = track && track.u != null && !track.offRoute && track.u >= track.L0 ? track.lapPos : null;
         try { ride.offers = findOffers(db.byWorld.get(route?.world ?? lr?.world), state, route, lapPos); } catch { ride.offers = []; }
@@ -800,7 +825,7 @@ function navInfo(state, route, track, manual) {
     // Abbiegehinweise: auf einer im Navi gewählten Route an jeder Kreuzung (Zwift folgt ihr nicht
     // selbst), auf jeder Route außerdem der Weg zurück, wenn man sie verlassen hat.
     let turnHint = null, ahead = null, way = null; // ahead: Höhenprofil des Wegs zur Route, wenn man nicht auf ihr fährt
-    if (route && track && (manual || track.offRoute || track.transfer)) {
+    if (route && !route.video && track && (manual || track.offRoute || track.transfer)) {
         try { ({hint: turnHint, profile: ahead, way} = guideFull(db.byWorld.get(route.world), route, state, track)); } catch (e) { console.warn('Abbiegehinweis:', e.message); }
         if (!(manual || track.offRoute)) turnHint = null; // auf Zwifts Verbindungsstück nur das Profil, wie bisher kein Hinweis
     }
@@ -817,24 +842,33 @@ function navInfo(state, route, track, manual) {
     return {prog, offers: shown, manual: !!manual, canReturn, gear, guide: turnHint, ahead, branch, auto: autoState};
 }
 
+const loggedWorld = () => videos.byHash.has(log.route?.hash) ? null : log.route?.world;
+let lastVideoScan = 0;
 function applyState(state, user) {
-    // Bevorzugt die im Log gemeldete Route (das ist die lokal gewählte), sonst die aus der Position.
-    // Eine in der Karte von Hand gewählte Route geht vor, bis Zwift eine neue Route meldet.
+    let video = videoRouteForState(videos, state, log.route?.hash);
+    // Zwift lädt Videos auch während der Fahrt nach. Bekannte Anstiege brauchen keinen Cache-Scan.
+    const portalRoad = !!state.portal && state.roadId >= 10000;
+    const portal = portalRoad && !video ? portalRoute(state.roadId, state.forward === false) : null;
+    if (process.platform === 'darwin' && portalRoad && !video && !portal && Date.now() - lastVideoScan > 30000) {
+        lastVideoScan = Date.now();
+        videos = loadVideoRoutes(videoCache);
+        video = videoRouteForState(videos, state, log.route?.hash);
+    }
+    if (video && ride.manualHash != null) ride.select(null);
     const manual = ride.manualHash ? db.byHash.get(ride.manualHash) : null;
     // Im Climb Portal: der Anstieg selbst (Auffahrt, nach dem Umdrehen die Abfahrt), vor jeder anderen Route
     // Im Portal nie eine Route der Welt: deren Koordinaten passen nicht zum Portal-Raum (unbekannte Straße: keine Route)
-    const inPortal = !!state.portal && state.roadId >= 10000;
-    const portal = inPortal ? portalRoute(state.roadId, state.forward === false) : null;
+    const inPortal = portalRoad && !video;
     if (portal) {
         if (portal.mapM === undefined) portal.mapM = portalMapRot(portal.portalId); // Karte nach Norden (null: keine OSM-Karte)
         db.byHash.set(portal.hash, portal);
     }
-    const route = inPortal ? portal : manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null;
+    const route = video || (inPortal ? portal : manual || db.byHash.get(log.route?.hash) || db.byHash.get(state.routeId) || null);
     if (!DEMO && state.routeId != null && starts.note(state.routeId, state) && ++startsLearned) console.log(`Startpunkt gelernt: ${db.byHash.get(state.routeId >>> 0)?.name || state.routeId}`);
     useRoute(route, !!manual);
     // Beim Nachspielen die aufgezeichnete Zeit, damit Wartezeiten (z. B. Einstieg mitten in der Route)
     // wie bei der echten Fahrt ablaufen
-    const track = ride.tracker ? ride.tracker.update(state, replay?.now ?? Date.now()) : null;
+    const track = ride.tracker ? ride.tracker.update(videoStartState(video, state), replay?.now ?? Date.now()) : null;
     // Portal-Anstieg: nur Lage und Profil; keine Routenangebote, Abbiegehinweise oder Automatik
     const nav = inPortal ? {prog: null, offers: [], manual: false, canReturn: false, gear: log.gear ? {gear: log.gear.rear, of: log.gears?.rear || null} : null,
         guide: null, ahead: null, branch: null, auto: null} : navInfo(state, route, track, manual);
@@ -861,7 +895,7 @@ function applyState(state, user) {
     publish({
         auth: true, user, riding: true, age, rawAge, ...nav,
         route: routeMeta(route),
-        world: route?.world ?? log.route?.world ?? COURSE_TO_WORLD[state.courseId] ?? null,
+        world: route?.world ?? loggedWorld() ?? COURSE_TO_WORLD[state.courseId] ?? null,
         track,
         speed: state.speed, power: state.power, heartrate: state.heartrate, cadence: state.cadence, draft: state.draft, athlete,
         distance: state.distance, climbing: state.climbing, avg: averages(state),
@@ -1143,18 +1177,24 @@ const handler = async (req, res) => {
             return sendJSON(res, 200, {ok: true});
         }
         let m;
+        // Vor jedem Cache-Zugriff prüfen, auch nach einem Wechsel der aktiven Fahrt.
+        const video = activeVideo();
+        const map = p.match(/^\/api\/(?:network|terrain|land)\/(\d+)$/);
+        // Videos haben kein eigenes Landraster. Niemals ein gleichnamiges lokales Raster liefern.
+        if (map && isVideoWorld(+map[1]) && (video?.world !== +map[1] || p.startsWith('/api/land/')))
+            return sendJSON(res, 404, {});
         if ((m = p.match(/^\/api\/route\/(\d+)$/))) {
-            const r = db.byHash.get(+m[1]);
+            const r = video?.hash === +m[1] ? videos.byHash.get(+m[1]) : db.byHash.get(+m[1]);
             if (!r) return sendJSON(res, 404, {error: 'Route unbekannt'});
             return sendJSON(res, 200, {...routeMeta(r), distance: r.distance, ascent: r.ascent, leadin: trackOut(r.leadin), lap: trackOut(r.lap), segments: r.segments, leadinSegments: r.leadinSegments});
         }
         if ((m = p.match(/^\/api\/network\/(\d+)$/))) {
             // Straßennetz der Welt, aus allen Routen der Welt zusammengesetzt (einmal berechnet).
             const w = +m[1];
-            if (w >= 10000) return sendJSON(res, 200, {world: w, lines: [], bridges: [], ...portalNetwork(w)}); // Climb Portal: OSM-Straßen
+            if (w >= 10000 && !isVideoWorld(w)) return sendJSON(res, 200, {world: w, lines: [], bridges: [], ...portalNetwork(w)}); // Climb Portal: OSM-Straßen
             const nk = w + settings.sport; // Rad- und Laufnetz unterscheiden sich
             if (!networks.has(nk)) {
-                const routes = db.byWorld.get(w) || [];
+                const routes = mapRoutes(w);
                 networks.set(nk, buildNetwork(routes, buildLayer(w, routes).land, worldRoads(w)));
             }
             return sendJSON(res, 200, {world: w, ...networks.get(nk)});
@@ -1174,27 +1214,28 @@ const handler = async (req, res) => {
         }
         if ((m = p.match(/^\/api\/terrain\/(\d+)$/))) {
             const w = +m[1];
-            if (w >= 10000) return sendJSON(res, 200, portalTerrain(w) || {}); // Climb Portal: Landraster aus OSM
+            if (w >= 10000 && !isVideoWorld(w)) return sendJSON(res, 200, portalTerrain(w) || {}); // Climb Portal: Landraster aus OSM
             if (!terrains.has(w)) {
-                const routes = db.byWorld.get(w) || [];
+                const routes = mapRoutes(w);
                 terrains.set(w, buildTerrain(routes, buildLayer(w, routes)));
             }
             return sendJSON(res, 200, terrains.get(w) || {});
         }
         if ((m = p.match(/^\/api\/land\/(\d+)$/))) {
             // Feines Landraster: ein Byte je Zelle, schon gzip-gepackt; der Browser entpackt selbst.
-            if (+m[1] >= 10000) { // Climb Portal: Landraster aus OSM
+            if (+m[1] >= 10000 && !isVideoWorld(+m[1])) { // Climb Portal: Landraster aus OSM
                 const gz = portalLand(+m[1]);
                 if (!gz) return sendJSON(res, 404, {error: 'Kein Landraster'});
                 res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=3600'});
                 return res.end(gz);
             }
-            const land = buildLayer(+m[1], db.byWorld.get(+m[1]) || []).land;
+            const land = buildLayer(+m[1], mapRoutes(+m[1])).land;
             if (!land || !land.path) return sendJSON(res, 404, {error: 'Kein Landraster'});
             res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'max-age=3600'});
             return res.end(fs.readFileSync(land.path));
         }
         if (p === '/api/steer' && req.method === 'POST') {
+            if (status.route?.video) return sendJSON(res, 403, {ok: false, reason: tx('Abbiegen ist auf Zwift-Video-Routen nicht verfügbar.', 'Steering is unavailable on Zwift Video routes.')});
             if (!steer) return sendJSON(res, 403, {ok: false, reason: tx('Abbiegen per Tipp ist abgeschaltet.', 'Tap-to-turn is switched off.')});
             const {dir, learn, forget, auto: autoOn} = await readBody(req);
             if (typeof autoOn === 'boolean') {
@@ -1215,7 +1256,7 @@ const handler = async (req, res) => {
                 if (r.ok && !r.confirmed) return sendJSON(res, 200, {ok: false, reason: tx('Zwift hat die Taste nicht angenommen. Bitte noch einmal tippen.', 'Zwift didn’t accept the key. Please tap again.')});
                 return sendJSON(res, 200, r);
             }
-            return sendJSON(res, 200, await steer.send(dir));
+            return sendJSON(res, 200, await steer.send(dir, {requestPermission: true}));
         }
         if (p === '/api/select' && req.method === 'POST') {
             // Nur die Anzeige wechselt die Route; an Zwift wird nichts gesendet.
@@ -1229,7 +1270,10 @@ const handler = async (req, res) => {
                 publishIdleRoute();
                 return sendJSON(res, 200, {ok: true, hash: r.hash, world: r.world});
             }
-            if (hash != null && !db.byHash.has(+hash)) return sendJSON(res, 404, {error: 'Route unbekannt'});
+            if (hash != null && !db.byHash.has(+hash)) {
+                if (video?.hash === +hash) return sendJSON(res, 400, {error: tx('Video-Routen werden in Zwift ausgewählt.', 'Video routes are selected in Zwift.')});
+                return sendJSON(res, 404, {error: tx('Route unbekannt', 'Unknown route')});
+            }
             const prev = ride.manualHash;
             if (prev != null && isOwnHash(prev) && prev !== +hash) db.byHash.delete(prev);
             ride.select(hash == null ? null : +hash);
@@ -1292,7 +1336,7 @@ const handler = async (req, res) => {
                 const n = routes.filter(r => forSport(r) && !r.eventOnly).length;
                 if (n) list.push({world: +w, name, routes: n});
             }
-            return sendJSON(res, 200, {worlds: list, sport: settings.sport, current: ride.tracker?.route?.world ?? log.route?.world ?? null});
+            return sendJSON(res, 200, {worlds: list, sport: settings.sport, current: ride.tracker?.route?.video ? null : ride.tracker?.route?.world ?? loggedWorld() ?? null});
         }
         if ((m = p.match(/^\/api\/plan\/starts\/(\d+)$/))) {
             const routes = db.byWorld.get(+m[1]) || [];
@@ -1326,7 +1370,8 @@ const handler = async (req, res) => {
         if (p === '/api/own' && req.method === 'POST') {
             const {id, name, world, waypoints, loop} = await readBody(req);
             const routes = db.byWorld.get(+world);
-            if (!routes || !Array.isArray(waypoints) || waypoints.length < 2) return sendJSON(res, 400, {error: tx('Mindestens zwei Wegpunkte nötig', 'At least two waypoints needed')});
+            if (!routes) return sendJSON(res, 400, {error: tx('Welt unbekannt', 'Unknown world')});
+            if (!Array.isArray(waypoints) || waypoints.length < 2) return sendJSON(res, 400, {error: tx('Mindestens zwei Wegpunkte nötig', 'At least two waypoints needed')});
             const plan = planRoute(routes, waypoints, {loop: !!loop});
             if (plan.error) return sendJSON(res, 400, {error: plan.error});
             const wps = waypoints.map(w => ({road: +w.road, rt: +w.rt, x: Math.round(+w.x || 0), z: Math.round(+w.z || 0)}));
@@ -1444,6 +1489,12 @@ server.on('error', e => {
     setTimeout(() => process.exit(1), 200);
 });
 server.listen(PORT, '0.0.0.0', () => {
+    // Erst nach erfolgreichem Binden öffnen. Ein fremder Dienst kann keine Bereitschaft vortäuschen.
+    if (nativeLauncher) process.stdout.write('ready\n');
+    if (MAC && args.includes('--mac-open') && !REPLAY_FILE && !args.includes('--ohne-fenster')) {
+        spawn('/usr/bin/open', [`http://127.0.0.1:${PORT}/steuerung`], {stdio: 'ignore'})
+            .on('error', e => console.warn('Steuerung nicht geöffnet:', e.message));
+    }
     console.log(`${appName(true)} läuft${DEMO ? ' im DEMO-Modus' : ''}${RUN ? ' (Laufen)' : ''}.`);
     console.log(db.source ? `  Routendaten: ${db.byHash.size} Routen aus ${db.source}` : '  Zwift-Daten nicht gefunden: Ordner in der Steuerung angeben.');
     console.log(zwift.install ? `  Zwift-Programm: ${zwift.install}` : '  Zwift-Programm nicht gefunden: ohne Kreuzungen und Landkarte (Ordner in der Steuerung angeben).');

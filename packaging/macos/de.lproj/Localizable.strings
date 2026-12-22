@@ -1,0 +1,6 @@
+"openControl" = "Steuerung öffnen";
+"openLog" = "Protokoll öffnen";
+"quit" = "ZIDEKICK beenden";
+"serverStopped" = "Der ZIDEKICK-Server wurde beendet. Einzelheiten stehen im Protokoll.";
+"startFailed" = "ZIDEKICK konnte nicht gestartet werden.";
+"timeout" = "ZIDEKICK ist noch nicht bereit. Einzelheiten stehen im Protokoll.";

@@ -34,10 +34,41 @@ export function defaultDataDir(root = ROOT, user = userDataDir()) {
     } catch { return beside; }
 }
 let cached;
-export const standardDataDir = () => cached ??= defaultDataDir();
+// Auch die früh geladenen Karten- und Straßencaches sollen dem Mac-Startordner folgen.
+export function standardDataDir() {
+    const i = process.platform === 'darwin' ? process.argv.indexOf('--daten') : -1;
+    if (i > 0 && process.argv[i + 1]) return path.resolve(process.argv[i + 1]);
+    return cached ??= defaultDataDir();
+}
 
 // Daran erkennt man einen benutzten Datenordner (Protokolle und Zwischenspeicher zählen nicht)
 const PERSONAL = ['eigene-routen.json', 'token.json', 'einstellungen.json', 'wertungen.json', 'startpunkte.json', 'steer.json', 'fahrt.jsonl', 'lauf.jsonl'];
+// Nur den eigenen macOS-Ordner und bekannte Dateien absichern, nie fremde --daten-Pfade.
+// Am geöffneten Objekt prüfen und ändern. Keine Links verfolgen, keine rekursive Rechteänderung.
+export function prepareMacData(dir) {
+    if (path.resolve(dir) !== userDataDir('darwin')) return;
+    const {O_RDONLY, O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK} = fs.constants;
+    function protect(file, directory) {
+        const fd = fs.openSync(file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | (directory ? O_DIRECTORY : 0));
+        try {
+            const st = fs.fstatSync(fd);
+            if (st.uid !== process.getuid() || !(directory ? st.isDirectory() : st.isFile() && st.nlink === 1))
+                throw new Error('Unsicherer ZIDEKICK-Datenordner');
+            const mode = directory ? 0o700 : 0o600;
+            if ((st.mode & 0o7777) !== mode) fs.fchmodSync(fd, mode);
+        } finally { fs.closeSync(fd); }
+    }
+    fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+    protect(dir, true);
+    const files = new Set([...PERSONAL, MARK, 'https.json', 'kopplung.json', 'launcher.log',
+        'eigene-routen-demo.json', 'zwift-routenauswahl.json']);
+    for (const name of fs.readdirSync(dir)) {
+        const folder = ['land', 'roads', 'fahrten'].includes(name);
+        if (folder || files.has(name) || /^(?:automatik|protokoll(?:-\d+)?)(?:\.alt)?\.log$/.test(name))
+            protect(path.join(dir, name), folder);
+    }
+}
+
 const MARK = 'uebernahme.json'; // woher und wann übernommen: danach nie wieder von selbst
 const personal = dir => PERSONAL.filter(f => exists(path.join(dir, f)));
 const lastUse = dir => Math.max(0, ...personal(dir).map(f => { try { return fs.statSync(path.join(dir, f)).mtimeMs; } catch { return 0; } }));

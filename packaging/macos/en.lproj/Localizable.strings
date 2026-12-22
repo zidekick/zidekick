@@ -1,0 +1,6 @@
+"openControl" = "Open Control Panel";
+"openLog" = "Open Log";
+"quit" = "Quit ZIDEKICK";
+"serverStopped" = "The ZIDEKICK server stopped. Check the log for details.";
+"startFailed" = "Could not start ZIDEKICK.";
+"timeout" = "ZIDEKICK did not become ready. Check the log for details.";

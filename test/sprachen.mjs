@@ -27,6 +27,13 @@ try {
     setLang('en'); check(tx('Automatik aus.', 'Auto off.') === 'Auto off.', 'en aus dem Code');
     setLang('de'); check(tx('Zwift hat {what} genommen.', 'x', {what: 'Y'}) === 'Zwift hat Y genommen.', 'de mit Platzhalter');
     setLang('xx'); check(tx('a', 'b') === 'a', 'unbekannte Sprache → Deutsch');
+    for (const lang of EXTRA_LANGS) {
+        setLang(lang);
+        check(tx('Abbiegen ist auf Zwift-Video-Routen nicht verfügbar.', 'Steering is unavailable on Zwift Video routes.')
+            !== 'Steering is unavailable on Zwift Video routes.', `${lang}: Video-Abbiegen übersetzt`);
+        check(tx('Video-Routen werden in Zwift ausgewählt.', 'Video routes are selected in Zwift.')
+            !== 'Video routes are selected in Zwift.', `${lang}: Video-Auswahl übersetzt`);
+    }
 
     // Laufender Server: Sprache umstellen, Seite trägt lang und Wörterbuch, Automatik meldet auf Französisch
     const srv = await startReplay(path.join(ROOT, 'test', 'daten', 'anfahrt-london.jsonl'), 8797);

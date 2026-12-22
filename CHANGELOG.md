@@ -6,6 +6,12 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
+- Zwift Video: Die Karte zeigt die erkannte Videoroute und ihren Fortschritt auf dem Mac.
+
+- macOS: Navigation liest lokale Zwift-Weltarchive.
+- macOS: Abbiegen und Automatik unterstützen die Bedienung mit Zwift im Vordergrund.
+- macOS: Start über den Quellcode und Menüleisten-Unterstützung im Entwicklungsbuild.
+
 ## 0.9.0 – 2026-12-20
 
 - Kopplung: Abbiegen, Automatik, Routen ändern und Einstellungen gehen im Heimnetz nur noch von gekoppelten

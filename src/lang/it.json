@@ -304,11 +304,9 @@
  "Welt oder Wegpunkte fehlen": "Mancano il mondo o i punti di passaggio",
  "Mindestens zwei Wegpunkte nötig": "Servono almeno due punti di passaggio",
  "Eigene Route": "Percorso personale",
- "Abbiegen per Tipp geht nur, wenn ZIDEKICK auf dem Windows-PC mit Zwift läuft.": "La svolta con un tocco funziona solo se ZIDEKICK è in esecuzione sul PC Windows con Zwift.",
  "Unbekannte Richtung.": "Direzione sconosciuta.",
  "Zwift ist nicht das aktive Fenster am PC – dort einmal ins Zwift-Fenster klicken.": "Zwift non è la finestra attiva sul PC – clicca una volta nella finestra di Zwift lì.",
  "Tastendruck fehlgeschlagen.": "Pressione del tasto non riuscita.",
- "Geht nur unter Windows.": "Funziona solo su Windows.",
  "Zwift-Fenster nicht gefunden. Läuft Zwift?": "Finestra di Zwift non trovata. Zwift è in esecuzione?",
  "Der Mauszeiger liegt nicht im Zwift-Fenster.": "Il puntatore del mouse non è nella finestra di Zwift.",
  "in": "tra",
@@ -554,5 +552,10 @@
  "Gerät": "Dispositivo",
  "Zu viele falsche Codes. Bitte eine Minute warten und den neuen Code aus der Steuerung nehmen.": "Troppi codici errati. Attendi un minuto e usa il nuovo codice del pannello di controllo.",
  "Der Code stimmt nicht oder ist abgelaufen. Den aktuellen Code zeigt die Steuerung am Zwift-PC.": "Il codice è errato o scaduto. Il pannello di controllo sul PC di Zwift mostra il codice attuale.",
- "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Questo dispositivo non è associato. Scegli «Associa dispositivo» nel menu e inserisci il codice del pannello di controllo sul PC di Zwift, oppure scansiona lì il codice QR."
+ "Dieses Gerät ist nicht gekoppelt. Im Menü „Gerät koppeln“ wählen und den Code aus der Steuerung am Zwift-PC eingeben oder den QR-Code dort scannen.": "Questo dispositivo non è associato. Scegli «Associa dispositivo» nel menu e inserisci il codice del pannello di controllo sul PC di Zwift, oppure scansiona lì il codice QR.",
+ "Abbiegen per Tipp ist auf diesem System nicht verfügbar.": "La svolta con un tocco non è disponibile su questo sistema.",
+ "Auf diesem System nicht verfügbar.": "Non disponibile su questo sistema.",
+ "Erlaube in den Systemeinstellungen die Bedienungshilfen für ZIDEKICK.": "Consenti l’accesso di accessibilità all’app che esegue ZIDEKICK nelle Impostazioni di Sistema.",
+ "Abbiegen ist auf Zwift-Video-Routen nicht verfügbar.": "La scelta della direzione non è disponibile sui percorsi Zwift Video.",
+ "Video-Routen werden in Zwift ausgewählt.": "I percorsi video si selezionano in Zwift."
 }

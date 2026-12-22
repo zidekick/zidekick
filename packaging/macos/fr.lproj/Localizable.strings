@@ -1,0 +1,6 @@
+"openControl" = "Ouvrir le panneau de contrôle";
+"openLog" = "Ouvrir le journal";
+"quit" = "Quitter ZIDEKICK";
+"serverStopped" = "Le serveur ZIDEKICK s’est arrêté. Consultez le journal pour en savoir plus.";
+"startFailed" = "Impossible de démarrer ZIDEKICK.";
+"timeout" = "ZIDEKICK n’est pas prêt. Consultez le journal pour en savoir plus.";

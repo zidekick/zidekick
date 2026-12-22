@@ -1,0 +1,6 @@
+"openControl" = "Abrir el panel de control";
+"openLog" = "Abrir el registro";
+"quit" = "Salir de ZIDEKICK";
+"serverStopped" = "El servidor de ZIDEKICK se ha detenido. Consulta el registro para obtener más información.";
+"startFailed" = "No se ha podido iniciar ZIDEKICK.";
+"timeout" = "ZIDEKICK no está listo. Consulta el registro para obtener más información.";
