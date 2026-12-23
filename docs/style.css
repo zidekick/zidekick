@@ -141,19 +141,6 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
   background: color-mix(in srgb, var(--orange) 13%, transparent); color: var(--orange-ink); }
 .card .ico svg { width: 22px; height: 22px; }
 
-/* Screenshots */
-.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-@media (max-width: 860px) { .shots { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; } }
-.shot { margin: 0; }
-.shot .frame {
-  aspect-ratio: 4 / 3; border-radius: var(--radius); border: 2px dashed var(--line); background: var(--panel);
-  display: grid; place-items: center; text-align: center; color: var(--muted); font-size: .92rem; padding: 16px;
-}
-.shot .frame.tall { aspect-ratio: 3 / 4; }
-.shot img { border-radius: var(--radius); border: 1px solid var(--line); display: block; }
-.shot figcaption { margin-top: 10px; font-size: .95rem; color: var(--muted); }
-.shot figcaption strong { color: var(--ink); }
-
 /* Automatik */
 .auto { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 56px); }
 @media (max-width: 860px) { .auto { grid-template-columns: 1fr; } }
@@ -208,10 +195,6 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 
 /* Echte Screenshots */
 .device .screen img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.shots { align-items: start; grid-template-columns: .8fr 1fr 2fr; }
-@media (max-width: 860px) { .shots { grid-template-columns: 1fr; } .shot-wide { order: -1; } }
-.shot img { width: 100%; height: auto; background: var(--panel); }
-.shot .frame { aspect-ratio: 3 / 4; }
 
 /* Demo-Video im Handy-Mockup */
 .device .screen:has(video.demo) { background: #101318; }
@@ -480,6 +463,7 @@ a, button, summary { touch-action: manipulation; }
 .hs-l .hs-tip { left: auto; right: -14px; transform: translate(0, -4px); }
 .hs-r .hs-tip { left: -14px; transform: translate(0, -4px); }
 .hs-up .hs-tip { top: auto; bottom: 20px; transform: translate(-50%, 4px); }
+.hs-l.hs-up .hs-tip, .hs-r.hs-up .hs-tip { transform: translate(0, 4px); }
 .hs.open .hs-tip, .hs > button:focus-visible + .hs-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
 .hs-l.open .hs-tip, .hs-r.open .hs-tip, .hs-l > button:focus-visible + .hs-tip, .hs-r > button:focus-visible + .hs-tip { transform: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -490,8 +474,12 @@ a, button, summary { touch-action: manipulation; }
 }
 .hs.open { z-index: 2; }
 @media (prefers-color-scheme: dark) { .hs-tip { background: #f1f3f4; color: #2b2e33; } .hs-tip b { color: #202124; } }
-@media (max-width: 600px) { .hs > button { left: -11px; top: -11px; width: 22px; height: 22px; font-size: .7rem; } .hs-tip { top: 16px; font-size: .84rem; } .hs-up .hs-tip { bottom: 16px; } }
+@media (max-width: 600px) { .hs > button { left: -11px; top: -11px; width: 22px; height: 22px; font-size: .7rem; } .hs-tip { top: 16px; max-width: min(240px, 64vw); font-size: .84rem; } .hs-up .hs-tip { bottom: 16px; } }
 @media (prefers-reduced-motion: reduce) { .hs > button, .hs-tip { transition: none !important; } }
+/* Bilder der App (#bilder): Karte und Steuerung nebeneinander, darunter der Planer in voller Breite */
+.app-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 400px)); justify-content: center; gap: clamp(28px, 4vw, 56px); align-items: start; }
+.app-wide { grid-column: 1 / -1; }
+@media (max-width: 800px) { .app-grid { grid-template-columns: minmax(0, 420px); } }
 .dash-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(24px, 4vw, 48px); margin-top: clamp(32px, 5vw, 56px); align-items: start; }
 @media (max-width: 860px) { .dash-grid { grid-template-columns: 1fr; } }
 .dash-facts { list-style: none; padding: 0; margin: 0 0 1.1em; display: grid; gap: 14px; }

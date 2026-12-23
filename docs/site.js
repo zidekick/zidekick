@@ -53,7 +53,7 @@
   /* 2. Screenshots antippen: groß ansehen, wischen zum Blättern, nach unten wischen zum Schließen */
   (function lightbox() {
     if (!window.HTMLDialogElement) return;
-    var imgs = Array.prototype.slice.call(document.querySelectorAll('.shot img, .auto-shot img, .portal-media figure > img, .dash-shot img'));
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('.auto-shot img, .portal-media figure > img, .dash-shot img'));
     if (!imgs.length) return;
     var items = imgs.map(function (img) {
       var btn = document.createElement('button');
@@ -389,7 +389,7 @@
     });
   })();
 
-  /* Erklärpunkte auf den Screenshots der Auswertung: Maus zeigt per CSS, Antippen und Tastatur hier */
+  /* Erklärpunkte auf den Screenshots: Maus zeigt per CSS, Antippen und Tastatur hier */
   (function hotspots() {
     var spots = Array.prototype.slice.call(document.querySelectorAll('[data-hs] .hs'));
     if (!spots.length) return;
