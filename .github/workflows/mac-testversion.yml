@@ -1,0 +1,59 @@
+# Baut eine Mac-Testversion (DMG) auf GitHubs Mac-Rechnern, je eine für
+# Apple Silicon und Intel. Start nur von Hand: Actions → „Mac-Testversion“ → Run workflow.
+# Das Ergebnis liegt danach unter dem Lauf als „Artifact“ zum Herunterladen.
+# Die App ist nur ad hoc signiert, nicht von Apple beglaubigt (kein Entwicklerkonto).
+name: Mac-Testversion
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Stand, der gebaut wird (z. B. main oder refs/pull/37/head)'
+        required: true
+        default: main
+
+# Nur lesen: keine Schreibrechte, keine Geheimnisse.
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15        # Apple Silicon (arm64)
+            arch: arm64
+          - runner: macos-15-intel  # Intel (x86_64)
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Mac-Unterstützung vorhanden?
+        run: |
+          if [ ! -f tools/build-macos-installer.sh ]; then
+            echo "::error::Dieser Stand enthält noch keine Mac-Unterstützung (tools/build-macos-installer.sh fehlt)."
+            exit 1
+          fi
+
+      - name: Mac-Tests
+        run: node test/mac-routes.mjs && node test/macos.mjs
+
+      - name: DMG bauen
+        run: bash tools/build-macos-installer.sh "$RUNNER_TEMP/dmg"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ZIDEKICK-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 30
