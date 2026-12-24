@@ -41,6 +41,12 @@ workflows:
             echo "Dieser Stand enthält noch keine Mac-Unterstützung (tools/build-macos-installer.sh fehlt)." >&2
             exit 1
           fi
+          # hdiutil schätzt die Größe des Abbilds auf Codemagics Rechnern zu knapp
+          # („No space left on device“). Für den Bau hier fest 400 MB vorgeben.
+          sed -i '' 's/hdiutil create -volname/hdiutil create -size 400m -volname/' tools/build-macos-installer.sh
+          grep -q 'hdiutil create -size 400m' tools/build-macos-installer.sh || {
+            echo "Bauskript ließ sich nicht anpassen (hdiutil-Zeile nicht gefunden)." >&2; exit 1; }
+          df -h "$CM_BUILD_DIR" "${TMPDIR:-/tmp}" || true
 
       - name: Mac-Tests
         script: |
