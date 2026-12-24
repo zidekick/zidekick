@@ -1,6 +1,8 @@
 # Baut eine Mac-Testversion (DMG) auf GitHubs Mac-Rechnern, je eine für
-# Apple Silicon und Intel. Start nur von Hand: Actions → „Mac-Testversion“ → Run workflow.
-# Das Ergebnis liegt danach unter dem Lauf als „Artifact“ zum Herunterladen.
+# Apple Silicon und Intel. Start von Hand: Actions → „Mac-Testversion“ → Run workflow.
+# Zusätzlich versucht GitHub es alle 2 Stunden von selbst mit AUTO_REF, bis ein Lauf
+# erfolgreich war (GitHubs Mac-Rechner sind zeitweise ausgebucht). Danach passiert nichts mehr.
+# Das Ergebnis liegt unter dem Lauf als „Artifact“ zum Herunterladen.
 # Die App ist nur ad hoc signiert, nicht von Apple beglaubigt (kein Entwicklerkonto).
 name: Mac-Testversion
 
@@ -11,13 +13,49 @@ on:
         description: 'Stand, der gebaut wird (z. B. main oder refs/pull/37/head)'
         required: true
         default: main
+  schedule:
+    - cron: '23 */2 * * *'
+
+env:
+  # Stand für die automatischen Versuche
+  AUTO_REF: refs/pull/37/head
+
+# Nie zwei Läufe gleichzeitig
+concurrency:
+  group: mac-testversion
+  cancel-in-progress: false
 
 # Nur lesen: keine Schreibrechte, keine Geheimnisse.
 permissions:
   contents: read
 
 jobs:
+  pruefen:
+    # Automatische Versuche nur, solange es noch keinen erfolgreichen Lauf gibt.
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      bauen: ${{ steps.p.outputs.bauen }}
+    steps:
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then
+            echo "bauen=ja" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow mac-testversion.yml --status success --limit 1 --json databaseId --jq length)
+          if [ "$n" = "0" ]; then
+            echo "bauen=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "Es gibt schon einen erfolgreichen Lauf – kein neuer Versuch."
+            echo "bauen=nein" >> "$GITHUB_OUTPUT"
+          fi
+
   dmg:
+    needs: pruefen
+    if: needs.pruefen.outputs.bauen == 'ja'
     strategy:
       fail-fast: false
       matrix:
@@ -31,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || env.AUTO_REF }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
