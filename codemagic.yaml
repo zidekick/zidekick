@@ -1,0 +1,72 @@
+# Ersatz für den Mac-Bau auf GitHub (.github/workflows/mac-testversion.yml),
+# solange GitHubs Mac-Rechner ausgebucht sind. Baut auf Codemagic eine
+# Mac-Testversion (DMG) für Apple Silicon und eine für Intel.
+#
+# Start nur von Hand: Codemagic → App „zidekick“ → Start new build →
+# Branch „main“, Workflow „Mac-Testversion“. Unter „ref“ steht, welcher
+# Stand gebaut wird (Vorgabe: der Mac-PR #37). Die DMGs liegen danach unter
+# dem Bau bei „Artifacts“ zum Herunterladen (30 Tage).
+#
+# Kostenlos sind 250 Minuten im Monat auf Codemagics Mac mini M2; ein Bau
+# braucht grob 10 Minuten. Keine Geheimnisse, keine Veröffentlichung.
+# Die App ist nur ad hoc signiert, nicht von Apple beglaubigt (kein Entwicklerkonto).
+workflows:
+  mac-testversion:
+    name: Mac-Testversion
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    inputs:
+      ref:
+        description: Stand, der gebaut wird (z. B. main oder refs/pull/37/head)
+        default: refs/pull/37/head
+    environment:
+      node: 24
+      vars:
+        REPO_URL: https://github.com/zidekick/zidekick.git
+    scripts:
+      - name: Stand holen
+        script: |
+          set -euo pipefail
+          REF="${{ inputs.ref }}"
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "Ungültiger Stand: $REF" >&2; exit 1
+          fi
+          rm -rf "$CM_BUILD_DIR/zk"
+          git init -q "$CM_BUILD_DIR/zk"
+          cd "$CM_BUILD_DIR/zk"
+          git fetch -q --depth 1 "$REPO_URL" "$REF"
+          git checkout -q --detach FETCH_HEAD
+          echo "Gebaut wird $REF ($(git rev-parse --short HEAD))"
+          if [ ! -f tools/build-macos-installer.sh ]; then
+            echo "Dieser Stand enthält noch keine Mac-Unterstützung (tools/build-macos-installer.sh fehlt)." >&2
+            exit 1
+          fi
+
+      - name: Mac-Tests
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/zk"
+          node --version
+          node test/mac-routes.mjs
+          node test/macos.mjs
+
+      - name: DMG für Apple Silicon bauen
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/zk"
+          bash tools/build-macos-installer.sh "$CM_BUILD_DIR/dmg"
+
+      - name: DMG für Intel bauen
+        # Codemagic hat nur Apple-Silicon-Rechner; der Intel-Bau läuft über Rosetta.
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/zk"
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta fehlt auf diesem Rechner – Intel-Version wird übersprungen." >&2
+            exit 1
+          fi
+          arch -x86_64 /bin/bash tools/build-macos-installer.sh "$CM_BUILD_DIR/dmg"
+        ignore_failure: true
+
+    artifacts:
+      - dmg/*.dmg
