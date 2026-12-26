@@ -1,4 +1,4 @@
-// Synthetic WAD fixture. No Zwift files or account are required.
+// Künstliches WAD-Archiv für den Test. Weder Zwift-Dateien noch ein Konto sind nötig.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

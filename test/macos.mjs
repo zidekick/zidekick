@@ -23,7 +23,7 @@ try {
         {cwd: ROOT, encoding: 'utf8', timeout: 120000, ...options});
     const main = path.join(tmp, 'main.swift'), binary = path.join(tmp, 'tests');
     const compiler = ['swiftc', '-module-cache-path', process.env.SWIFT_MODULECACHE_PATH || path.join(tmp, 'modules')];
-    // Swift requires the script's top-level statements in main.swift for a multi-file build.
+    // Bei mehreren Swift-Dateien muss der ausführbare Teil in main.swift stehen.
     fs.writeFileSync(main, ['src/steer-macos.swift', 'test/macos.swift']
         .map(file => fs.readFileSync(path.join(ROOT, file), 'utf8')).join('\n'));
     run('xcrun', [...compiler, '-D', 'STEERING_TEST',
@@ -31,7 +31,7 @@ try {
     const env = {...process.env, PORT: '12345'};
     console.log(run(binary, [tmp, path.join(ROOT, 'packaging/macos')], {env}).trim());
 
-    // Start the production helper with an invalid command only. EOF must stop it.
+    // Dem echten Hilfsprogramm nur einen ungültigen Befehl schicken. Am Eingabeende muss es sich beenden.
     const helper = path.join(tmp, 'helper');
     run('xcrun', [...compiler, 'src/steer-macos.swift', '-o', helper]);
     assert.equal(run(helper, [], {input: 'invalid\n', timeout: 5000}), 'ready\nerror\n');
@@ -43,7 +43,7 @@ try {
     await steer.learnArrow();
     assert.deepEqual(commands, ['K 37 75 120', 'K 40 80 2300 prompt', 'P']);
 
-    // Source without developer tools stays read-only. Packaged steering never runs Swift.
+    // Ohne Entwicklerwerkzeuge bleibt der Start aus dem Quellcode rein lesend. Die App nutzt nur den mitgelieferten Helfer.
     assert.equal(macSteeringCommand(import.meta.url, process.execPath, () => ({status: 1})), null);
     const contents = path.join(tmp, 'Test Package.app/Contents'), helpers = path.join(contents, 'Helpers');
     fs.mkdirSync(helpers, {recursive: true});
@@ -53,7 +53,7 @@ try {
     fs.copyFileSync(helper, path.join(helpers, 'steer-macos'));
     assert.deepEqual(bundled(), [path.join(helpers, 'steer-macos'), []]);
 
-    // Capture the actual source launch arguments without opening a browser.
+    // Die Argumente des Startskripts prüfen, ohne den Browser zu öffnen.
     fs.mkdirSync(path.join(tmp, 'src'));
     fs.copyFileSync(path.join(ROOT, 'Start ZIDEKICK.command'), path.join(tmp, 'start.command'));
     for (const lang of ['de', 'en', 'es', 'fr', 'it']) {
@@ -189,7 +189,7 @@ try {
     run('bash', [stage, staged]);
     const files = fs.readFileSync(path.join(ROOT, 'packaging/macos/runtime-files.txt'), 'utf8').trim().split('\n');
     assert.deepEqual(fs.readdirSync(staged, {recursive: true}).filter(f => fs.statSync(path.join(staged, f)).isFile()).sort(), files.sort());
-    // Test the same staging script with an unwanted file and a symlinked parent.
+    // Dasselbe Skript mit einer unerwünschten Datei und einem symbolisch verlinkten Ordner prüfen.
     const packaging = path.join(tmp, 'packaging/macos');
     fs.mkdirSync(packaging, {recursive: true});
     fs.copyFileSync(path.join(ROOT, stage), path.join(tmp, stage));

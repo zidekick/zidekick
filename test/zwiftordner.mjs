@@ -78,7 +78,7 @@ try {
     // Mit echten Zwift-Daten (nur gelesen), falls auf diesem Rechner vorhanden
     const real = findDataDir();
     if (real.dir) {
-        // macOS routes live in the program archives, so select the real install first.
+        // Unter macOS liegen die Routen im Programmordner. Deshalb zuerst die echte Installation auswählen.
         if (process.platform === 'darwin' && findInstallDir().dir) await post(findInstallDir().dir);
         r = await post(path.join(real.dir, 'Logs', 'Log.txt'));
         check(r.status === 200 && r.j.found.data && r.j.routes > 100, 'Datenordner über Log.txt angegeben: Routen geladen', JSON.stringify({...r.j, data: undefined}));
