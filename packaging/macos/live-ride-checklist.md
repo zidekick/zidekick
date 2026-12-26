@@ -41,8 +41,19 @@
   steer manually if the map or input is wrong. Test U-turns separately if needed.
 - Check phone pairing, wake behavior and reconnect after a brief network interruption.
 
+## Updating an existing Mac installation
+
+- Before updating, confirm a manual turn works with Auto off. Record the build and
+  whether Accessibility access is enabled. Keep the phone paired.
+- Quit ZIDEKICK and replace the app in Applications. Keep the data folder and permissions
+  unchanged. Check that your language, saved routes and phone pairing are still available.
+- With Zwift in front, try another manual turn **before changing Accessibility settings**.
+  Record whether the turn works immediately, macOS asks again, or steering fails despite
+  an enabled entry. If needed, re-enable access for ZIDEKICK, refocus Zwift and retry.
+
 ## Report
 
+Include the ZIDEKICK build and, for an update, the previous build and first turn result.
 Record macOS and Zwift versions, Mac architecture, route and world, what happened and
 expected behavior, and whether manual or automatic steering was enabled. Review logs for
 account identifiers, tokens and personal activity data before sharing. Record any failed
