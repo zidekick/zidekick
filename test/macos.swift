@@ -8,7 +8,8 @@ let port = Int(settings.arguments[settings.arguments.firstIndex(of: "--port")! +
 precondition(port == 8787 && settings.control.port == port && settings.arguments.contains("--mac-launcher")
     && settings.node.lastPathComponent == "node" && settings.node.deletingLastPathComponent().lastPathComponent == "Helpers")
 let config = tmp.appendingPathComponent("einstellungen.json")
-let keys = ["openControl", "openLog", "quit", "serverStopped", "startFailed", "timeout"]
+let keys = ["openControl", "openLog", "quit", "serverStopped", "startFailed", "timeout",
+            "nodeRequired", "pressEnter", "starting"]
 for lang in ["en", "de", "fr", "it", "es"] {
     try Data("{\"lang\":\"\(lang)\"}".utf8).write(to: config)
     let bundle = settings.strings(preferred: ["es-ES"])

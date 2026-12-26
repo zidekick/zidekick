@@ -4,3 +4,6 @@
 "serverStopped" = "Il server di ZIDEKICK si è arrestato. Consulta il registro per i dettagli.";
 "startFailed" = "Impossibile avviare ZIDEKICK.";
 "timeout" = "ZIDEKICK non è pronto. Consulta il registro per i dettagli.";
+"nodeRequired" = "È necessario Node.js 22 o una versione successiva.";
+"pressEnter" = "Premi Invio per chiudere.";
+"starting" = "Avvio di ZIDEKICK. Premi Ctrl+C per interrompere.";

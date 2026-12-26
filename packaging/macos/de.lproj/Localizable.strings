@@ -4,3 +4,6 @@
 "serverStopped" = "Der ZIDEKICK-Server wurde beendet. Einzelheiten stehen im Protokoll.";
 "startFailed" = "ZIDEKICK konnte nicht gestartet werden.";
 "timeout" = "ZIDEKICK ist noch nicht bereit. Einzelheiten stehen im Protokoll.";
+"nodeRequired" = "Du brauchst Node.js ab Version 22.";
+"pressEnter" = "Drücke die Eingabetaste zum Schließen.";
+"starting" = "ZIDEKICK startet. Drücke Ctrl+C zum Beenden.";

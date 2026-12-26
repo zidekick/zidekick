@@ -4,3 +4,6 @@
 "serverStopped" = "The ZIDEKICK server stopped. Check the log for details.";
 "startFailed" = "Could not start ZIDEKICK.";
 "timeout" = "ZIDEKICK did not become ready. Check the log for details.";
+"nodeRequired" = "Node.js 22 or later is required.";
+"pressEnter" = "Press Enter to close.";
+"starting" = "Starting ZIDEKICK. Press Control-C to stop.";

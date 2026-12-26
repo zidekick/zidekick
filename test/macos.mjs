@@ -54,12 +54,27 @@ try {
     // Capture the actual source launch arguments without opening a browser.
     fs.mkdirSync(path.join(tmp, 'src'));
     fs.copyFileSync(path.join(ROOT, 'Start ZIDEKICK.command'), path.join(tmp, 'start.command'));
+    for (const lang of ['de', 'en', 'es', 'fr', 'it']) {
+        const dir = `packaging/macos/${lang}.lproj`;
+        fs.cpSync(path.join(ROOT, dir), path.join(tmp, dir), {recursive: true});
+    }
     fs.writeFileSync(path.join(tmp, 'src/server.mjs'),
         'console.log(JSON.stringify({args: process.argv.slice(2), mask: process.umask()}));');
-    const out = run('/bin/zsh', ['-f', './start.command'], {cwd: tmp, env: {...env, HOME: tmp}});
+    const out = run('/bin/zsh', ['-f', './start.command'], {cwd: tmp, env: {...env, HOME: tmp, LC_ALL: 'fr_CA.UTF-8'}});
+    assert.match(out, /^Démarrage de ZIDEKICK/);
     const {args, mask} = JSON.parse(out.trim().split('\n').at(-1));
     assert.equal(mask, 0o077);
     assert.deepEqual(args, ['--daten', userDataDir('darwin', env, tmp), '--port', '8787', '--mac-open']);
+
+    // Die Hinweise müssen auch ohne eine passende Node-Version übersetzt sein.
+    for (const [locale, lang] of [['de_DE.UTF-8', 'de'], ['nl_NL.UTF-8', 'en']]) {
+        const failed = spawnSync('/bin/zsh', ['-f', '-c', 'node() { return 1; }; source ./start.command'],
+            {cwd: tmp, env: {...env, HOME: tmp, LC_ALL: locale}, input: '\n', encoding: 'utf8', timeout: 5000});
+        assert.equal(failed.status, 1);
+        const strings = `packaging/macos/${lang}.lproj/Localizable.strings`;
+        const expected = ['nodeRequired', 'pressEnter'].map(key => run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', strings]).trim());
+        assert.deepEqual(failed.stdout.trim().split('\n'), expected);
+    }
 
     const mode = file => fs.statSync(file).mode & 0o777;
     const fixture = path.join(tmp, 'empty.jsonl');
