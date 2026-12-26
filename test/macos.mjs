@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import {execFileSync, spawn, spawnSync} from 'node:child_process';
+import {execFile, execFileSync, spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {ROOT} from './replay.mjs';
 import {once} from 'node:events';
+import {createServer} from 'node:http';
+import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {appendMacLog, macLogText} from '../src/background.mjs';
 import {prepareMacData, userDataDir} from '../src/datadir.mjs';
@@ -79,17 +81,30 @@ try {
     const mode = file => fs.statSync(file).mode & 0o777;
     const fixture = path.join(tmp, 'empty.jsonl');
     fs.writeFileSync(fixture, '{}\n');
+    const serverArgs = home => ['src/server.mjs', '--daten', userDataDir('darwin', env, home),
+        '--port', '8836', '--nachspielen', fixture, '--zwift-install', home, '--zwift-daten', home, '--ohne-landkarte'];
+    const nativeArgs = home => [...serverArgs(home), '--mac-launcher', '--ohne-fenster'];
+    const expectConflict = home => assert.rejects(promisify(execFile)(process.execPath, nativeArgs(home),
+        {cwd: ROOT, env: {...env, HOME: home}, timeout: 10000}), {code: 1, stdout: ''});
+
+    // Auch ein fremder HTTP-Dienst am ausdrücklich gewählten Port darf kein „ready“ auslösen.
+    const occupied = path.join(tmp, 'occupied');
+    const listener = createServer((req, res) => res.end('OK')).listen(8836, '0.0.0.0');
+    await once(listener, 'listening');
+    try {
+        await expectConflict(occupied);
+        const log = path.join(userDataDir('darwin', env, occupied), 'protokoll-8836.log');
+        assert.match(fs.readFileSync(log, 'utf8'), /Port 8836/);
+    } finally { listener.close(); }
+
     const previousMask = process.umask(0o022);
     try {
         for (const order of [['source', 'app'], ['app', 'source']]) {
             const home = path.join(tmp, order[0]), data = userDataDir('darwin', env, home);
             const childEnv = {...env, HOME: home};
-            const common = ['src/server.mjs', '--daten', data, '--port', '8836', '--nachspielen', fixture,
-                '--zwift-install', home, '--zwift-daten', home, '--ohne-landkarte'];
-            const native = [...common, '--mac-launcher', '--ohne-fenster'];
             for (const kind of order) {
                 const app = kind === 'app';
-                const child = spawn(process.execPath, app ? native : [...common, '--mac-open'],
+                const child = spawn(process.execPath, app ? nativeArgs(home) : [...serverArgs(home), '--mac-open'],
                     {cwd: ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'inherit']});
                 const exit = once(child, 'exit');
                 try {
@@ -110,13 +125,11 @@ try {
                     assert.equal(mode(path.join(data, 'https.json')), 0o600);
                     assert.ok(!fs.existsSync(path.join(data, 'launcher.log')));
                     assert.ok(!fs.readFileSync(log, 'utf8').includes(home));
+                    const status = await (await fetch('http://127.0.0.1:8836/api/status')).json();
+                    assert.equal(status.port, 8836);
                     const diagnostics = await (await fetch('http://127.0.0.1:8836/api/log')).json();
                     assert.ok(diagnostics.lines.length && !JSON.stringify(diagnostics.lines).includes(home));
-                    if (app) {
-                        const conflict = spawnSync(process.execPath, native, {cwd: ROOT, env: childEnv, encoding: 'utf8', timeout: 10000});
-                        assert.equal(conflict.status, 1);
-                        assert.equal(conflict.stdout, ''); // never signal readiness for the other process
-                    }
+                    if (app) await expectConflict(home);
                 } finally { child.kill(); await exit; }
                 if (kind === order[0]) {
                     fs.chmodSync(data, 0o755);
