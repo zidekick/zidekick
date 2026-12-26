@@ -89,6 +89,7 @@ codesign --verify --deep --strict "$APP"
 [[ ! -L "$ROOT/packaging/macos/live-ride-checklist.md" ]]
 cp -X "$ROOT/packaging/macos/live-ride-checklist.md" "$STAGE/Live-ride checklist.md"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname ZIDEKICK -srcfolder "$STAGE" -format UDZO "$TMP/installer.dmg"
+# On Codemagic, hdiutil can underestimate the space needed for the app bundle.
+hdiutil create -size 400m -volname ZIDEKICK -srcfolder "$STAGE" -format UDZO "$TMP/installer.dmg"
 mv "$TMP/installer.dmg" "$DMG"
 echo "Built $DMG"
