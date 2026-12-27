@@ -17,7 +17,8 @@ am Zwift-PC die Pfeiltasten zum Abbiegen und Wenden (siehe unten; abschaltbar).
 - Die einzige Verbindung nach außen ist die zu deinem eigenen Zwift-Konto.
 - Zwifts Dateien bleiben unberührt: ZIDEKICK liest sie nur.
 
-**Plattformen:** Windows wird offiziell unterstützt. macOS-Unterstützung ist experimentell.
+**Plattformen:** Windows wird offiziell unterstützt. Für macOS (ab 13.5, Apple-Chip und Intel) gibt es eine
+[Testversion als Pre-Release](https://github.com/zidekick/zidekick/releases/tag/v0.10.0-mac-test2) mit Anleitung.
 Bitte berichte nach einer echten Fahrt in einem [Issue](https://github.com/zidekick/zidekick/issues/new/choose), wie Navigation und Abbiegen funktionieren.
 
 ## Wofür die Automatik da ist
@@ -137,7 +138,7 @@ die SHA-256-Prüfsumme. Für einen Offline-Bau gib das passende Archiv mit
 `ZIDEKICK_NODE_ARCHIVE` an. Baue aus einem sauberen Checkout. Ergänze neue Dateien für
 den Betrieb in `packaging/macos/runtime-files.txt`.
 
-Für die Nutzung auf macOS bitte vorerst aus dem Quellcode starten. Das DMG-Skript dient der lokalen Entwicklung. Für eine öffentliche Verteilung fehlen Developer-ID-Signatur und Notarisierung.
+Fertige DMGs gibt es als [Testversion](https://github.com/zidekick/zidekick/releases/tag/v0.10.0-mac-test2). Sie sind nicht bei Apple registriert: Beim ersten Start gibst du ZIDEKICK unter **Systemeinstellungen → Datenschutz & Sicherheit** mit **„Dennoch öffnen“** frei.
 
 ### Zwift woanders installiert?
 

@@ -17,7 +17,7 @@ arrow keys on the Zwift PC to turn and to make a U-turn (see below; can be switc
 - The only outside connection is to your own Zwift account.
 - Zwift's files stay untouched: ZIDEKICK only reads them.
 
-**Platforms:** Windows is officially supported. macOS support is experimental. Please report navigation and steering results from a real ride in an [issue](https://github.com/zidekick/zidekick/issues/new/choose).
+**Platforms:** Windows is officially supported. For macOS (13.5 or later, Apple chip and Intel) there is a [test version as a pre-release](https://github.com/zidekick/zidekick/releases/tag/v0.10.0-mac-test2) with a guide. Please report navigation and steering results from a real ride in an [issue](https://github.com/zidekick/zidekick/issues/new/choose).
 
 ## What auto-steer is for
 
@@ -133,7 +133,7 @@ Steering requires Accessibility access for the app running
 the helper. Keep Zwift in front and test a manual turn before enabling Auto on the map.
 Use `npm start -- --nur-lesen` to disable steering.
 
-For now, macOS users should run from source. The experimental DMG build script is for local development. Public distribution requires Developer ID signing and notarization.
+Ready-made DMGs are available as a [test version](https://github.com/zidekick/zidekick/releases/tag/v0.10.0-mac-test2). They are not registered with Apple: on first start, allow ZIDEKICK under **System Settings → Privacy & Security** with **“Open Anyway”**.
 
 ### Zwift installed somewhere else?
 
