@@ -321,7 +321,7 @@ try {
         const html = await res.text();
         check(res.status === 200 && /text\/html/.test(res.headers.get('content-type') || ''), `${page}: Seite ausgeliefert`, String(res.status));
         check(html.includes('id="rides"') && html.includes('id="tabs"') && html.includes("'/api/daten'"), `${page}: Datenseite mit Fahrten, Reitern und Schnittstelle`);
-        check(/<html lang="de" data-sport="ride" data-theme="(light|dark|auto)">/.test(html), `${page}: Darstellung (data-theme) wie die Karte`, html.slice(0, 120));
+        check(/<html lang="de" data-sport="ride" data-units="metric" data-theme="(light|dark|auto)">/.test(html), `${page}: Darstellung (data-theme) wie die Karte`, html.slice(0, 120));
     }
     {
         const html = await (await fetch(base + '/daten')).text();
@@ -358,7 +358,7 @@ try {
         check(box.includes('<h3 data-t="Meine Fahrten|My rides">') && /class="btn primary"[^>]*href="\/daten"[^>]*target="zidekick-daten"/.test(box) && box.includes('id="dataLine"'),
             'Steuerung: eigener Bereich „Meine Fahrten“ mit Knopf zur Datenseite', box.slice(0, 300));
         check(/let themeClickAt = 0/.test(ctl) && /Date\.now\(\) - themeClickAt/.test(ctl), 'Steuerung: Darstellung nach Klick nicht vom alten Status zurückgesetzt');
-        check(box.includes('<svg id="dataWeeks"') && ctl.includes("drawDataWeeks(Array.isArray(d.weeks)") && ctl.includes("svg.setAttribute('aria-label'") && ctl.includes('#dataWeeks .b.cur { fill: var(--todo); }'),
+        check(box.includes('<svg id="dataWeeks"') && ctl.includes("drawDataWeeks(Array.isArray(d.weeks)") && ctl.includes("svg.setAttribute('aria-label'") && ctl.includes('#dataWeeks .b.cur { fill: var(--acc); }'),
             'Steuerung: Mini-Balken km je Woche neben „Daten öffnen“, aktuelle Woche orange, mit aria-label');
         check(ctl.indexOf('id="dataOpenBox"') > ctl.indexOf('id="ownBox"') && ctl.indexOf('id="dataOpenBox"') < ctl.indexOf('data-t="Einstellungen|Settings"'), 'Steuerung: Meine Fahrten direkt unter Meine Routen, noch in Losfahren');
         const ctlScripts = [...ctl.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
@@ -381,10 +381,10 @@ try {
             'Datenseite: Legende unter dem Profil mit Linienart, Name und Spanne je Wert');
         check(html.includes('mets.filter(k => hasK(R, k)).map(k => val(R, k))'), 'Datenseite: Hinweis im Profil nennt die Werte aller gezeichneten Linien je Fahrt');
         // Diese Woche: Balken mit Wochenbeginn, km darüber, Ø an der Linie, title je Balken
-        check(html.includes('function drawSpark(W, cur)') && html.includes('class="wl"') && html.includes('class="avg"') && html.includes("tx('Woche ab {d}: {km} km'")
+        check(html.includes('function drawSpark(W, cur)') && html.includes('class="wl"') && html.includes('class="avg"') && html.includes("tx('Woche ab {d}: {km}'")
             && html.includes('<svg id="wSpark" width="100%" height="104" viewBox="0 0 360 104" role="img">') && !html.includes('preserveAspectRatio="none" aria-hidden="true"></svg>'),
             'Datenseite: Balken „Diese Woche“ beschriftet (Wochen, km, Ø), unverzerrt');
-        check(ctl.includes('class="wl"') && ctl.includes("tx('Woche ab {d}: {km} km'") && ctl.includes('<title>${t}</title>') && ctl.includes("tx('Schnitt {km} km'"),
+        check(ctl.includes('class="wl"') && ctl.includes("tx('Woche ab {d}: {km}'") && ctl.includes('<title>${t}</title>') && ctl.includes("tx('Schnitt {km}'"),
             'Steuerung: Mini-Balken mit Wochenbeginn, Ø-Beschriftung und title je Balken');
         check(html.includes("U.maxMetrics(shown().length, Math.floor(($('table').clientWidth - 48) / 56))") && html.includes("window.addEventListener('resize'"),
             'Datenseite: Grenze der Werte aus Fahrten und Tabellenbreite, neu bei Größenänderung');
@@ -397,10 +397,21 @@ try {
         // Darstellung hell/dunkel auch in Steuerung und Planer; die Steuerung schaltet sofort um
         const plan = await (await fetch(base + '/planer')).text();
         for (const [name, h] of [['Steuerung', ctl], ['Planer', plan]]) {
-            check(h.includes('html[data-theme="dark"]') && h.includes('prefers-color-scheme: dark') && h.includes('color-scheme: dark') && h.includes('--bg: #1c2733')
-                && h.includes('meta[name="theme-color"]') && h.includes('function applyTheme('), `${name}: Farbsätze hell/dunkel/auto`);
-            check(/<html lang="de" data-sport="ride" data-theme="(light|dark|auto)">/.test(h), `${name}: Darstellung (data-theme) vom Server`);
+            check(h.includes('<link rel="stylesheet" href="/basis.css">') && h.includes('meta[name="theme-color"]') && h.includes('function applyTheme('),
+                `${name}: gemeinsame Farben aus basis.css, Umschalten hell/dunkel`);
+            check(/<html lang="de" data-sport="ride" data-units="metric" data-theme="(light|dark|auto)">/.test(h), `${name}: Darstellung (data-theme) vom Server`);
         }
+        // Gemeinsame Gestaltung (DESIGN.md): basis.css mit Farbsätzen hell/dunkel/auto; die Karte bleibt hell (class="karte")
+        const basis = await fetch(base + '/basis.css');
+        const bcss = await basis.text();
+        check(basis.status === 200 && /text\/css/.test(basis.headers.get('content-type') || ''), 'basis.css ausgeliefert');
+        check(bcss.includes('html[data-theme="dark"]:not(.karte)') && bcss.includes('html[data-theme="auto"]:not(.karte)') && bcss.includes('prefers-color-scheme: dark')
+            && bcss.includes('--bg: #1c2733') && bcss.includes('--acc: #f06418') && bcss.includes(':focus-visible'), 'basis.css: Farbsätze hell/dunkel/auto, Fokus');
+        const karte = await (await fetch(base + '/')).text();
+        check(/<html lang="de" data-sport="ride" data-units="metric" data-theme="(light|dark|auto)" class="karte">/.test(karte) && karte.includes('href="/basis.css"'),
+            'Karte: data-theme vom Server, class="karte" bleibt erhalten', karte.slice(0, 140));
+        const datenH = await (await fetch(base + '/daten')).text();
+        check(datenH.includes('href="/basis.css"'), 'Datenseite bindet basis.css ein');
         check(ctl.includes('<h3 data-t="Darstellung (Karte, Steuerung, Planer, Daten)|Appearance (map, control panel, planner, data)">') && !ctl.includes('Kopf- und Fußleiste der Karte'),
             'Steuerung: Überschrift „Darstellung (Karte, Steuerung, Planer, Daten)“');
         check(/button\[data-theme\]'\)\) b\.addEventListener\('click', \(\) => \{\s*\/\/[^\n]*\n\s*applyTheme\(b\.dataset\.theme\)/.test(ctl), 'Steuerung: Klick auf Hell/Dunkel schaltet sofort um');

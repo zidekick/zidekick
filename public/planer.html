@@ -6,30 +6,20 @@
 <meta name="theme-color" content="#ffffff">
 <title>ZIDEKICK</title>
 <script src="/kopplung.js"></script>
+<script src="/einheiten.js"></script>
 <link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/basis.css">
 <style>
-  /* Farben hell und dunkel wie Karte und Datenseite: <html data-theme> (light, dark, auto) setzt der Server aus der
-     Steuerung. Nur Leisten, Panel, Knöpfe und Höhenprofil wechseln; die Kartenfläche (Gelände, Straßen, Beschriftung)
-     zeichnet das Skript in festen Farben (MAP) und bleibt in beiden Modi gleich. */
-  :root { color-scheme: light;
-    --bg: #f1f3f4; --panel: #ffffff; --line: #dadce0; --text: #202124; --muted: #5f6368; --ink: #3c4043;
-    --todo: #f06418; --done: #1a73e8; --warn: #c26401; --kom: #d93025; --ok: #188038;
-    --grid: rgba(60, 64, 67, .14); --gridText: rgba(60, 64, 67, .75);
-  }
-  html[data-theme="dark"] { color-scheme: dark;
-    --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --ink: #d5dce3;
-    --done: #6ea8fe; --warn: #f0b36a; --kom: #ff8a6b; --ok: #7fd17f;
-    --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7);
-  }
+  /* Farben, Fokus und Gewählt-Stil: /basis.css (DESIGN.md), hier nur die Planer-eigenen. <html data-theme> setzt der
+     Server aus der Steuerung. Nur Leisten, Panel, Knöpfe und Höhenprofil wechseln; die Kartenfläche (Gelände, Straßen,
+     Beschriftung) zeichnet das Skript in festen Farben (MAP) und bleibt in beiden Modi gleich. */
+  :root { color-scheme: light; --ink: #3c4043; --grid: rgba(60, 64, 67, .14); --gridText: rgba(60, 64, 67, .75); }
+  html[data-theme="dark"] { --ink: #d5dce3; --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7); }
   @media (prefers-color-scheme: dark) {
-    html[data-theme="auto"] { color-scheme: dark;
-      --bg: #1c2733; --panel: #263442; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf; --ink: #d5dce3;
-      --done: #6ea8fe; --warn: #f0b36a; --kom: #ff8a6b; --ok: #7fd17f;
-      --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7);
-    }
+    html[data-theme="auto"] { --ink: #d5dce3; --grid: rgba(241, 243, 244, .14); --gridText: rgba(241, 243, 244, .7); }
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 16px/1.35 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
   #app { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
   header { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .hrow { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; max-width: 720px; }
@@ -40,20 +30,19 @@
   select, input[type=text] { font: inherit; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
   button { font: inherit; cursor: pointer; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); white-space: nowrap; }
   button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: var(--todo); border-color: var(--todo); color: #ffffff; font-weight: 650; }
-  button[aria-pressed="true"] { background: color-mix(in srgb, var(--todo) 14%, var(--panel)); border-color: var(--todo); color: var(--todo); font-weight: 650; }
+  button.primary { background: var(--acc); border-color: var(--acc); color: #ffffff; font-weight: 650; }
+  button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #ffffff; font-weight: 650; }   /* Gewählt-Stil wie basis.css */
   .spacer { flex: 1; }
   /* Ein/Aus-Schalter „Im Navi“ und der orange Knopf zur Karte */
   .sw { display: inline-flex; align-items: center; gap: 7px; }
   .sw .track { position: relative; flex: none; width: 30px; height: 18px; border-radius: 999px; background: var(--line); transition: background .15s; }
   .sw .track::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #ffffff;
     box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
-  .sw[aria-checked="true"] { border-color: var(--todo); color: var(--todo); font-weight: 650; }
-  .sw[aria-checked="true"] .track { background: var(--todo); }
+  .sw[aria-checked="true"] { border-color: var(--acc); color: var(--acc); font-weight: 650; }
+  .sw[aria-checked="true"] .track { background: var(--acc); }
   .sw[aria-checked="true"] .track::after { transform: translateX(12px); }
   a.btn { display: inline-block; padding: 7px 14px; border-radius: 9px; text-decoration: none; white-space: nowrap; }
-  a.btn.primary { background: var(--todo); border: 1px solid var(--todo); color: #ffffff; font-weight: 650; }
-  a.btn:focus-visible, .sw:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
+  a.btn.primary { background: var(--acc); border: 1px solid var(--acc); color: #ffffff; font-weight: 650; }
   /* Sportart als Wasserzeichen links oben in der Karte, der Hilfetext darunter */
   #sportMark { position: absolute; left: 12px; top: 12px; font-size: .78rem; font-weight: 650; padding: 3px 9px; border-radius: 999px;
     background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--text); border: 1px solid var(--line); pointer-events: none; user-select: none; z-index: 1; }
@@ -69,7 +58,7 @@
   #mapBtns { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; }
   #mapBtns button:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--panel) 90%, transparent); }
   #mine { position: absolute; right: 12px; top: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; z-index: 2; }
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 12px; z-index: 2; }
   #mine h2 { font-size: .95rem; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
   #mineSort, #mineFilter { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; font-size: .85rem; color: var(--muted); }
   #mineSort select, #mineFilter select { flex: 1; min-width: 0; }
@@ -98,10 +87,12 @@
   .stat b { font-size: 1.1rem; font-weight: 650; }
   #profile { width: 100%; height: 90px; display: block; margin-top: 6px; }
   #starts { margin-top: 6px; font-size: .88rem; color: var(--ink); }
-  #starts a { color: var(--done); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--done) 40%, transparent); }
+  #starts a { color: var(--blue); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent); }
   #starts .alts { margin-top: 3px; color: var(--muted); }
   #warnLine { color: var(--warn); font-size: .85rem; margin-top: 4px; }
   [hidden] { display: none !important; }
+  /* Handy: Kopfzeile kompakter, damit alle Knöpfe in 375 px passen */
+  @media (max-width: 480px) { header button, header a.btn, header select, header input[type=text] { padding: 6px 9px; font-size: .875rem; } .hrow { gap: 6px; } }
   @media (max-width: 640px) { .stats { gap: 12px; } #profile { height: 64px; } }
 </style>
 </head>
@@ -196,10 +187,12 @@ for (const el of document.querySelectorAll('[data-tt]')) { const [de, en] = el.d
 for (const el of document.querySelectorAll('[data-tp]')) { const [de, en] = el.dataset.tp.split('|'); el.placeholder = tx(de, en); }
 document.title = tx('Routenplaner', 'Route planner') + ' – ' + document.title;
 $('sportMark').textContent = RUN ? tx('🏃 Laufen', '🏃 Running') : tx('🚴 Rad', '🚴 Cycling');
-const km = cm => (cm / 1e5).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' km';
+// Einheiten wie in der Steuerung eingestellt (einheiten.js); Strecken und Höhen kommen in cm
+const UN = window.zkUnits;
+const km = cm => UN.km(cm / 1e5);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // Kartenfläche: feste Farben, in hell und dunkel gleich (Gelände, Straßen, Beschriftung mit weißem Rand)
-const MAP = {todo: '#f06418', done: '#1a73e8', warn: '#c26401', ink: '#3c4043', text: '#202124', ok: '#188038', net: '#ffffff', netEdge: '#bdc1c6', water: '#aadaff'};
+const MAP = {todo: '#f06418', done: '#1a73e8', warn: '#b45309', ink: '#3c4043', text: '#202124', ok: '#188038', net: '#ffffff', netEdge: '#bdc1c6', water: '#aadaff'};
 // Leisten und Höhenprofil: Farben aus dem CSS, nach jedem Wechsel der Darstellung neu gelesen
 let C = {};
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
@@ -311,7 +304,7 @@ function draw() {
             for (const s of segs) {
                 const P = s.pts, m = Math.floor(P.length / 4) * 2, p = T(P[m], P[m + 1]);
                 if (p[0] < -40 || p[0] > w + 40 || p[1] < -20 || p[1] > h + 20) continue;
-                const text = (s.kind === 'kom' ? 'KOM' : 'Sprint') + ' ' + (s.len / 1e5).toLocaleString(LOC, {maximumFractionDigits: 1}) + ' km' + (s.kind === 'kom' ? ` · ${s.grade.toLocaleString(LOC)} %` : '');
+                const text = (s.kind === 'kom' ? 'KOM' : 'Sprint') + ' ' + UN.kmMax(s.len / 1e5) + (s.kind === 'kom' ? ` · ${s.grade.toLocaleString(LOC)} %` : '');
                 const tw = ctx.measureText(text).width / 2 + 6, y = p[1] - 14, bx = [p[0] - tw, y - 9, p[0] + tw, y + 9];
                 if (used.some(u => bx[0] < u[2] && bx[2] > u[0] && bx[1] < u[3] && bx[3] > u[1])) continue;
                 used.push(bx);
@@ -381,7 +374,7 @@ async function replan() {
 }
 function showPlan() {
     $('sDist').textContent = plan ? km(plan.distance) : '–';
-    $('sAsc').textContent = plan ? Math.round(plan.ascent / 100) + ' m' : '–';
+    $('sAsc').textContent = plan ? UN.m(plan.ascent / 100) : '–';
     $('sTurns').textContent = plan ? plan.turns.filter(t => t.turn !== 'wenden').length : '–';
     $('help').hidden = wps.length > 0;
     const wl = $('warnLine');
@@ -418,7 +411,7 @@ function showPlan() {
                 + o.routes.slice(1).map(r => r.name).sort((x, y) => x.localeCompare(y, LOC)).join(' · ');
             st.append(box);
         }
-    } else if (plan) st.textContent = tx('Keine Zwift-Route startet in der Nähe (bis 15 km).', 'No Zwift route starts nearby (within 15 km).');
+    } else if (plan) st.textContent = tx('Keine Zwift-Route startet in der Nähe (bis {d}).', 'No Zwift route starts nearby (within {d}).', {d: UN.kmMax(15, 0)});
     drawProfile();
 }
 const GRADE_COLORS = [[-1, '#8ab4f8'], [3, '#34a853'], [6, '#fbbc04'], [9, '#f06418'], [Infinity, '#d93025']];
@@ -440,9 +433,9 @@ function drawProfile() {
         ctx.beginPath(); ctx.moveTo(X(plan.d[i]), h); ctx.lineTo(X(plan.d[i]), Y(ys[i])); ctx.lineTo(X(plan.d[j]) + 0.6, Y(ys[j])); ctx.lineTo(X(plan.d[j]) + 0.6, h); ctx.fill();
     }
     ctx.font = '10px system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = C.gridText;
-    const kmTot = total / 1e5, stepX = [1, 2, 5, 10, 20, 50].find(v => kmTot / v <= 10) || 100;
-    for (let q = stepX; q < kmTot; q += stepX) { const x = q / kmTot * w; ctx.fillStyle = C.grid; ctx.fillRect(Math.round(x), 0, 1, h); ctx.fillStyle = C.gridText; ctx.fillText(q + ' km', x, 6); }
-    ctx.textAlign = 'right'; ctx.fillText(`${tx('Höhe', 'Height')} ${Math.round(span / 100)} m`, w - 4, h - 10);
+    const kmTot = UN.dist(total / 1e5), stepX = [1, 2, 5, 10, 20, 50].find(v => kmTot / v <= 10) || 100;   // km bzw. mi
+    for (let q = stepX; q < kmTot; q += stepX) { const x = q / kmTot * w; ctx.fillStyle = C.grid; ctx.fillRect(Math.round(x), 0, 1, h); ctx.fillStyle = C.gridText; ctx.fillText(q + ' ' + UN.DIST, x, 6); }
+    ctx.textAlign = 'right'; ctx.fillText(`${tx('Höhe', 'Height')} ${UN.m(span / 100)}`, w - 4, h - 10);
     // Wertungen auf dem geplanten Weg: farbiges Band am unteren Rand
     for (const s of plan.segments || []) {
         ctx.fillStyle = s.kind === 'kom' ? SEG_C.kom : SEG_C.sprint;
@@ -619,8 +612,8 @@ async function listMine() {
     for (const r of mine) {
         const li = document.createElement('li'), t = document.createElement('div'); t.className = 't';
         const b = document.createElement('b'); b.textContent = r.name; b.title = r.name; // sehr lange Namen: ganz beim Zeigen
-        if (r.active) { b.style.color = 'var(--todo)'; b.title = tx('Gerade aktiv', 'Currently active'); }
-        const s = document.createElement('small'); s.textContent = `${worldNames[r.world] || r.world} · ${km(r.distance)} · ${Math.round(r.ascent / 100)} m${r.loop ? tx(' · Runde', ' · loop') : ''}`;
+        if (r.active) { b.style.color = 'var(--acc)'; b.title = tx('Gerade aktiv', 'Currently active'); }
+        const s = document.createElement('small'); s.textContent = `${worldNames[r.world] || r.world} · ${km(r.distance)} · ${UN.m(r.ascent / 100)}${r.loop ? tx(' · Runde', ' · loop') : ''}`;
         t.append(b, s);
         const open = document.createElement('button'); open.type = 'button'; open.textContent = tx('Öffnen', 'Open');
         open.addEventListener('click', () => openOwn(r.id));
@@ -676,7 +669,7 @@ $('importFile').addEventListener('change', async () => {
     const v = r.j.preview;
     const other = v.sport !== PAGE_SPORT ? ' ' + (v.sport === 'run' ? tx('Laufroute: erscheint unter „Meine Routen“ im Laufmodus.', 'Running route: shows under “My routes” in running mode.')
         : tx('Radroute: erscheint unter „Meine Routen“ im Radmodus.', 'Cycling route: shows under “My routes” in cycling mode.')) : '';
-    importBox({title: v.name, text: `${v.worldName} · ${km(v.distance)} · ${Math.round(v.ascent / 100)} m${v.loop ? tx(' · Runde', ' · loop') : ''} – `
+    importBox({title: v.name, text: `${v.worldName} · ${km(v.distance)} · ${UN.m(v.ascent / 100)}${v.loop ? tx(' · Runde', ' · loop') : ''} – `
         + tx('geprüft, die Strecke ist befahrbar.', 'checked, the route can be followed.') + other,
         actions: [[tx('Übernehmen', 'Import'), async () => {
             let s;
@@ -727,7 +720,7 @@ const es = new EventSource('/api/events');
 es.onmessage = ev => {
     const s = JSON.parse(ev.data);
     if (s.theme && s.theme !== document.documentElement.dataset.theme) { applyTheme(s.theme); drawProfile(); }
-    if ((s.sport && s.sport !== PAGE_SPORT) || (s.lang && s.lang !== PAGE_LANG)) {
+    if ((s.sport && s.sport !== PAGE_SPORT) || (s.lang && s.lang !== PAGE_LANG) || (s.units && s.units !== (document.documentElement.dataset.units || 'metric'))) {
         if (dirty && wps.length) msg(tx('Sportart oder Sprache wurde gewechselt – nach dem Speichern die Seite neu laden.', 'Sport or language changed – reload the page after saving.'), 8000);
         else location.reload();
     }

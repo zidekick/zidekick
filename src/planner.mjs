@@ -19,9 +19,9 @@ const UTURN_COST = 300000;  // Wenden zählt wie 3 km Umweg: nur, wenn es anders
 const SAMPLE = 1000;        // Ergebnis alle 10 m
 const START_MAX = 1500000;  // Einstieg über eine Zwift-Route: höchstens 15 km Anfahrt
 
-// Zwifts Weltnummern (Ordner worldN) mit Namen; Crit City nur in Events, daher nicht im Planer
+// Zwifts Weltnummern (Ordner worldN) mit Namen; Crit City hat nur Event-Routen und fehlt darum im Planer
 export const WORLD_NAMES = {1: 'Watopia', 2: 'Richmond', 3: 'London', 4: 'New York', 5: 'Innsbruck', 6: 'Bologna',
-    7: 'Yorkshire', 9: 'Makuri Islands', 10: 'France', 11: 'Paris', 12: 'Red Rock', 13: 'Scotland'};
+    7: 'Yorkshire', 8: 'Crit City', 9: 'Makuri Islands', 10: 'France', 11: 'Paris', 12: 'Red Rock', 13: 'Scotland'};
 
 // --- kleine Vorrangwarteschlange für die Wegsuche ---
 class Heap {

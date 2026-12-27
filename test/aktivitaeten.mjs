@@ -8,7 +8,7 @@ import {checker} from './replay.mjs';
 import {encodeFit} from './fitencode.mjs';
 import {readFit} from '../src/fit.mjs';
 import vm from 'node:vm';
-import {worldAt, overlap, listActivities, activityTotals, assignLaps, ACTIVITY_VERSION} from '../src/activities.mjs';
+import {worldAt, overlap, listActivities, activityTotals, assignLaps, ACTIVITY_VERSION, fitSummary, VIDEO_WORLD} from '../src/activities.mjs';
 import {updateArchive, listRecords} from '../src/archive.mjs';
 
 const {check, abort, report} = checker('Aktivitäten');
@@ -53,6 +53,13 @@ try {
         check(worldAt(-10.8, 165.82) === 9 && worldAt(-21.72, 166.17) === 10 && worldAt(48.87, 2.31) === 11 && worldAt(40.75, -73.98) === 4
             && worldAt(37.54, -77.44) === 2 && worldAt(53.98, -1.56) === 7 && worldAt(56.62, -4.93) === 13, 'Welt: Makuri, France, Paris, New York, Richmond, Yorkshire, Scotland');
         check(worldAt(-33.7, 19.08) === null && worldAt(0, 0) === null && worldAt(null, 5) === null, 'unbekannte Position: null');
+        check(worldAt(38.68, -109.55) === null, 'Moab/Arches ist keine Welt mehr (war eine Zwift-Video-Route, kein „Red Rock“)');
+        const rec = (lat, lon) => [0, 1, 2].map(i => ({t: 1e12 + i * 1000, dist: i * 10, speed: 30, lat, lon}));
+        check(worldAt(-10.385, 165.80) === 8 && fitSummary({records: rec(-10.385, 165.80)}).world === 8, 'Crit City: eigene Welt 8, nicht Zwift Video');
+        check(fitSummary({records: rec(38.68, -109.55)}).world === VIDEO_WORLD && fitSummary({records: rec(-33.7, 19.08)}).world === VIDEO_WORLD,
+            'FIT außerhalb aller Welten: Zwift Video (Arches, Du Toitskloof)');
+        check(fitSummary({records: rec(-11.64, 166.95)}).world === 1 && fitSummary({records: rec(null, null)}).world === null,
+            'FIT in Watopia: 1; ohne Position: unbekannt');
         check(overlap({start: 0, end: 100000}, {start: 50000, end: 300000}) === 0.5 && overlap({start: 0, end: 10}, {start: 20, end: 30}) === 0, 'Überdeckung bezogen auf den kürzeren Zeitraum');
     }
 

@@ -32,12 +32,13 @@ import {WORLD_NAMES, snap, planRoute, zwiftStarts, startSuggestions, OwnRoutes, 
 import {exportRoute, exportFileName, parseRouteFile, uniqueName, MAX_FILE_BYTES} from './routefile.mjs';
 import {routeVersion} from './attempts.mjs';
 import {updateArchive, listRecords, readRecord, ownRoutesWithArchive, archiveState, routeVersions, COURSE_TO_WORLD} from './archive.mjs';
-import {listActivities, activityTotals} from './activities.mjs';
+import {listActivities, activityTotals, VIDEO_WORLD} from './activities.mjs';
 import {LearnedStarts} from './spawns.mjs';
 import {forSport, applyRouteMenu, routeMenuFromGameInfo} from './routes.mjs';
 import {randomUUID} from 'node:crypto';
 import {Pairing} from './pairing.mjs';
-import {launchInBackground, setupLogging, logFileFor} from './background.mjs';
+import {launchInBackground, setupLogging, logFileFor, openBrowser as openControl} from './background.mjs';
+import {choosePort, validPort, readSavedPort, savePort, DEFAULT_PORTS, PORT_MIN, PORT_MAX} from './portwahl.mjs';
 import {standardDataDir, adoptOldData, adoptedFrom, checkOldFolder, mergeOldData, openCommand} from './datadir.mjs';
 import {portalRoute, resetPortal, fixPortalLeadins} from './portal.mjs';
 import {portalNetwork, portalTerrain, portalLand, portalMapRot} from './portalmap.mjs';
@@ -79,13 +80,27 @@ const DATA = path.resolve(DATA_ARG || standardDataDir());
 // nachspielen, gesteuert über POST /api/nachspielen. Ohne Zwift, ohne Anmeldung, ohne Tastendruck.
 const REPLAY_FILE = argVal('--nachspielen', null);
 // Start per Doppelklick: unsichtbar im Hintergrund weiterlaufen (siehe background.mjs)
-const PORT0 = +argVal('--port', process.env.PORT || (args.includes('--laufen') ? 8788 : 8787));
-if (args.includes('--hintergrund')) process.exit(await launchInBackground({script: fileURLToPath(import.meta.url), args, port: PORT0, root: ROOT, dataDir: DATA}));
+// Port: 8787 (Laufen 8788) oder der gemerkte, ist er von einem anderen Programm belegt, der nächste
+// freie (siehe portwahl.mjs). Mit --port genau der angegebene.
+const PORT_KIND = args.includes('--laufen') ? 'run' : 'ride';
+const PORT_ARG = argVal('--port', process.env.PORT || null);
+const portChoice = await choosePort({explicit: PORT_ARG != null && validPort(+PORT_ARG) ? +PORT_ARG : null, kind: PORT_KIND, dataDir: DATA, save: !args.includes('--demo')});
+const PORT0 = portChoice.port;
+// Protokoll nach Sportart benannt, nicht nach dem tatsächlichen Port: So findet man es auch nach einem Wechsel
+const LOG_PORT = portChoice.explicit ? PORT0 : DEFAULT_PORTS[PORT_KIND];
+if (args.includes('--hintergrund')) process.exit(await launchInBackground({script: fileURLToPath(import.meta.url), args, port: PORT0, kind: portChoice.explicit ? null : PORT_KIND, logPort: LOG_PORT, root: ROOT, dataDir: DATA, moved: portChoice.moved ? portChoice.from : null}));
+// Direkt gestartet, aber ZIDEKICK läuft schon auf dem Port: nur dessen Steuerung öffnen
+if (portChoice.running && !args.includes('--im-hintergrund') && !args.includes('--nachspielen')) {
+    console.log(`ZIDEKICK läuft schon (Port ${PORT0}).`);
+    if (!args.includes('--ohne-fenster')) openControl(`http://localhost:${PORT0}/steuerung`);
+    process.exit(0);
+}
 const BACKGROUND = args.includes('--im-hintergrund');
 // Erster Start mit dem festen Ordner: Daten einer älteren Version daneben übernehmen, bevor etwas gelesen wird
 let adopted = null, adoptError = null;
 if (!DATA_ARG) try { adopted = adoptOldData(DATA); } catch (e) { adoptError = e; }
-const logBook = setupLogging(logFileFor(DATA, PORT0));
+const logBook = setupLogging(logFileFor(DATA, LOG_PORT));
+if (portChoice.busy) console.warn(`Port ${PORT0} ist belegt und kein freier Port in der Nähe gefunden.`);
 console.log(`Datenordner: ${DATA}`);
 if (adopted) console.log(`Daten der älteren Version übernommen aus ${adopted.from} (${adopted.copied.length} Dateien).`);
 if (adopted?.failed.length) console.warn(`Nicht übernommen: ${adopted.failed.join(', ')}`);
@@ -96,9 +111,11 @@ const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
 // hud: Werteleiste oben auf der Karte – ein-/ausgeblendet, welche Kacheln (feste Reihenfolge) und der
 // Windschatten-Balken darunter. Gilt für alle Geräte.
 // zwiftData, zwiftInstall: in der Steuerung angegebene Zwift-Ordner (null: selbst suchen, siehe zwiftpaths.mjs)
+// units: Anzeige in metric (km, m, km/h) oder imperial (mi, ft, mph); gespeichert wird immer metrisch
 // olderRides: FTP (W) und Gewicht (kg) für ältere Fahrten ohne eigene Werte (Datenseite), null bis zur Vorbelegung
-const settings = {sport: 'ride', lang: 'de', theme: 'light', hud: null, zwiftData: null, zwiftInstall: null, olderRides: null};
+const settings = {sport: 'ride', lang: 'de', units: 'metric', theme: 'light', hud: null, zwiftData: null, zwiftInstall: null, olderRides: null};
 const THEMES = ['light', 'dark', 'auto'];
+const UNITS = ['metric', 'imperial'];
 const HUD_FIELDS = ['speed', 'power', 'wkg', 'ftp', 'cadence', 'heartrate', 'gear', 'grade', 'climb'];
 const HUD_MAX = 5; // mehr Kacheln passen auf dem Handy nicht lesbar nebeneinander
 const HUD_DEFAULT = {show: true, fields: ['speed', 'power', 'heartrate', 'gear', 'grade'], draft: false};
@@ -125,6 +142,7 @@ let RUN = settings.sport === 'run';
 setRunning(RUN);
 setLang(settings.lang);
 if (!THEMES.includes(settings.theme)) settings.theme = 'light';
+if (!UNITS.includes(settings.units)) settings.units = 'metric';
 settings.hud = cleanHud(settings.hud ?? HUD_DEFAULT);
 const PORT = PORT0;
 // Zwift lässt nur eine begrenzte Zahl Abfragen pro Minute zu: Bei 1 s Abstand sperrt der Server
@@ -312,14 +330,14 @@ async function refreshRouteMenu() {
 // Fahrt-Zustand (Navi-Route, Spur, Automatik, Aussetzer …): siehe ride.mjs
 const ride = new Ride();
 const dataAge = new DataAge(); // Alter von Zwifts Daten ohne PC-Uhr
-let status ={ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, auth: api.loggedIn, riding: false, route: null};
+let status ={ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), units: settings.units, theme: settings.theme, hud: settings.hud, auth: api.loggedIn, riding: false, route: null};
 let pollDelay = POLL_MS;
 let fetchMs = 0; // Dauer der letzten Positionsabfrage
 let errorCount = 0; // fehlgeschlagene Abfragen in Folge
 const clients = new Set();
 
 function publish(patch) {
-    status = {...patch, ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud, segVer, steer: !!steer?.available, steerArrow: !!steer?.arrow,
+    status = {...patch, ts: Date.now(), mode: DEMO ? 'demo' : 'live', sport: settings.sport, lang: getLang(), units: settings.units, theme: settings.theme, hud: settings.hud, segVer, steer: !!steer?.available, steerArrow: !!steer?.arrow,
         zwiftTurns: !DEMO && log ? turnWindow() : null}; // null = unbekannt (Demo)
     const msg = `data: ${JSON.stringify(status)}\n\n`;
     for (const res of clients) res.write(msg);
@@ -421,10 +439,12 @@ function archiveOverview(records = listRecords(DATA), acts = listActivities(DATA
     } else if (e.group === 'zwift' && e.world == null && zw.has(e.name)) e.world = zw.get(e.name);   // Welt der Fahrt geht vor
     const routes = [...byKey.values()].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
         || b.attempts - a.attempts || String(a.name).localeCompare(String(b.name)));
-    // Namen der Welten, die bei eigenen und Zwift-Routen oder Aktivitäten vorkommen (Climb Portal wird nicht gefiltert)
+    // Namen der Welten, die bei Routen (auch Climb Portal: Welt, von der aus er gefahren wurde) oder Aktivitäten
+    // vorkommen; Video-Fahrten unter „Zwift Video“
     const worlds = {};
-    for (const e of routes) if (e.group !== 'portal' && e.world != null) worlds[e.world] = WORLD_NAMES[e.world] ?? null;
-    for (const a of acts) if (a.world != null) worlds[a.world] = WORLD_NAMES[a.world] ?? null;
+    const worldLabel = w => w === VIDEO_WORLD ? 'Zwift Video' : WORLD_NAMES[w] ?? null;
+    for (const e of routes) if (e.world != null) worlds[e.world] = worldLabel(e.world);
+    for (const a of acts) if (a.world != null) worlds[a.world] = worldLabel(a.world);
     return {routes, totals, weeks, worlds};
 }
 // Übersicht der Datenseite: rides = alle Runden kompakt (ohne km, q, Wertungen), Name und Welt wie in der
@@ -737,10 +757,10 @@ function autoSteer(state, route, track, manual, zt, way = null) {
     return {can, avail, onWay, on: auto.on && active, armed: auto.on && can && !active, note: auto.note && Date.now() - auto.noteAt < 12000 ? auto.note : null};
 }
 
-// Rad/Laufen, Sprache und Darstellung umschalten (Kontrollfenster). Beim Sportwechsel gelten andere
-// Routen und Straßen: Navi-Wahl, Angebote und Automatik beginnen neu. Bei Sport und Sprache laden sich
+// Rad/Laufen, Sprache, Einheiten und Darstellung umschalten (Kontrollfenster). Beim Sportwechsel gelten andere
+// Routen und Straßen: Navi-Wahl, Angebote und Automatik beginnen neu. Bei Sport, Sprache und Einheiten laden sich
 // die Seiten danach selbst neu; die Darstellung wechselt die Karte ohne Neuladen.
-function applySettings({sport, lang, theme, hud}) {
+function applySettings({sport, lang, units, theme, hud}) {
     let changed = false;
     if ((sport === 'ride' || sport === 'run') && sport !== settings.sport) {
         settings.sport = sport; sportChosen = true; RUN = sport === 'run'; setRunning(RUN);
@@ -749,6 +769,7 @@ function applySettings({sport, lang, theme, hud}) {
         changed = true;
     }
     if (LANGS.includes(lang) && lang !== settings.lang) { settings.lang = lang; setLang(lang); changed = true; }
+    if (UNITS.includes(units) && units !== settings.units) { settings.units = units; changed = true; }
     if (THEMES.includes(theme) && theme !== settings.theme) { settings.theme = theme; changed = true; }
     if (hud && typeof hud === 'object') {
         const h = cleanHud({...settings.hud, ...hud});
@@ -1047,7 +1068,8 @@ function localize(file) {
     }
     // Wörterbuch der gewählten Sprache (außer Deutsch/Englisch) gleich mitgeben, vor allen Skripten der Seite
     const d = dict(), i18n = Object.keys(d).length ? `<script>window.ZK_DICT=${JSON.stringify(d).replace(/</g, '\\u003c')};</script>` : '';
-    return text.replace('<html lang="de">', `<html lang="${getLang()}" data-sport="${settings.sport}" data-theme="${settings.theme}">`)
+    // ohne „>“ ersetzt, damit weitere Angaben im Tag (class="karte") stehen bleiben
+    return text.replace('<html lang="de"', `<html lang="${getLang()}" data-sport="${settings.sport}" data-units="${settings.units}" data-theme="${settings.theme}"`)
         .replace('<head>', '<head>' + i18n)
         .replaceAll('>ZIDEKICK</', `>${appName(true)}</`);
 }
@@ -1106,7 +1128,7 @@ const handler = async (req, res) => {
         // Lebenszeichen; die Prüfung, ob das Gerät dem Zertifikat vertraut, läuft über PROBE_PORT
         if (p === '/api/ping') {
             res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'});
-            return res.end('{"ok":true}');
+            return res.end(JSON.stringify({ok: true, app: 'zidekick', kind: PORT_KIND}));
         }
         // Zertifikat zum Installieren auf Handy/Tablet (nur das Zertifikat, nie der Schlüssel)
         if (p === '/zertifikat.crt' || p === '/certificate.crt') {
@@ -1260,6 +1282,23 @@ const handler = async (req, res) => {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
             return sendJSON(res, 200, {dir: await pickFolder()});
         }
+        // Port: anzeigen und für den nächsten Start festlegen (null: wieder der Standard). Gilt ab dem Neustart;
+        // Lesezeichen und Kopplungen auf Handy und Tablet hängen am Port (siehe portwahl.mjs).
+        if (p === '/api/port') {
+            if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
+            const info = () => ({port: PORT, default: DEFAULT_PORTS[PORT_KIND], next: portChoice.explicit ? PORT : (readSavedPort(DATA, PORT_KIND) ?? DEFAULT_PORTS[PORT_KIND]), explicit: portChoice.explicit, min: PORT_MIN, max: PORT_MAX});
+            if (req.method !== 'POST') return sendJSON(res, 200, info());
+            if (DEMO) return sendJSON(res, 400, {error: tx('Im Demo-Modus nicht möglich.', 'Not possible in demo mode.')});
+            const want = (await readBody(req)).port;
+            const port = want == null || want === '' ? null : +want;
+            if (port != null && !validPort(port)) return sendJSON(res, 400, {error: tx('Bitte eine Zahl von {min} bis {max} angeben.', 'Please enter a number from {min} to {max}.', {min: PORT_MIN, max: PORT_MAX})});
+            const other = Object.entries(DEFAULT_PORTS).find(([k, v]) => k !== PORT_KIND && v === port);
+            if (other) return sendJSON(res, 400, {error: tx('Port {port} ist für den Laufmodus reserviert.', 'Port {port} is reserved for running mode.', {port})});
+            try { savePort(DATA, PORT_KIND, port == null || port === DEFAULT_PORTS[PORT_KIND] ? null : port); }
+            catch (e) { return sendJSON(res, 500, {error: e.message}); }
+            console.log(`Port für den nächsten Start: ${port ?? DEFAULT_PORTS[PORT_KIND]} (Steuerung).`);
+            return sendJSON(res, 200, {ok: true, ...info()});
+        }
         // Eigene Daten: Speicherort anzeigen, im Dateimanager öffnen, Daten einer älteren Version nachreichen
         if (p.startsWith('/api/datenordner')) {
             if (!isLocal(req)) return sendJSON(res, 403, {error: tx('Nur am Zwift-PC möglich.', 'Only possible on the Zwift PC.')});
@@ -1373,7 +1412,7 @@ const handler = async (req, res) => {
             // Nur Anzeige und Auswahl der Routen; an Zwift wird nichts gesendet. Auch vom Handy aus erlaubt.
             const body = await readBody(req);
             applySettings(body);
-            return sendJSON(res, 200, {ok: true, sport: settings.sport, lang: getLang(), theme: settings.theme, hud: settings.hud});
+            return sendJSON(res, 200, {ok: true, sport: settings.sport, lang: getLang(), units: settings.units, theme: settings.theme, hud: settings.hud});
         }
         const page = p === '/' ? 'index.html' : p === '/steuerung' || p === '/control' ? 'steuerung.html'
             : p === '/planer' || p === '/planner' ? 'planer.html' : p === '/daten' || p === '/data' ? 'daten.html' : p === '/zertifikat' || p === '/certificate' ? 'zertifikat.html' : path.normalize(p).replace(/^([/\\])+/, '');
@@ -1430,7 +1469,7 @@ try {
     https.createServer({cert: probe.cert, key: probe.key}, (req, res) => {
         if (req.url.split('?')[0] !== '/api/ping') { res.writeHead(404); return res.end(); }
         res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'});
-        res.end('{"ok":true}');
+        res.end(JSON.stringify({ok: true, app: 'zidekick', kind: PORT_KIND}));
     }).listen(PROBE_PORT, '0.0.0.0', () => { probeOn = true; })
         .on('error', e => console.warn(`Zertifikatsprüfung nicht verfügbar: ${e.message}`));
 } catch (e) {
@@ -1439,7 +1478,8 @@ try {
 
 server.on('error', e => {
     console.error(e.code === 'EADDRINUSE'
-        ? `Port ${PORT} ist belegt – läuft schon ZIDEKICK oder ein anderes Programm auf diesem Port? (anderer Port: --port <Zahl>)`
+        ? (portChoice.explicit ? `Port ${PORT} ist belegt – läuft schon ZIDEKICK oder ein anderes Programm auf diesem Port? (anderer Port: --port <Zahl>)`
+            : `Port ${PORT} ist belegt – läuft schon ZIDEKICK oder ein anderes Programm auf diesem Port? Bitte ZIDEKICK neu starten.`)
         : `Server-Fehler: ${e.message}`);
     setTimeout(() => process.exit(1), 200);
 });

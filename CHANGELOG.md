@@ -6,11 +6,34 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.9.1
+Vorschlag: 0.10.0
 
+- Einheiten: In der Steuerung oben neben der Sprache schaltet ein Umschalter „km | mi“ zwischen metrisch (km, m, km/h) und imperial
+  (mi, ft, mph, Pace je Meile) um. Das gilt für Karte, Planer, Steuerung und Datenseite auf allen Geräten.
+  Gespeichert und exportiert wird weiter metrisch; Watt, W/kg und FTP bleiben gleich. Die Tabelle der Datenseite
+  bleibt in Kilometer-Abschnitten, weil die Fahrten so aufgezeichnet sind (Werte darin umgerechnet).
+- Datenseite: Fahrten auf Zwift-Video-Routen erscheinen im Weltfilter unter „Zwift Video“. Zwift speichert für sie
+  die echten Koordinaten der Strecke (etwa Arches National Park oder den Du-Toitskloof-Pass); die Welt „Red Rock“
+  beruhte auf genau so einer Fahrt und ist entfernt. Climb-Portal-Anstiege stehen nur noch unter der Welt, von der
+  aus sie gefahren wurden, statt bei jedem Weltfilter. Hat eine Welt nur Fahrten ohne erkannte Route, sagt die
+  Liste, dass sie in der Übersicht stehen. Crit City wird jetzt als eigene Welt erkannt (bisher ohne Welt).
+- Steuerung: Die Sprache wählt man oben über einen Knopf mit Globus und Kürzel („DE“). Er öffnet eine Liste aller
+  Sprachen in ihrer eigenen Schreibweise, bedienbar auch mit den Pfeiltasten. Passt zum Umschalter „km | mi“ daneben.
+- Port: Belegt ein anderes Programm Port 8787 (beim Laufen 8788), startet ZIDEKICK auf dem nächsten freien
+  Port und merkt ihn sich, damit Lesezeichen und gekoppelte Geräte weiter passen. Läuft ZIDEKICK schon, öffnet
+  ein weiterer Start nur dessen Steuerung, statt mit „Port belegt“ abzubrechen. Unter „Erweitert“ zeigt die
+  Steuerung den Port und lässt einen anderen für den nächsten Start festlegen. Mit `--port` bleibt es beim
+  angegebenen Port. Hinweis eines Mac-Testers.
 - Eigene Routen: Der Einstieg mitten in wiederholte Straßenabschnitte rastet zuverlässiger ein.
 - Aktivitäten: FIT-Dateien ohne Startzeit lassen sich anhand der Sitzungsdauer einlesen.
-- Entwicklung: Mac-Testversionen (DMG) lassen sich auf GitHub bauen; solange GitHubs Mac-Rechner ausgebucht sind, versucht es der Bau alle 2 Stunden selbst, bis er einmal geklappt hat.
+- Gestaltung: Karte, Steuerung, Routenplaner und Datenseite teilen sich jetzt Farben und Grundbausteine
+  (`public/basis.css`). Ausgewähltes ist überall orange gefüllt, der Tastatur-Fokus überall blau, Kacheln haben im
+  hellen Modus einen leichten Schatten. Die Datenseite hat größere Schrift und größere Knöpfe zum Antippen; die
+  Kopfzeile des Routenplaners passt jetzt auch auf schmale Handys. Im Dunkelmodus der Karte haben Warnungen, Sprints
+  und Bergwertungen in den Leisten jetzt passende dunkle Farben.
+- Entwicklung: `DESIGN.md` beschreibt Farben, Schrift, Bausteine und Bedienregeln für alle Seiten.
+- Entwicklung: Mac-Testversionen (DMG für Apple Silicon und Intel) werden von Hand auf Codemagic gebaut (`codemagic.yaml`).
+  Der Bau auf GitHub ist wieder entfernt, weil GitHubs Mac-Rechner nie verfügbar waren.
 
 ## 0.9.0 – 2026-12-20
 

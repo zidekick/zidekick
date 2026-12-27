@@ -11,13 +11,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {isZidekick} from './portwahl.mjs';
 
 export const logFileFor = (dataDir, port) => path.join(dataDir, port === 8787 ? 'protokoll.log' : `protokoll-${port}.log`);
 
-const openBrowser = url => {
-    if (process.platform !== 'win32') return;
-    try { spawn('cmd', ['/c', `start "" "${url}"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref(); }
-    catch { /* Adresse steht im Fenster */ }
+export const openBrowser = url => {
+    try {
+        if (process.platform === 'win32') spawn('cmd', ['/c', `start "" "${url}"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref();
+        else if (process.platform === 'darwin') spawn('/usr/bin/open', [url], {detached: true, stdio: 'ignore'}).on('error', () => {}).unref();
+    } catch { /* Adresse steht im Fenster */ }
 };
 
 // Verknüpfungen „ZIDEKICK“ und „ZIDEKICK Run“ mit ZIDEKICK-Icon im Programmordner des Pakets. Eine .cmd
@@ -40,25 +42,23 @@ export function makeShortcuts(root) {
     } catch { return Promise.resolve(false); } // nur Komfort
 }
 
-async function alive(port) {
-    try {
-        const r = await fetch(`http://localhost:${port}/api/status`, {signal: AbortSignal.timeout(1500)});
-        return r.ok;
-    } catch { return false; }
-}
+// Nur ZIDEKICK zählt: Ein anderes Programm auf dem Port darf nicht als „läuft schon“ gelten
+const alive = (port, kind) => isZidekick(port, kind);
 
 // Gibt den Exit-Code zurück: 0 = Navi läuft (Fenster darf zugehen), 1 = Fehler (Fenster bleibt offen)
-export async function launchInBackground({script, args, port, root, dataDir}) {
+// logPort: nach ihm ist das Protokoll benannt (siehe logFileFor); moved: dieser Port war belegt
+export async function launchInBackground({script, args, port, kind = null, logPort = port, root, dataDir, moved = null}) {
     const control = `http://localhost:${port}/steuerung`;
     // Ein eigener Prozess stirbt mit dem Startfenster: darum vor dem Ende abwarten (höchstens 10 s)
     const shortcuts = makeShortcuts(root);
     const done = async code => { if (shortcuts) await Promise.race([shortcuts, new Promise(r => setTimeout(r, 10000))]); return code; };
     const showControl = !args.includes('--ohne-fenster');
-    if (await alive(port)) {
+    if (await alive(port, kind)) {
         console.log(`ZIDEKICK läuft schon (Port ${port}).${showControl ? ' Die Steuerung öffnet sich im Browser.' : ''}`);
         if (showControl) openBrowser(control);
         return done(0);
     }
+    if (moved != null) console.log(`Port ${moved} ist von einem anderen Programm belegt. ZIDEKICK nimmt Port ${port}.`);
     console.log('ZIDEKICK startet … dieses Fenster schließt sich gleich von selbst.');
     const childArgs = [script, ...args.filter(a => a !== '--hintergrund' && a !== '--ohne-fenster'), '--ohne-fenster', '--im-hintergrund'];
     const child = spawn(process.execPath, childArgs, {cwd: root, detached: true, stdio: 'ignore', windowsHide: true});
@@ -67,7 +67,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     for (let waited = 0; waited < 180000; waited += 500) {
         await new Promise(r => setTimeout(r, 500));
         if (exited != null) break;
-        if (await alive(port)) {
+        if (await alive(port, kind)) {
             child.unref();
             console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“.');
             if (showControl) openBrowser(control);
@@ -77,7 +77,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     console.log('');
     console.log(exited != null ? 'ZIDEKICK hat sich beim Start beendet.' : 'ZIDEKICK antwortet nicht.');
     try {
-        const lines = fs.readFileSync(logFileFor(dataDir, port), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
+        const lines = fs.readFileSync(logFileFor(dataDir, logPort), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
         console.log('Letzte Zeilen aus dem Protokoll:');
         for (const l of lines) console.log('  ' + l);
     } catch { /* kein Protokoll */ }

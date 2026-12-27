@@ -6,100 +6,98 @@
 <meta name="theme-color" content="#f1f3f4">
 <title>ZIDEKICK</title>
 <script src="/kopplung.js"></script>
+<script src="/einheiten.js"></script>
 <link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/basis.css">
 <!-- Datenseite: Übersicht aller Fahrten (Startansicht) und je Route der Vergleich der Fahrten (Vorlage: Entwurf B13, Übersicht C1).
      Liest nur /api/daten… (Fahrtenarchiv); an Zwift oder ins Netz geht nichts. -->
 <style>
-  /* Farben hell und dunkel wie die Karte: <html data-theme> (light, dark, auto) setzt der Server aus der Steuerung */
-  :root { color-scheme:light; --bg:#f1f3f4; --panel:#fff; --panel2:#f1f3f4; --line:#dadce0; --text:#202124; --muted:#5f6368; --dim:#80868b;
-          --acc:#f06418; --on:#c4500f; --onbg:rgba(240,100,24,.14); --own:#f06418; --zwift:#1a73e8; --portal:#188038; --none:#bdc1c6;
-          --good:#188038; --bad:#d93025; --warn:#b45309; --focus:#1a73e8; --area:#e8eaed; --spark:#dadce0; --tip:#202124f0; --shadow:0 1px 2px rgba(60,64,67,.08); }
-  html[data-theme="dark"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
-          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
-          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
+  /* Farben, Schatten, Fokus, Gewählt-Stil, .cap: /basis.css (DESIGN.md). Hier nur, was es allein auf der Datenseite
+     gibt. <html data-theme> (light, dark, auto) setzt der Server aus der Steuerung. */
+  :root { color-scheme:light; --dim:#80868b; --on:#c4500f; --onbg:rgba(240,100,24,.14); --own:#f06418; --zwift:#1a73e8; --portal:#188038; --none:#bdc1c6;
+          --area:#e8eaed; --spark:#dadce0; --tip:#202124f0; }
+  html[data-theme="dark"] { --dim:#7d8b99; --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81;
+          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; }
   @media (prefers-color-scheme: dark) {
-    html[data-theme="auto"] { color-scheme:dark; --bg:#1c2733; --panel:#263442; --panel2:#2c3c4d; --line:#3d4e5f; --text:#f1f3f4; --muted:#a9b4bf; --dim:#7d8b99;
-          --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81; --good:#7fd17f; --bad:#ff8a6b; --warn:#f0b36a; --focus:#6ea8fe;
-          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; --shadow:none; }
+    html[data-theme="auto"] { --dim:#7d8b99; --on:#ffb48a; --onbg:rgba(240,100,24,.16); --zwift:#6ea8fe; --portal:#59bf59; --none:#5d6f81;
+          --area:#34475a; --spark:#3d4e5f; --tip:#111a23f0; }
   }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); }
+  body { margin:0; font:16px/1.45 var(--font); color:var(--text); background:var(--bg); }
   button, input { font:inherit; color:inherit; }
   a { color:inherit; }
-  :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
   [hidden] { display:none !important; }
   .num { font-variant-numeric:tabular-nums; }
-  .cap { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px; min-width:0; }
-  .wrap { display:grid; grid-template-columns:260px minmax(0, 1fr); gap:18px; padding:18px; min-height:100vh; }
+  .wrap { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:18px; padding:18px; min-height:100vh; }
   /* Seitenleiste: Übersicht, Weltfilter, Routen je Gruppe */
   .side { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:14px; align-self:start;
           position:sticky; top:18px; max-height:calc(100vh - 36px); overflow:auto; }
-  .side h1 { font-size:13px; letter-spacing:.14em; margin:0 0 14px; text-transform:uppercase; }
+  .side h1 { font-size:.8125rem; letter-spacing:.14em; margin:0 0 14px; text-transform:uppercase; }
   .side h1 b { color:var(--acc); }
-  #side h2 { margin:14px 0 4px; font-size:11px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:600; }
+  #side .noRoutes { margin:12px 4px 4px; font-size:.8125rem; color:var(--muted); }
+  #side h2 { margin:14px 0 4px; font-size:.75rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:650; }   /* wie .cap */
   /* Gruppen zum Auf- und Zuklappen: Kopf als Schaltfläche, Zahl der Routen nur zugeklappt */
   #side h2 .grp { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; padding:2px 4px; border-radius:5px; cursor:pointer; }
   #side h2 .grp:hover { background:var(--panel2); color:var(--text); }
-  #side h2 .grp:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  #side h2 .grp:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
   .grp .arr { display:inline-block; width:10px; transition:transform .15s; }
   .grp[aria-expanded="true"] .arr { transform:rotate(90deg); }
-  .grp .cnt { margin-left:auto; font-weight:600; text-transform:none; letter-spacing:0; }
+  .grp .cnt { margin-left:auto; font-weight:650; text-transform:none; letter-spacing:0; }
   /* Weltfilter über der Liste */
   .worlds { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 4px; }
-  .wbtn { border:1px solid var(--line); border-radius:999px; background:none; color:var(--muted); padding:1px 9px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .wbtn { border:1px solid var(--line); border-radius:999px; background:none; color:var(--muted); padding:4px 12px; min-height:32px; font-size:.8125rem; cursor:pointer; white-space:nowrap; }
   .wbtn:hover { background:var(--panel2); }
-  .wbtn[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
-  .route { padding:6px 10px; border-radius:8px; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
+  .wbtn[aria-pressed="true"] { background:var(--acc); color:#fff; border-color:var(--acc); font-weight:650; }
+  .route { padding:6px 10px; border-radius:8px; font-size:.875rem; display:flex; justify-content:space-between; gap:8px; color:inherit; text-decoration:none; }
   a.route:hover { background:var(--panel2); }
-  .route[aria-current="page"] { background:var(--onbg); color:var(--on); font-weight:600; }
+  .route[aria-current="page"] { background:var(--onbg); color:var(--on); font-weight:650; }
   .route small { color:var(--dim); font-weight:400; white-space:nowrap; }
   .route.gone .nm { color:var(--muted); }
   .route.ovl { justify-content:flex-start; }
-  .tag { font-size:11px; font-weight:400; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:6px; white-space:nowrap; }
+  .tag { font-size:.75rem; font-weight:400; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:0 6px; margin-left:6px; white-space:nowrap; }
   /* Hauptbereich */
   .main { display:flex; flex-direction:column; gap:18px; min-width:0; }
   .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px 16px; flex-wrap:wrap; }
-  .top h2 { margin:0; font-size:13px; letter-spacing:.14em; text-transform:uppercase; }
+  .top h2 { margin:0; font-size:.8125rem; letter-spacing:.14em; text-transform:uppercase; }
   .top h2 b { color:var(--acc); }
-  .top .status { color:var(--muted); font-size:13px; }
+  .top .status { color:var(--muted); font-size:.8125rem; }
   .msg { color:var(--muted); padding:30px 4px; }
   .msg.err { color:var(--bad); }
-  .q { color:var(--dim); font-size:12px; margin:0 0 10px; }
+  .q { color:var(--dim); font-size:.75rem; margin:0 0 10px; }
   /* Übersicht */
   #ov { display:flex; flex-direction:column; gap:18px; }
   .orow { display:grid; gap:18px; }
   .r1 { grid-template-columns:1.5fr 1fr; }
   .r3 { grid-template-columns:1.4fr 1fr; }
   .r4 { grid-template-columns:1fr 1fr; }
-  .hero .big { font-size:54px; font-weight:800; line-height:1; margin:10px 0 4px; letter-spacing:-.02em; }
-  .hero .big span, .week .big span { font-size:22px; font-weight:600; color:var(--muted); margin-left:4px; }
+  .hero .big { font-size:3.375rem; font-weight:800; line-height:1; margin:10px 0 4px; letter-spacing:-.02em; }
+  .hero .big span, .week .big span { font-size:1.375rem; font-weight:650; color:var(--muted); margin-left:4px; }
   .hero .sub { display:flex; flex-wrap:wrap; gap:12px 34px; margin-top:16px; }
-  .hero .sub b { display:block; font-size:24px; font-weight:700; }
-  .hero .sub b small { font-size:15px; font-weight:600; color:var(--muted); }
+  .hero .sub b { display:block; font-size:1.5rem; font-weight:700; }
+  .hero .sub b small { font-size:.9375rem; font-weight:650; color:var(--muted); }
   .hero .sub > div > small { color:var(--muted); }
   .accent { color:var(--acc); }
-  .week .big { font-size:44px; font-weight:800; line-height:1; margin:10px 0 2px; }
-  .week .big span { font-size:18px; }
-  .delta { font-size:12px; color:var(--muted); min-height:1.4em; }
-  .delta b { color:var(--good); } .delta b.neg { color:var(--bad); }
+  .week .big { font-size:2.75rem; font-weight:800; line-height:1; margin:10px 0 2px; }
+  .week .big span { font-size:1.125rem; }
+  .delta { font-size:.75rem; color:var(--muted); min-height:1.4em; }
+  .delta b { color:var(--ok); } .delta b.neg { color:var(--bad); }
   #wSpark { display:block; margin-top:8px; }
   #wSpark .bar { fill:var(--spark); } #wSpark .bar.cur { fill:var(--acc); }
   #wSpark line { stroke:var(--dim); }
-  #wSpark text { font-size:10px; fill:var(--muted); font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--panel); stroke-width:3px; stroke-linejoin:round; }
-  #wSpark text.cur { fill:var(--on); font-weight:700; } #wSpark text.avg { font-size:11px; fill:var(--text); }
+  #wSpark text { font-size:.75rem; fill:var(--muted); font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--panel); stroke-width:3px; stroke-linejoin:round; }
+  #wSpark text.cur { fill:var(--on); font-weight:700; } #wSpark text.avg { font-size:.75rem; fill:var(--text); }
   .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
   .bests { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; }
   .best { display:block; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; text-decoration:none; color:inherit; min-width:0; }
   .best:hover { border-color:var(--acc); }
-  .best b { display:block; font-size:28px; font-weight:800; margin:6px 0 0; line-height:1.1; }
-  .best b span { font-size:14px; color:var(--muted); font-weight:600; margin-left:3px; }
-  .best .wkg { color:var(--acc); font-weight:600; font-size:13px; }
-  .best .src { display:block; color:var(--dim); font-size:12px; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .best b { display:block; font-size:1.75rem; font-weight:800; margin:6px 0 0; line-height:1.1; }
+  .best b span { font-size:.875rem; color:var(--muted); font-weight:650; margin-left:3px; }
+  .best .wkg { color:var(--acc); font-weight:650; font-size:.8125rem; }
+  .best .src { display:block; color:var(--dim); font-size:.75rem; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .seg { display:flex; gap:2px; }
-  .seg button { background:none; border:1px solid var(--line); color:var(--muted); padding:2px 10px; font-size:12px; border-radius:6px; cursor:pointer; }
-  .seg button[aria-pressed="true"] { background:var(--text); color:var(--bg); border-color:var(--text); }
-  .olegend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .seg button { background:none; border:1px solid var(--line); color:var(--muted); padding:4px 12px; min-height:32px; font-size:.8125rem; border-radius:6px; cursor:pointer; }
+  .olegend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:.75rem; color:var(--muted); margin-bottom:6px; }
   .olegend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
   .g-own { background:var(--own); } .g-zwift { background:var(--zwift); } .g-portal { background:var(--portal); } .g-none { background:var(--none); }
   #weeks { display:block; }
@@ -107,9 +105,9 @@
   #weeks .bar-own { fill:var(--own); } #weeks .bar-zwift { fill:var(--zwift); } #weeks .bar-portal { fill:var(--portal); } #weeks .bar-none { fill:var(--none); }
   /* abgebrochene Runden: Gruppenfarbe heller und schraffiert (Muster in drawWeeks) */
   .olegend i.g-ab { background:repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4.5px); box-shadow:inset 0 0 0 1px var(--muted); }
-  svg text { font-size:11px; fill:var(--muted); }
+  svg text { font-size:.75rem; fill:var(--muted); }
   .zbar { display:flex; height:26px; border-radius:7px; overflow:hidden; margin:8px 0 14px; background:var(--panel2); }
-  .ozrow { display:grid; grid-template-columns:minmax(90px, auto) 1fr auto 44px; align-items:center; gap:10px; padding:4px 0; font-size:13px; }
+  .ozrow { display:grid; grid-template-columns:minmax(90px, auto) 1fr auto 44px; align-items:center; gap:10px; padding:4px 0; font-size:.8125rem; }
   .ozrow .tr { height:8px; background:var(--panel2); border-radius:4px; overflow:hidden; }
   .ozrow .tr i { display:block; height:100%; border-radius:4px; }
   .ozrow .h { text-align:right; white-space:nowrap; } .ozrow .p { text-align:right; color:var(--muted); }
@@ -124,8 +122,8 @@
   .gdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; }
   /* Routenansicht: kompakt, gleiche Farben und Karte wie die Übersicht */
   .title { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
-  .title h2 { margin:0 8px 0 0; font-size:18px; flex-basis:100%; }
-  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:13px; background:var(--panel); white-space:nowrap; }
+  .title h2 { margin:0 8px 0 0; font-size:1.125rem; flex-basis:100%; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.8125rem; background:var(--panel); white-space:nowrap; }
   button.chip { cursor:pointer; }
   button.chip:hover { border-color:var(--dim); background:var(--panel2); }
   /* Fahrtauswahl: Liste mit fester Höhe (scrollt), sortierbar nach Datum oder Tempo */
@@ -136,20 +134,20 @@
   .rideChips .chip .tm { color:var(--muted); font-variant-numeric:tabular-nums; }
   .rideChips .chip button { font:inherit; border:0; background:none; color:var(--muted); cursor:pointer; padding:0 5px; border-radius:50%; line-height:1.3; }
   .rideChips .chip button:hover { background:var(--panel2); color:var(--text); }
-  .rideChips .add { font:inherit; font-size:13px; border:1px dashed var(--dim); border-radius:999px; padding:3px 12px; background:none; color:var(--text); cursor:pointer; }
+  .rideChips .add { font:inherit; font-size:.8125rem; border:1px dashed var(--dim); border-radius:999px; padding:3px 12px; background:none; color:var(--text); cursor:pointer; }
   .rideChips .add:hover, .rideChips .add[aria-expanded="true"] { background:var(--panel2); }
   .ridePop { position:absolute; z-index:20; left:0; right:0; top:calc(100% + 4px); background:var(--panel); border:1px solid var(--line); border-radius:10px;
     box-shadow:0 8px 24px rgba(0,0,0,.18); }
-  .rideFoot { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
-  .rideFoot button { font:inherit; background:var(--text); color:var(--panel); border:0; border-radius:6px; padding:4px 12px; cursor:pointer; }
-  .rideHead { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .rideFoot { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); font-size:.75rem; color:var(--muted); }
+  .rideFoot button { font:inherit; background:var(--acc); color:#fff; font-weight:650; border:0; border-radius:9px; padding:6px 14px; min-height:32px; cursor:pointer; }   /* Hauptknopf */
+  .rideHead { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line); font-size:.75rem; color:var(--muted); }
   .rideHead select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:1px 4px; margin-left:4px; }
   #rides { max-height:min(340px, 55vh); overflow:auto; }
-  button.ride { display:grid; grid-template-columns:14px 1fr auto auto; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:13px;
+  button.ride { display:grid; grid-template-columns:14px 1fr auto auto; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:.8125rem;
     color:var(--text); background:none; border:0; border-top:1px solid var(--line); padding:5px 10px; cursor:pointer; }
   button.ride:first-child { border-top:0; }
   button.ride:hover { background:var(--panel2); }
-  button.ride[aria-pressed="true"] { background:color-mix(in srgb, var(--panel2) 70%, transparent); font-weight:600; }
+  button.ride[aria-pressed="true"] { background:color-mix(in srgb, var(--panel2) 70%, transparent); font-weight:650; }
   button.ride .dot { box-sizing:border-box; }
   button.ride[aria-pressed="false"] .dot { background:none !important; border:2px solid var(--dim); }
   button.ride .n small { color:var(--muted); font-weight:400; margin-left:6px; }
@@ -158,17 +156,18 @@
   button.ride.other { color:var(--muted); }
   button.ride.other .dot { border-style:dashed; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
-  .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .ftpRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:.75rem; color:var(--muted); margin-bottom:6px; }
   .ftpRow form { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
   .ftpRow input { width:62px; padding:1px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
-  .ftpRow button.small { padding:1px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; font-size:12px; }
+  .ftpRow button.small { padding:4px 10px; min-height:32px; border:1px solid var(--line); border-radius:6px; background:var(--panel); cursor:pointer; font-size:.75rem; }
   .ftpRow button.small:hover { background:var(--panel2); }
   .ftpRow form[hidden], .ftpRow button[hidden] { display:none; }
-  .ftpRow button.edit { border:0; background:none; padding:0 2px; cursor:pointer; color:var(--muted); font-size:12px; text-decoration:underline; }
+  .ftpRow button.edit { border:0; background:none; padding:0 2px; cursor:pointer; color:var(--muted); font-size:.75rem; text-decoration:underline; }
   .ftpRow button.edit:hover { color:var(--text); }
-  .info { border:0; background:none; padding:0 3px; cursor:pointer; color:var(--muted); font-size:14px; line-height:1; border-radius:50%; }
+  .info { position:relative; border:0; background:none; padding:0 3px; cursor:pointer; color:var(--muted); font-size:.875rem; line-height:1; border-radius:50%; }
+  .info::after { content:''; position:absolute; inset:-9px; }   /* größere Trefferfläche, ohne das Layout zu verschieben */
   .info:hover, .info[aria-expanded="true"] { color:var(--text); }
-  .pop { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--text); margin:4px 0 8px; max-width:780px; }
+  .pop { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:.75rem; color:var(--text); margin:4px 0 8px; max-width:780px; }
   .pop p { margin:0 0 4px; } .pop p:last-child { margin:0; }
   #olderMsg.err { color:var(--bad); }
   /* Werte im Strava-Stil, ohne Kacheln */
@@ -177,41 +176,42 @@
   .statmain { flex:1 1 640px; min-width:0; }
   .row1, .row2 { display:flex; flex-wrap:wrap; gap:6px 24px; }
   .row2 { margin-top:10px; padding:8px 12px; background:var(--panel2); border-radius:8px; gap:6px 24px; }
-  .st .v { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
-  .st .v u { text-decoration:none; font-size:13px; font-weight:600; }
-  .st .l { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .st .v { font-size:1.625rem; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
+  .st .v u { text-decoration:none; font-size:.8125rem; font-weight:650; }
+  .st .l { color:var(--muted); font-size:.75rem; white-space:nowrap; }
   .st .l em { font-style:normal; color:var(--dim); }
-  .st .warn { color:var(--warn); font-size:11px; white-space:nowrap; cursor:help; }
-  .partnote { color:var(--warn); font-size:12px; margin:0 0 6px; }
-  .st .c { font-size:12px; white-space:nowrap; line-height:1.35; }
+  .st .warn { color:var(--warn); font-size:.75rem; white-space:nowrap; cursor:help; }
+  .partnote { color:var(--warn); font-size:.75rem; margin:0 0 6px; }
+  .st .c { font-size:.75rem; white-space:nowrap; line-height:1.35; }
   .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .row2 .st .v { font-size:18px; }
+  .row2 .st .v { font-size:1.125rem; }
   .row2 .sep { width:1px; background:var(--line); align-self:stretch; }
-  .st .v.none { font-size:13px; color:var(--muted); line-height:2.2; font-weight:400; }
+  .st .v.none { font-size:.8125rem; color:var(--muted); line-height:2.2; font-weight:400; }
   .row2 .st .v.none { line-height:1.7; }
   /* Zonen: Ringe und Legende */
   .zonesbox { flex:0 0 auto; padding:4px 6px; display:flex; gap:10px; align-items:center; }
   .rings { display:flex; gap:6px; }
-  .ring { text-align:center; font-size:11px; color:var(--muted); line-height:1.1; }
+  .ring { text-align:center; font-size:.75rem; color:var(--muted); line-height:1.1; }
   .ring svg { display:block; }
   .ring .empty { stroke:var(--line); }
-  .legend { font-size:12px; display:grid; grid-template-columns:repeat(2, auto); gap:2px 6px; }
+  .legend { font-size:.75rem; display:grid; grid-template-columns:repeat(2, auto); gap:2px 6px; }
   .zrow { display:grid; grid-template-columns:3.6em repeat(var(--n, 1), 2.7em); align-items:center; text-align:right; border:0; background:none; padding:1px 4px; border-radius:5px; cursor:pointer; white-space:nowrap; }
   .zrow > span:first-child { text-align:left; }
   .zrow:hover, .zrow.hi { background:var(--panel2); }
   .zrow[aria-pressed="true"] { font-weight:700; background:var(--panel2); }
-  .zrow b { font-weight:600; }
+  .zrow b { font-weight:650; }
   .sw { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:-1px; }
   /* Profil und Tabelle */
   .grid2 { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:16px; align-items:start; }
   .tabs { display:flex; gap:4px; margin:0 0 6px; flex-wrap:wrap; }
-  .tab { padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font-size:13px; cursor:pointer; }
+  .tab { padding:5px 12px; min-height:32px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font-size:.8125rem; cursor:pointer; }
   .tab:hover { background:var(--panel2); }
-  .tab[aria-pressed="true"] { background:var(--panel2); border-color:var(--text); font-weight:600; }
-  .tab.lead { background:var(--text); color:var(--bg); border-color:var(--text); }
+  /* Hauptwert im Gewählt-Stil, zusätzlich eingeblendete Werte mit orangem Rahmen */
+  .tab[aria-pressed="true"] { border-color:var(--acc); font-weight:650; }
+  .tab.lead { background:var(--acc); color:#fff; border-color:var(--acc); }
   .tab .dash { margin-right:5px; vertical-align:middle; }
-  .mlegend { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:12px; color:var(--muted); margin:6px 2px 0; }
-  .mlegend span { white-space:nowrap; } .mlegend b { color:var(--text); font-weight:600; }
+  .mlegend { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:.75rem; color:var(--muted); margin:6px 2px 0; }
+  .mlegend span { white-space:nowrap; } .mlegend b { color:var(--text); font-weight:650; }
   .mlegend .dash { margin-right:5px; vertical-align:middle; color:var(--text); }
   #big #tip .dash { display:inline-block; border:0; border-radius:0; background:none; margin-right:3px; vertical-align:middle; }
   .tab[aria-disabled="true"] { opacity:.45; cursor:default; background:var(--panel); }
@@ -220,16 +220,16 @@
   #big .area { fill:var(--area); }
   #big .band { fill:var(--dim); }
   #big #cross { stroke:var(--text); }
-  #tip { position:absolute; pointer-events:none; background:var(--tip); color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; display:none; white-space:nowrap; z-index:2; border:1px solid var(--line); }
-  .note { color:var(--muted); font-size:12px; margin:6px 0 0; }
+  #tip { position:absolute; pointer-events:none; background:var(--tip); color:#fff; font-size:.75rem; padding:6px 8px; border-radius:6px; display:none; white-space:nowrap; z-index:2; border:1px solid var(--line); }
+  .note { color:var(--muted); font-size:.75rem; margin:6px 0 0; }
   table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
   th, td { padding:4px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:600; font-size:12px; vertical-align:bottom; }
-  th small { display:block; font-weight:400; font-size:11px; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:650; font-size:.75rem; vertical-align:bottom; }
+  th small { display:block; font-weight:400; font-size:.75rem; }
   td:first-child, th:first-child { text-align:left; }
-  th.sel, td.sel { background:var(--panel2); font-weight:600; }
+  th.sel, td.sel { background:var(--panel2); font-weight:650; }
   tr.hl td { background:var(--onbg); }
-  td small { font-size:11px; }
+  td small { font-size:.75rem; }
   .tablebox { max-height:520px; overflow:auto; position:relative; border:1px solid var(--line); border-radius:10px; }
   /* Kopf der Kilometertabelle: zwei Zeilen (Wert, darunter je Fahrt), als Ganzes oben festgehalten */
   #table thead { position:sticky; top:0; z-index:1; }
@@ -237,12 +237,13 @@
   #table th.grp { text-align:center; color:var(--text); border-left:1px solid var(--line); }
   #table th.grp small { display:inline; margin-left:3px; color:var(--muted); }
   #table .g0 { border-left:1px solid var(--line); }
-  .faster { color:var(--good); } .slower { color:var(--bad); }
+  .faster { color:var(--ok); } .slower { color:var(--bad); }
   .segs { margin-top:12px; }
-  .segs h3 { font-size:13px; margin:0 0 4px; }
+  .segs h3 { font-size:.8125rem; margin:0 0 4px; }
   .segs table { border:1px solid var(--line); border-radius:8px; }
   .segs th { position:static; }
-  .segs small.from { display:block; color:var(--muted); font-size:11px; }
+  .segs small.from { display:block; color:var(--muted); font-size:.75rem; }
+  @media (pointer: coarse) { .wbtn, .seg button, .tab, .ftpRow button.small { min-height:44px; } }
   @media (max-width: 1350px) {
     .grid2 { grid-template-columns:1fr; }
     .tablebox { max-height:420px; }
@@ -256,7 +257,7 @@
   }
   @media (max-width: 760px) {
     .bests { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-    .hero .big { font-size:42px; }
+    .hero .big { font-size:2.625rem; }
   }
 </style>
 </head>
@@ -295,7 +296,7 @@
         <section class="card">
           <div class="head"><h3 class="cap" style="margin:0" data-t="Je Woche|Per week">Je Woche</h3>
             <div class="seg" id="wMode" role="group" data-tt="Wert je Woche|Value per week">
-              <button type="button" data-m="d" aria-pressed="true">km</button><button type="button" data-m="t" aria-pressed="false" data-t="Stunden|Hours">Stunden</button><button type="button" data-m="a" aria-pressed="false" data-t="Höhenmeter|Elevation">Höhenmeter</button></div></div>
+              <button type="button" data-m="d" aria-pressed="true" id="wModeD">km</button><button type="button" data-m="t" aria-pressed="false" data-t="Stunden|Hours">Stunden</button><button type="button" data-m="a" aria-pressed="false" data-t="Höhenmeter|Elevation">Höhenmeter</button></div></div>
           <p class="q" data-t="Wie viel fahre ich – und wo?|How much do I ride – and where?">Wie viel fahre ich – und wo?</p>
           <div class="olegend" id="wLegend"></div>
           <svg id="weeks" width="100%" viewBox="0 0 640 230" role="img"></svg>
@@ -399,6 +400,10 @@ $('table').setAttribute('aria-label', tx('Werte je Kilometer', 'Values per kilom
 
 // --- Zahlen, Daten, Zonen ---
 const NB = ' '; // geschütztes Leerzeichen zwischen Zahl und Einheit
+// Einheiten wie in der Steuerung eingestellt (einheiten.js). Die Daten bleiben metrisch (m, km/h), umgerechnet wird
+// nur beim Anzeigen; die Tabelle bleibt in Kilometer-Abschnitten, weil die Fahrten so aufgezeichnet sind.
+const UN = window.zkUnits, DU = UN.DIST, dU = m => UN.dist(m / 1000);   // dU: Meter → km bzw. mi
+document.getElementById('wModeD').textContent = DU;   // Knopf „km“ der Wochenbalken
 const nf0 = new Intl.NumberFormat(LOC, {maximumFractionDigits: 0});
 const nf1 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1});
 const nf2 = new Intl.NumberFormat(LOC, {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -414,7 +419,7 @@ const ZONES = [[60, '#7f7f7f', tx('Z1 Erholung', 'Z1 Recovery')], [76, '#338cff'
     [105, '#ffcc3f', tx('Z4 Schwelle', 'Z4 Threshold')], [119, '#ff6639', tx('Z5 VO2max', 'Z5 VO2max')], [Infinity, '#ff3434', tx('Z6 Anaerob', 'Z6 Anaerobic')]];
 const zoneIx = (w, ftp) => ZONES.findIndex(([lim]) => w / ftp * 100 < lim);
 // Wert im Profil: Bezeichnung, Einheit, Format
-const METRICS = {v: [tx('Tempo', 'Speed'), 'km/h', nf1], w: [tx('Watt', 'Power'), 'W', nf0], h: [tx('Puls', 'Heart rate'), 'bpm', nf0],
+const METRICS = {v: [tx('Tempo', 'Speed'), UN.SPEED, nf1], w: [tx('Watt', 'Power'), 'W', nf0], h: [tx('Puls', 'Heart rate'), 'bpm', nf0],
     c: [tx('Kadenz', 'Cadence'), RPM, nf0], g: [tx('Gang', 'Gear'), '', nf0]};
 // Darstellung hell/dunkel wie die Karte (in der Steuerung gewählt, vom Server in <html data-theme> eingetragen);
 // das CSS färbt die Seite, hier nur die Statusleiste des Handys und die Farben der Fahrten
@@ -472,7 +477,7 @@ function pickSel(ids) {
 const dayKey = R => { const d = new Date(R.start); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
 // Fehlt ein Wert über die ganze Fahrt (kein Pulsgurt, kein Leistungsmesser), ist das „keine Daten“; 0 W ist ein echter Wert
 const hasK = (R, k) => !!R && (k === 'g' ? R.km.some(e => e.g != null) : R.avg?.[k] != null);
-const kmVal = (R, k, i) => (hasK(R, k) ? R.km[i]?.[k] ?? null : null);
+const kmVal = (R, k, i) => { const v = hasK(R, k) ? R.km[i]?.[k] ?? null : null; return v != null && k === 'v' ? UN.speed(v) : v; };
 const num = (R, k, i) => { const v = kmVal(R, k, i); return v == null ? '–' : METRICS[k][2].format(v); };
 const wkg = (R, w) => (R?.kg > 0 && w != null ? nf1.format(w / R.kg) + NB + 'W/kg' : '');
 const main = () => byId(sel[0]);
@@ -568,19 +573,21 @@ function drawSide() {
         const cr = d.routes.find(r => r.routeKey === cur), g = cr?.group;
         if (g) { curOpened = true; if (closedGroups.delete(g)) lsSet(LS_CLOSED, [...closedGroups]); }
         // gemerkter Weltfilter blendet die geöffnete Route aus: Filter auf „Alle“
-        if (cr && g !== 'portal' && worldSel != null && cr.world !== worldSel) { worldSel = null; lsSet(LS_WORLD, null); }
+        if (cr && worldSel != null && cr.world !== worldSel) { worldSel = null; lsSet(LS_WORLD, null); }
     }
-    // Weltfilter für eigene und Zwift-Routen (Climb Portal nicht): nur, wenn mehr als eine Welt vorkommt
+    // Weltfilter (Climb Portal unter der Welt, von der aus er gefahren wurde): nur, wenn mehr als eine Welt vorkommt
     const worlds = worldList(), wf = activeWorld();
     let h = '';
     if (worlds.length > 1) {
         h += `<div class="worlds" role="group" aria-label="${esc(tx('Welt', 'World'))}">` + [null, ...worlds].map(w =>
             `<button type="button" class="wbtn" data-w="${w ?? ''}" aria-pressed="${w === wf}">${esc(w == null ? tx('Alle', 'All') : worldName(w))}</button>`).join('') + '</div>';
     }
+    let shown = 0;
     for (const [g, title] of groups) {
         // gelöschte eigene Routen am Ende ihrer Gruppe; ohne Route in der gewählten Welt fällt die Gruppe weg
-        const list = d.routes.filter(r => r.group === g && (g === 'portal' || wf == null || r.world === wf)).sort((a, b) => a.deleted - b.deleted);
+        const list = d.routes.filter(r => r.group === g && (wf == null || r.world === wf)).sort((a, b) => a.deleted - b.deleted);
         if (!list.length) continue;
+        shown++;
         const open = !closedGroups.has(g);
         h += `<h2><button type="button" class="grp" data-g="${g}" aria-expanded="${open}" aria-controls="grp-${g}"><span class="arr" aria-hidden="true">▸</span>${esc(title)}`
             + `<span class="cnt"${open ? ' hidden' : ''} title="${esc(tx('{n} Routen', '{n} routes', {n: list.length}))}">${nf0.format(list.length)}</span></button></h2><div id="grp-${g}"${open ? '' : ' hidden'}>`;
@@ -594,6 +601,8 @@ function drawSide() {
         }
         h += '</div>';
     }
+    // Welt nur mit Fahrten ohne erkannte Route (z. B. Zwift Video): sagen, wo sie stehen
+    if (wf != null && !shown) h += `<p class="noRoutes">${esc(tx('Hier gibt es keine erkannten Routen. Die Fahrten stehen in der Übersicht.', 'No recognised routes here. The rides are in the overview.'))}</p>`;
     $('side').innerHTML = h;
     // Eintrag „Übersicht“: aktiv, solange keine Route gewählt ist
     const ov = !route && !readUrl().route;
@@ -800,12 +809,12 @@ function drawRides() {
     $('rides').innerHTML = rows.map(R => {
         const when = dfLong.format(new Date(R.start));
         const name = esc(day(R) + (R.laps > 1 ? ' ' + tx('R{n}', 'L{n}', {n: R.lap}) : ''));
-        const kmh = R.time > 0 ? nf1.format(speed(R) * 3.6) + NB + 'km/h' : '–';
+        const kmh = R.time > 0 ? nf1.format(UN.speed(speed(R) * 3.6)) + NB + UN.SPEED : '–';
         const cells = n => `<span class="n">${name}${n ? `<small>${esc(n)}</small>` : ''}</span><span class="v tm">${esc(fmt(R.time))}</span><span class="v">${esc(kmh)}</span>`;
         if (!comparable(R)) {
             // andere Version: nicht mit den gezeigten vergleichbar, ein Klick zeigt sie allein
             const t = isOld(R)
-                ? tx('Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.', 'Earlier version of the route ({km}): not comparable with the current one. Click to show this ride.', {km: nf1.format(R.dist / 1000) + NB + 'km'})
+                ? tx('Frühere Version der Route ({km}): nicht mit der aktuellen vergleichbar. Klick zeigt diese Fahrt.', 'Earlier version of the route ({km}): not comparable with the current one. Click to show this ride.', {km: nf1.format(dU(R.dist)) + NB + DU})
                 : tx('Aktuelle Version der Route: Klick zeigt wieder ihre Fahrten.', 'Current version of the route: click to show its rides again.');
             return `<button type="button" class="ride other" data-id="${esc(R.id)}" aria-pressed="false" title="${esc(when + ' – ' + t)}"><span class="dot" style="background:${GREY}"></span>${cells(isOld(R) ? tx('frühere Version', 'earlier version') : '')}</button>`;
         }
@@ -931,8 +940,8 @@ function statHtml(kpis, sepAt) {
 function kpiMain(R) {
     return [
         {l: tx('Zeit', 'Time'), v: fmt(R.time), u: '', ...(R.partial ? {warn: partialHint(R), warnTag: fromLabel(R.partial), warnShort: tx('{p}, Start fehlt', '{p}, start missing', {p: fromLabel(R.partial)})} : {})},
-        {l: tx('Höhenmeter', 'Elevation'), v: R.ascent == null ? null : nf0.format(R.ascent), u: 'm'},
-        {l: tx('Ø Tempo', 'Avg speed'), v: hasK(R, 'v') ? nf1.format(R.avg.v) : null, u: 'km/h'},
+        {l: tx('Höhenmeter', 'Elevation'), v: R.ascent == null ? null : nf0.format(UN.elev(R.ascent)), u: UN.ELEV},
+        {l: tx('Ø Tempo', 'Avg speed'), v: hasK(R, 'v') ? nf1.format(UN.speed(R.avg.v)) : null, u: UN.SPEED},
         {l: tx('Ø Watt', 'Avg power'), v: hasK(R, 'w') ? nf0.format(R.avg.w) : null, u: 'W', x: hasK(R, 'w') ? wkg(R, R.avg.w) : '', none: tx('keine Leistungsdaten', 'no power data')},
         {l: tx('Ø Puls', 'Avg heart rate'), v: hasK(R, 'h') ? nf0.format(R.avg.h) : null, u: 'bpm', none: tx('kein Puls aufgezeichnet', 'no heart rate recorded')},
         {l: tx('Ø Kadenz', 'Avg cadence'), v: hasK(R, 'c') ? nf0.format(R.avg.c) : null, u: RPM, none: tx('keine Kadenz aufgezeichnet', 'no cadence recorded')},
@@ -946,7 +955,7 @@ function kpiSecond(R) {
         {l: 'IF', v: w && st.if != null ? nf2.format(st.if) : null, u: '', none: w ? tx('FTP fehlt', 'FTP missing') : noW},
         {l: tx('Max. Watt', 'Max power'), v: wv(st.maxW), u: 'W', x: w ? wkg(R, st.maxW) : '', none: noW},
         {l: tx('Max. Puls', 'Max heart rate'), v: hasK(R, 'h') && st.maxH != null ? nf0.format(st.maxH) : null, u: 'bpm', none: tx('kein Puls aufgezeichnet', 'no heart rate recorded')},
-        {l: tx('Höchsttempo', 'Top speed'), v: hasK(R, 'v') && st.maxV != null ? nf1.format(st.maxV) : null, u: 'km/h'},
+        {l: tx('Höchsttempo', 'Top speed'), v: hasK(R, 'v') && st.maxV != null ? nf1.format(UN.speed(st.maxV)) : null, u: UN.SPEED},
         ...[['5s', '5 s'], ['1min', '1 min'], ['5min', '5 min'], ['20min', '20 min']].map(([k, t]) =>
             ({l: tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)}), v: wv(st.best?.[k]), u: 'W', x: w ? wkg(R, st.best?.[k]) : '',
                 none: w ? tx('Fahrt zu kurz', 'ride too short') : noW})),
@@ -1141,8 +1150,9 @@ function drawBig() {
     }
     if (!legend.some(e => e.lo != null)) s += `<text x="${PAD + 4}" y="34">${esc(tx('Für die gewählten Fahrten gibt es keine Daten zu: {w}', 'There is no data for the selected rides: {w}', {w: mets.map(k => METRICS[k][0]).join(', ')}))}</text>`;
     drawLegend(legend);
-    const stepKm = dmax > 60000 ? 10 : dmax > 20000 ? 5 : dmax > 6000 ? 2 : 1;
-    for (let m = 0; m <= dmax + 1; m += stepKm * 1000) s += `<text x="${X(m)}" y="${H - 6}" text-anchor="middle">${nf0.format(m / 1000)}${NB}km</text>`;
+    // Achse in km bzw. mi
+    const len = dU(dmax), stepU = len > 60 ? 10 : len > 20 ? 5 : len > 6 ? 2 : 1;
+    for (let q = 0; UN.toKm(q) * 1000 <= dmax + 1; q += stepU) s += `<text x="${X(UN.toKm(q) * 1000)}" y="${H - 6}" text-anchor="middle">${nf0.format(q)}${NB}${DU}</text>`;
     s += `<line id="cross" x1="0" x2="0" y1="10" y2="${H - 20}" stroke-width="1" opacity="0"/></svg>`;
     const big = $('big'), tip = $('tip');
     big.innerHTML = s;
@@ -1301,17 +1311,17 @@ function drawOverview() {
     const rideN = t.rides === 1 ? tx('1 Fahrt', '1 ride') : tx('{n} Fahrten', '{n} rides', {n: nf0.format(t.rides)});
     const onN = tx('davon {n} auf erkannten Routen', '{n} of them on recognised routes', {n: nf0.format(t.onRoutes)});
     $('hSince').textContent = tx('seit {d}', 'since {d}', {d: df.format(new Date(t.first))}) + ' · ' + rideN + (t.onRoutes && t.rides !== t.onRoutes ? ', ' + onN : '');
-    $('hSub').innerHTML = [[nf0.format(t.dist / 1000), 'km', tx('Strecke', 'Distance')], [nf0.format(t.ascent), 'm', tx('Höhenmeter', 'Elevation')],
-        [nf0.format(t.rides), '', tx('Fahrten', 'Rides')], [t.time > 0 ? nf1.format(t.dist / t.time * 3.6) : '–', 'km/h', tx('Ø Tempo', 'Avg speed')]]
+    $('hSub').innerHTML = [[nf0.format(dU(t.dist)), DU, tx('Strecke', 'Distance')], [nf0.format(UN.elev(t.ascent)), UN.ELEV, tx('Höhenmeter', 'Elevation')],
+        [nf0.format(t.rides), '', tx('Fahrten', 'Rides')], [t.time > 0 ? nf1.format(UN.speed(t.dist / t.time * 3.6)) : '–', UN.SPEED, tx('Ø Tempo', 'Avg speed')]]
         .map(([v, u, l]) => `<div><b class="num">${v}${u ? NB + '<small>' + u + '</small>' : ''}</b><small>${esc(l)}</small></div>`).join('');
     // Diese Woche: Strecke, Abweichung zum Schnitt der Wochen davor, Zeit; Balken aller Wochen
     const W = U.weeks(list, Date.now(), acts), cur = U.thisWeek(W);
-    $('wKm').innerHTML = `${nf0.format(cur.d / 1000)}<span>${NB}km</span>`;
+    $('wKm').innerHTML = `${nf0.format(dU(cur.d))}<span>${NB}${DU}</span>`;
     let dl = '';
     if (cur.avg != null) {
         const diff = cur.d - cur.avg;
-        dl = `<b class="${diff < 0 ? 'neg' : ''}">${diff < 0 ? '▼' : '▲'} ${nf0.format(Math.abs(diff) / 1000)}${NB}km</b> `
-            + esc(tx('zum Wochenschnitt ({avg})', 'vs. weekly average ({avg})', {avg: nf0.format(cur.avg / 1000) + NB + 'km'})) + ' · ';
+        dl = `<b class="${diff < 0 ? 'neg' : ''}">${diff < 0 ? '▼' : '▲'} ${nf0.format(dU(Math.abs(diff)))}${NB}${DU}</b> `
+            + esc(tx('zum Wochenschnitt ({avg})', 'vs. weekly average ({avg})', {avg: nf0.format(dU(cur.avg)) + NB + DU})) + ' · ';
     }
     $('wDelta').innerHTML = dl + esc(hmin(cur.t));
     drawSpark(W, cur);
@@ -1332,7 +1342,7 @@ function drawOverview() {
     // Meistgefahren: Routen nach Gesamtzeit
     $('topList').innerHTML = U.top(list, 6).map(o => `<li><a href="${esc(routeHref(o.routeKey))}" data-key="${esc(o.routeKey)}">`
         + `<span class="nm"><span class="gdot g-${grpOf(o.group)}" aria-hidden="true"></span>${esc(o.name)}</span>`
-        + `<span class="mu num">${nf0.format(o.count)}×</span><span class="num">${nf0.format(o.dist / 1000)}${NB}km</span><span class="num r">${esc(hmin(o.time))}</span></a></li>`).join('');
+        + `<span class="mu num">${nf0.format(o.count)}×</span><span class="num">${nf0.format(dU(o.dist))}${NB}${DU}</span><span class="num r">${esc(hmin(o.time))}</span></a></li>`).join('');
 }
 // Bestwerte: acht Karten, Teilrunden eingeschlossen; Klick öffnet genau diese Fahrt
 // Balken „Diese Woche“: km je Woche in echter Pixelbreite (Schrift unverzerrt). Über jedem Balken die km, wenn Platz
@@ -1343,10 +1353,10 @@ function drawSpark(W, cur) {
     const n = W.length, gut = cur.avg != null ? 62 : 0, bw = (w - gut) / Math.max(1, n), pad = Math.min(3, bw * .15);
     const top = 16, base = 84, mx = Math.max(1, ...W.map(x => U.weekSum(x, 'd')));
     const room = bw >= 26, step = Math.max(1, Math.ceil(n / Math.min(8, Math.floor((w - gut) / 44) || 1)));
-    const km = v => nf0.format(v / 1000);
+    const km = v => nf0.format(dU(v));
     let sv = W.map((x, i) => {
         const d = U.weekSum(x, 'd'), h = d / mx * (base - top), isCur = i === n - 1, cx = i * bw + bw / 2;
-        const label = tx('Woche ab {d}: {km} km', 'Week from {d}: {km} km', {d: df.format(new Date(x.start)), km: km(d)});
+        const label = tx('Woche ab {d}: {km}', 'Week from {d}: {km}', {d: df.format(new Date(x.start)), km: km(d) + NB + DU});
         let o = `<rect class="bar${isCur ? ' cur' : ''}" x="${(i * bw + pad).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${Math.max(1, bw - 2 * pad).toFixed(1)}" height="${h.toFixed(1)}" rx="3"><title>${esc(label)}</title></rect>`;
         if (d > 0 && room) o += `<text class="kv${isCur ? ' cur' : ''}" x="${cx.toFixed(1)}" y="${(base - h - 3).toFixed(1)}" text-anchor="middle">${km(d)}</text>`;
         if ((n - 1 - i) % step === 0) o += `<text class="wl" x="${cx.toFixed(1)}" y="${base + 13}" text-anchor="middle">${esc(df.format(new Date(x.start)))}</text>`;
@@ -1355,19 +1365,19 @@ function drawSpark(W, cur) {
     if (cur.avg != null) {
         const y = base - cur.avg / mx * (base - top);
         sv += `<line x1="0" x2="${(w - gut + 4).toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-dasharray="3 4" stroke-width="1"/>`
-            + `<text class="avg" x="${w}" y="${(y + 4).toFixed(1)}" text-anchor="end">Ø${NB}${km(cur.avg)}${NB}km</text>`;
+            + `<text class="avg" x="${w}" y="${(y + 4).toFixed(1)}" text-anchor="end">Ø${NB}${km(cur.avg)}${NB}${DU}</text>`;
     }
     svg.setAttribute('viewBox', `0 0 ${w} 104`);
     svg.innerHTML = sv;
-    svg.setAttribute('aria-label', tx('Kilometer je Woche, letzte {n} Wochen; diese Woche {km} km', 'Kilometres per week, last {n} weeks; this week {km} km', {n, km: km(cur.d)})
-        + (cur.avg != null ? '; ' + tx('Schnitt {km} km', 'average {km} km', {km: km(cur.avg)}) : ''));
+    svg.setAttribute('aria-label', tx('Strecke je Woche, letzte {n} Wochen; diese Woche {km}', 'Distance per week, last {n} weeks; this week {km}', {n, km: km(cur.d) + NB + DU})
+        + (cur.avg != null ? '; ' + tx('Schnitt {km}', 'average {km}', {km: km(cur.avg) + NB + DU}) : ''));
 }
 function drawBests(list) {
     const B = U.bests(list), best = t => tx('Beste {t}', 'Best {t}', {t: t.replace(' ', NB)});
-    const defs = [['maxW', tx('Max. Watt', 'Max power'), 'W', true, v => nf0.format(v)], ['maxV', tx('Höchsttempo', 'Top speed'), 'km/h', false, v => nf1.format(v)],
+    const defs = [['maxW', tx('Max. Watt', 'Max power'), 'W', true, v => nf0.format(v)], ['maxV', tx('Höchsttempo', 'Top speed'), UN.SPEED, false, v => nf1.format(UN.speed(v))],
         ['b5s', best('5 s'), 'W', true, v => nf0.format(v)], ['b1min', best('1 min'), 'W', true, v => nf0.format(v)],
         ['b5min', best('5 min'), 'W', true, v => nf0.format(v)], ['b20min', best('20 min'), 'W', true, v => nf0.format(v)],
-        ['longest', tx('Längste Fahrt', 'Longest ride'), 'km', false, v => nf1.format(v / 1000)], ['maxH', tx('Max. Puls', 'Max heart rate'), 'bpm', false, v => nf0.format(v)]];
+        ['longest', tx('Längste Fahrt', 'Longest ride'), DU, false, v => nf1.format(dU(v))], ['maxH', tx('Max. Puls', 'Max heart rate'), 'bpm', false, v => nf0.format(v)]];
     const html = defs.filter(([k]) => B[k]).map(([k, label, u, perKg, f]) => {
         const {ride: r, value: v} = B[k];
         return `<a class="best" href="${esc(rideHref(r))}" data-key="${esc(r.routeKey)}" data-id="${esc(r.id)}" title="${esc(dfLong.format(new Date(r.start)) + ' · ' + r.name)}">`
@@ -1382,9 +1392,9 @@ function drawBests(list) {
 // vollen Runden, darüber die abgebrochenen (w.ab, gleiche Farbe heller und schraffiert), zuoberst grau „ohne Route“
 function drawWeeks(W) {
     const H = 190, L = 40, R = 630, m = weekMode;
-    const pick = o => (m === 'd' ? o.d / 1000 : m === 't' ? o.t / 3600 : o.a);
+    const pick = o => (m === 'd' ? dU(o.d) : m === 't' ? o.t / 3600 : UN.elev(o.a));
     const val = (w, g, ab) => pick(ab ? w.ab[g] : w[g]);
-    const unit = m === 'd' ? 'km' : m === 't' ? 'h' : 'm', f = v => (m === 't' ? nf1 : nf0).format(v);
+    const unit = m === 'd' ? DU : m === 't' ? 'h' : UN.ELEV, f = v => (m === 't' ? nf1 : nf0).format(v);
     const parts = [...U.GROUPS.flatMap(g => [[g, false], [g, true]]), ['none', false]];
     const has = (g, ab) => W.some(w => { const o = ab ? w.ab[g] : w[g]; return o.t > 0 || o.d > 0; });
     const used = U.WGROUPS.filter(g => has(g, false) || (g !== 'none' && has(g, true)));

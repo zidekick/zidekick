@@ -1,11 +1,12 @@
 // Sortierung und Filter (Welt, Länge) der eigenen Routen, gemeinsam für Planer und Steuerung (gleiche Wahl, gemerkt im Browser).
 // Felder: zuletzt gespeichert, Name, Länge, Höhenmeter, Steilheit (Hm/km), Welt.
+// Einheiten wie eingestellt (einheiten.js, vorher geladen).
 'use strict';
 window.ownSort = function ownSort({select, dirBtn, tx, worldName = w => String(w), onChange}) {
     // Erste Richtung je Feld: Neueste zuerst, sonst A–Z bzw. vom kleinsten Wert an
     const DEFAULT_DESC = {saved: true, name: false, distance: false, ascent: false, steep: false, world: false};
     const LABELS = {saved: tx('Zuletzt gespeichert', 'Last saved'), name: tx('Name', 'Name'), distance: tx('Länge', 'Distance'),
-        ascent: tx('Höhenmeter', 'Elevation'), steep: tx('Steilheit (Hm/km)', 'Steepness (m/km)'), world: tx('Welt', 'World')};
+        ascent: tx('Höhenmeter', 'Elevation'), steep: tx('Steilheit ({u})', 'Steepness ({u})', {u: window.zkUnits.imperial ? 'ft/mi' : tx('Hm/km', 'm/km')}), world: tx('Welt', 'World')};
     let by = 'saved', desc = true;
     try { const s = JSON.parse(localStorage.getItem('planMineSort') || 'null'); if (s && s.by in DEFAULT_DESC) { by = s.by; desc = !!s.desc; } } catch {}
     select.textContent = '';
@@ -38,10 +39,11 @@ window.ownSort = function ownSort({select, dirBtn, tx, worldName = w => String(w
 // Filter nach Welt und Länge. Zur Wahl steht nur, was es bei den eigenen Routen gibt; gibt es bei einem Filter
 // nichts zu unterscheiden, bleibt er weg. Die Anzahl in Klammern berücksichtigt den jeweils anderen Filter.
 window.ownFilter = function ownFilter({worldSelect, lengthSelect, row, tx, run = false, worldName = w => String(w), onChange}) {
-    const STEPS = run ? [0, 5, 10, 20, Infinity] : [0, 25, 50, 100, Infinity];   // km
-    const step = r => { const km = r.distance / 1e5; return String(Math.max(1, STEPS.findIndex(s => km <= s))); };
-    const stepName = i => { const a = STEPS[i - 1], b = STEPS[i];
-        return !a ? tx('bis {n} km', 'up to {n} km', {n: b}) : b === Infinity ? tx('über {n} km', 'over {n} km', {n: a}) : `${a}–${b} km`; };
+    const UN = window.zkUnits, mi = UN.imperial;
+    const STEPS = run ? (mi ? [0, 3, 6, 12, Infinity] : [0, 5, 10, 20, Infinity]) : (mi ? [0, 15, 30, 60, Infinity] : [0, 25, 50, 100, Infinity]);   // km bzw. mi
+    const step = r => { const len = UN.dist(r.distance / 1e5); return String(Math.max(1, STEPS.findIndex(s => len <= s))); };
+    const stepName = i => { const a = STEPS[i - 1], b = STEPS[i], u = ' ' + UN.DIST;
+        return !a ? tx('bis {n}', 'up to {n}', {n: b + u}) : b === Infinity ? tx('über {n}', 'over {n}', {n: a + u}) : `${a}–${b}${u}`; };
     // Stufen von Rad und Laufen getrennt merken
     const facets = [
         {select: worldSelect, store: 'planMineWorld', of: r => String(r.world), label: worldName, all: tx('Alle Welten', 'All worlds'), order: (a, b) => worldName(a).localeCompare(worldName(b))},
