@@ -6,7 +6,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 ## Unveröffentlicht
 
-Vorschlag: 0.10.0
+## 0.10.0 – 2026-12-27
 
 - macOS (Testversion, Beitrag von Sean/ssemone): ZIDEKICK läuft auf dem Mac als Menüleisten-App aus einem DMG
   (Apple Silicon und Intel). Die Navigation liest die Weltdaten aus der lokalen Zwift-Installation; Abbiegen und
