@@ -11,7 +11,7 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 Vorschlag: 0.10.1
 
 - Entwicklung: Der Mac-Test für einen zweiten Start der App wartet asynchron und leert dabei die Ausgabe des
-  laufenden Servers; schlägt er fehl, zeigt er das Protokoll. Am Programm selbst ändert sich nichts.
+  laufenden Servers, ohne die Testvorgabe `PORT=12345`; schlägt er fehl, zeigt er das Protokoll. Am Programm selbst ändert sich nichts.
 
 ## 0.10.0 – 2026-12-27
 

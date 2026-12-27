@@ -135,11 +135,11 @@ try {
                         // Ohne --port findet die Portwahl das laufende ZIDEKICK (gespeicherter Port 8836),
                         // und die zweite App-Kopie bekommt den Hinweis, es zu öffnen, statt abzubrechen.
                         fs.writeFileSync(path.join(data, 'port.json'), JSON.stringify({ride: 8836}));
-                        // (ohne --port und --nachspielen: Nachspiel-Läufe leiten nie um)
+                        // (ohne --port, PORT und --nachspielen: sonst gilt der Port als vorgegeben, Nachspiel-Läufe leiten nie um)
                         const native = nativeArgs(home), skip = new Set(['--port', '--nachspielen']);
                         // asynchron, damit dieser Prozess die Pipe des laufenden Servers weiter leert
                         const again = await promisify(execFile)(process.execPath, native.filter((a, i) => !skip.has(a) && !skip.has(native[i - 1])),
-                            {cwd: ROOT, env: childEnv, timeout: 10000}).then(out => ({code: 0, ...out}), e => e);
+                            {cwd: ROOT, env: {...childEnv, PORT: ''}, timeout: 10000}).then(out => ({code: 0, ...out}), e => e);
                         assert.deepEqual([again.code, again.stdout], [0, 'running 8836\n'],
                             `zweiter Start: ${again.signal || ''} ${again.stderr || ''} ${(() => {
                                 try { return fs.readFileSync(path.join(data, 'protokoll-8787.log'), 'utf8').slice(-1500); } catch { return ''; }
