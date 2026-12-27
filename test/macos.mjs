@@ -117,6 +117,7 @@ try {
                             if (output.includes(app ? 'ready 8836\n' : '/steuerung')) break;
                         }
                     } finally { clearTimeout(timer); }
+                    child.stdout.resume(); // weiter leeren, damit der Server nie an einer vollen Pipe hängt
                     if (app) assert.equal(output, 'ready 8836\n');
                     else assert.match(output, /localhost:8836\/steuerung/);
                     const log = path.join(data, 'protokoll-8836.log');
@@ -136,10 +137,13 @@ try {
                         fs.writeFileSync(path.join(data, 'port.json'), JSON.stringify({ride: 8836}));
                         // (ohne --port und --nachspielen: Nachspiel-Läufe leiten nie um)
                         const native = nativeArgs(home), skip = new Set(['--port', '--nachspielen']);
-                        const again = spawnSync(process.execPath, native.filter((a, i) => !skip.has(a) && !skip.has(native[i - 1])),
-                            {cwd: ROOT, env: childEnv, encoding: 'utf8', timeout: 10000});
-                        assert.equal(again.status, 0);
-                        assert.equal(again.stdout, 'running 8836\n');
+                        // asynchron, damit dieser Prozess die Pipe des laufenden Servers weiter leert
+                        const again = await promisify(execFile)(process.execPath, native.filter((a, i) => !skip.has(a) && !skip.has(native[i - 1])),
+                            {cwd: ROOT, env: childEnv, timeout: 10000}).then(out => ({code: 0, ...out}), e => e);
+                        assert.deepEqual([again.code, again.stdout], [0, 'running 8836\n'],
+                            `zweiter Start: ${again.signal || ''} ${again.stderr || ''} ${(() => {
+                                try { return fs.readFileSync(path.join(data, 'protokoll-8787.log'), 'utf8').slice(-1500); } catch { return ''; }
+                            })()}`);
                     }
                 } finally { child.kill(); await exit; }
                 if (kind === order[0]) {
