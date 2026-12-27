@@ -9,7 +9,7 @@ import path from 'node:path';
 import {readFit, fitFiles} from './fit.mjs';
 import {zoneOf, ascent} from './ridestats.mjs';
 
-export const ACTIVITY_VERSION = 2;   // 2: Anteile auf zählbaren Routen (on)
+export const ACTIVITY_VERSION = 3;   // 2: Anteile auf zählbaren Routen (on); 3: Zwift-Video-Fahrten (VIDEO_WORLD) statt „Red Rock“
 // Zwifts courseId -> Nummer des Welt-Ordners (Welt einer Fahrt; im Server Ersatz, wenn das Log keine Welt nennt)
 export const COURSE_TO_WORLD = {6: 1, 2: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 9, 14: 10, 15: 11, 16: 12, 17: 13, 18: 14};
 // Grobe Rechtecke der Zwift-Welten in Grad (Zwift legt jede Welt an einen festen realen Ort):
@@ -23,10 +23,10 @@ export const WORLD_BOXES = [
     [5, 47.18, 47.35, 11.25, 11.55],        // Innsbruck
     [6, 44.42, 44.56, 11.20, 11.42],        // Bologna
     [7, 53.90, 54.06, -1.72, -1.42],        // Yorkshire
+    [8, -10.45, -10.32, 165.74, 165.86],    // Crit City (Insel Tinakula; Grenzen laut zwift-data, nur Events)
     [9, -10.98, -10.55, 165.55, 166.05],    // Makuri Islands
     [10, -21.90, -21.55, 166.00, 166.35],   // France
     [11, 48.80, 48.93, 2.20, 2.42],         // Paris
-    [12, 38.45, 38.80, -109.70, -109.25],   // Red Rock (Gravel Mountain)
     [13, 56.50, 56.75, -5.20, -4.70],       // Scotland
 ];
 
@@ -42,6 +42,12 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const round = (v, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 const tick = () => new Promise(res => setImmediate(res));
 const timeOf = row => row.state?.measuredAt ?? row.t;
+
+// Zwift-Video-Routen (echte Strecken auf Video) speichern in der FIT-Datei die echten Koordinaten der Strecke,
+// etwa Arches National Park in Utah oder den Du-Toitskloof-Pass in Südafrika. Eine Fahrt, deren Position
+// außerhalb aller Welten liegt, gilt darum als Video-Fahrt (eigener Eintrag im Weltfilter der Datenseite).
+// Ein früheres Rechteck „Red Rock“ bei Moab beruhte nur auf einer solchen Fahrt und ist entfernt.
+export const VIDEO_WORLD = -1;
 
 // Welt zu einer Position (Grad); außerhalb aller Rechtecke null
 export function worldAt(lat, lon) {
@@ -84,7 +90,7 @@ export function fitSummary(fit) {
         }
         if (r.dist != null) lastD = r.dist;
         if (r.alt != null) alts.push(r.alt);
-        if (world == null && r.lat != null) world = worldAt(r.lat, r.lon);
+        if (world == null && r.lat != null) world = worldAt(r.lat, r.lon) ?? (Number.isFinite(r.lat) && Number.isFinite(r.lon) ? VIDEO_WORLD : null);
     }
     return {start: recs[0].t, end: recs.at(-1).t, time: Math.round(time), dist: round(dist), ascent: round(ascent(alts)), world};
 }
@@ -256,7 +262,7 @@ function merge(fit, log, defaults) {
         const l = log.find(x => overlap(a, x) >= OVERLAP);
         const ftp = l?.ftpFrom === 'fahrt' ? l.ftp : num(defaults.ftp) ?? null;
         const f = k => (l?.[k] > 0 ? (a[k] || 0) / l[k] : 1);
-        out.push({id: a.id, start: a.start, end: a.end, time: a.time, dist: a.dist, ascent: a.ascent, world: l?.world ?? a.world ?? null,
+        out.push({id: a.id, start: a.start, end: a.end, time: a.time, dist: a.dist, ascent: a.ascent, world: a.world === VIDEO_WORLD ? VIDEO_WORLD : l?.world ?? a.world ?? null,   // Video: Zwifts courseId dazu ist unbekannt
             zones: a.zones, source: 'fit', ftp, kg: l?.kg ?? num(defaults.kg) ?? null, on: l?.on ? roundOn(l.on, {d: f('dist'), t: f('time'), a: f('ascent')}) : null});
     }
     for (const l of log) {

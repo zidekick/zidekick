@@ -9,15 +9,18 @@
 // Was der Server meldet (console.log/warn/error), landet zusätzlich in einer Protokolldatei unter
 // dem Datenordner (siehe datadir.mjs) und in einem Puffer, den die Steuerung am Zwift-PC anzeigt.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {isZidekick} from './portwahl.mjs';
 
 export const logFileFor = (dataDir, port) => path.join(dataDir, port === 8787 ? 'protokoll.log' : `protokoll-${port}.log`);
 
-const openBrowser = url => {
-    if (process.platform !== 'win32') return;
-    try { spawn('cmd', ['/c', `start "" "${url}"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref(); }
-    catch { /* Adresse steht im Fenster */ }
+export const openBrowser = url => {
+    try {
+        if (process.platform === 'win32') spawn('cmd', ['/c', `start "" "${url}"`], {detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true}).unref();
+        else if (process.platform === 'darwin') spawn('/usr/bin/open', [url], {detached: true, stdio: 'ignore'}).on('error', () => {}).unref();
+    } catch { /* Adresse steht im Fenster */ }
 };
 
 // Verknüpfungen „ZIDEKICK“ und „ZIDEKICK Run“ mit ZIDEKICK-Icon im Programmordner des Pakets. Eine .cmd
@@ -40,25 +43,23 @@ export function makeShortcuts(root) {
     } catch { return Promise.resolve(false); } // nur Komfort
 }
 
-async function alive(port) {
-    try {
-        const r = await fetch(`http://localhost:${port}/api/status`, {signal: AbortSignal.timeout(1500)});
-        return r.ok;
-    } catch { return false; }
-}
+// Nur ZIDEKICK zählt: Ein anderes Programm auf dem Port darf nicht als „läuft schon“ gelten
+const alive = (port, kind) => isZidekick(port, kind);
 
 // Gibt den Exit-Code zurück: 0 = Navi läuft (Fenster darf zugehen), 1 = Fehler (Fenster bleibt offen)
-export async function launchInBackground({script, args, port, root, dataDir}) {
+// logPort: nach ihm ist das Protokoll benannt (siehe logFileFor); moved: dieser Port war belegt
+export async function launchInBackground({script, args, port, kind = null, logPort = port, root, dataDir, moved = null}) {
     const control = `http://localhost:${port}/steuerung`;
     // Ein eigener Prozess stirbt mit dem Startfenster: darum vor dem Ende abwarten (höchstens 10 s)
     const shortcuts = makeShortcuts(root);
     const done = async code => { if (shortcuts) await Promise.race([shortcuts, new Promise(r => setTimeout(r, 10000))]); return code; };
     const showControl = !args.includes('--ohne-fenster');
-    if (await alive(port)) {
+    if (await alive(port, kind)) {
         console.log(`ZIDEKICK läuft schon (Port ${port}).${showControl ? ' Die Steuerung öffnet sich im Browser.' : ''}`);
         if (showControl) openBrowser(control);
         return done(0);
     }
+    if (moved != null) console.log(`Port ${moved} ist von einem anderen Programm belegt. ZIDEKICK nimmt Port ${port}.`);
     console.log('ZIDEKICK startet … dieses Fenster schließt sich gleich von selbst.');
     const childArgs = [script, ...args.filter(a => a !== '--hintergrund' && a !== '--ohne-fenster'), '--ohne-fenster', '--im-hintergrund'];
     const child = spawn(process.execPath, childArgs, {cwd: root, detached: true, stdio: 'ignore', windowsHide: true});
@@ -67,7 +68,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     for (let waited = 0; waited < 180000; waited += 500) {
         await new Promise(r => setTimeout(r, 500));
         if (exited != null) break;
-        if (await alive(port)) {
+        if (await alive(port, kind)) {
             child.unref();
             console.log('ZIDEKICK läuft im Hintergrund. Beenden: in der Steuerung ganz unten „ZIDEKICK BEENDEN“.');
             if (showControl) openBrowser(control);
@@ -77,7 +78,7 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     console.log('');
     console.log(exited != null ? 'ZIDEKICK hat sich beim Start beendet.' : 'ZIDEKICK antwortet nicht.');
     try {
-        const lines = fs.readFileSync(logFileFor(dataDir, port), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
+        const lines = fs.readFileSync(logFileFor(dataDir, logPort), 'utf8').trimEnd().split(/\r?\n/).slice(-15);
         console.log('Letzte Zeilen aus dem Protokoll:');
         for (const l of lines) console.log('  ' + l);
     } catch { /* kein Protokoll */ }
@@ -85,31 +86,72 @@ export async function launchInBackground({script, args, port, root, dataDir}) {
     return done(1);
 }
 
+// Auf dem Mac eine Vorgängerdatei behalten, auch bei langen Sitzungen.
+// Die fortlaufende Fahrtaufzeichnung des Archivs ist kein Diagnoseprotokoll.
+export function appendMacLog(file, line) {
+    const limit = 2 * 1024 * 1024;
+    if (Buffer.byteLength(line) > limit) return;
+    const {O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW, O_NONBLOCK} = fs.constants;
+    const open = () => {
+        const fd = fs.openSync(file, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0o600);
+        try {
+            const st = fs.fstatSync(fd);
+            if (st.uid !== process.getuid() || !st.isFile() || st.nlink !== 1) throw new Error('Unsichere Protokolldatei');
+            if ((st.mode & 0o777) !== 0o600) fs.fchmodSync(fd, 0o600);
+            return fd;
+        } catch (e) { fs.closeSync(fd); throw e; }
+    };
+    let fd = open();
+    try {
+        if (fs.fstatSync(fd).size + Buffer.byteLength(line) > limit) {
+            fs.renameSync(file, file.replace(/\.log$/, '.alt.log'));
+            fs.closeSync(fd);
+            fd = null;
+            fd = open();
+        }
+        fs.writeFileSync(fd, line);
+    } finally { if (fd !== null) fs.closeSync(fd); }
+}
+
+export function macLogText(text) {
+    return text.replace(/^(Route:|Startpunkt gelernt:|Einstieg für|Log: Route gewählt|Gerät gekoppelt:)[\s\S]*/, '$1 …')
+        .replaceAll(os.homedir(), '~')
+        .replace(/\/Users\/[^/\s]+/g, '~')
+        .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]');
+}
+
 // console.* zusätzlich in Datei und Puffer schreiben. Liefert {lines(since)}.
-export function setupLogging(file, keep = 600) {
+export function setupLogging(file, keep = 600, silent = false) {
     const buf = [];
     let n = 0, stream = null;
+    const mac = process.platform === 'darwin';
     try {
         fs.mkdirSync(path.dirname(file), {recursive: true});
-        // Große Datei: einmal zur Seite legen (eine Vorgängerdatei bleibt)
-        try { if (fs.statSync(file).size > 2 * 1048576) fs.renameSync(file, file.replace(/\.log$/, '.alt.log')); } catch { /* neu */ }
-        stream = fs.createWriteStream(file, {flags: 'a'});
-        stream.on('error', () => { stream = null; });
+        if (!mac) {
+            // Große Datei: einmal zur Seite legen (eine Vorgängerdatei bleibt)
+            try { if (fs.statSync(file).size > 2 * 1048576) fs.renameSync(file, file.replace(/\.log$/, '.alt.log')); } catch { /* neu */ }
+            stream = fs.createWriteStream(file, {flags: 'a'});
+            stream.on('error', () => { stream = null; });
+        }
     } catch { stream = null; }
     const pad = v => String(v).padStart(2, '0');
     const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     const fmt = a => a instanceof Error ? (a.stack || a.message) : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })();
     const record = (lvl, list) => {
-        const text = list.map(fmt).join(' '), t = stamp(new Date());
+        const raw = list.map(fmt).join(' '), t = stamp(new Date());
+        const text = mac ? macLogText(raw) : raw;
         buf.push({n: ++n, t, lvl, text});
         if (buf.length > keep) buf.shift();
-        if (stream) stream.write(`${t} ${lvl === 'log' ? '' : lvl.toUpperCase() + ' '}${text}\n`);
+        const line = `${t} ${lvl === 'log' ? '' : lvl.toUpperCase() + ' '}${text}\n`;
+        if (mac) {
+            try { appendMacLog(file, line); } catch { /* Puffer bleibt verfügbar */ }
+        } else if (stream) stream.write(line);
     };
     for (const lvl of ['log', 'warn', 'error']) {
         const orig = console[lvl].bind(console);
-        console[lvl] = (...a) => { record(lvl, a); orig(...a); };
+        console[lvl] = (...a) => { record(lvl, a); if (!silent) orig(...a); };
     }
     process.on('uncaughtException', e => { record('error', ['Unerwarteter Fehler:', e]); setTimeout(() => process.exit(1), 200); });
-    record('log', [`--- Start ${process.argv.slice(2).join(' ')}`.trim()]);
+    record('log', [mac ? '--- Start' : `--- Start ${process.argv.slice(2).join(' ')}`.trim()]);
     return {lines: since => buf.filter(l => l.n > since), file};
 }

@@ -1,0 +1,45 @@
+/* Gemeinsame Grundlage aller ZIDEKICK-Seiten (Karte, Steuerung, Routenplaner, Daten).
+   Regeln und Begründungen: DESIGN.md. Jede Seite bindet diese Datei vor ihrem eigenen <style> ein
+   und definiert dort nur, was es allein bei ihr gibt.
+
+   Hell/Dunkel: der Server trägt die Darstellung aus der Steuerung in <html data-theme> ein
+   (light, dark, auto = wie das Gerät). Die Karte (<html class="karte">) bleibt als Ganzes hell;
+   dort werden nur Elemente mit der Klasse „dunkel“ (Kopf- und Fußleiste, Tasten) dunkel. */
+
+:root {
+  --bg: #f1f3f4;            /* Hintergrund */
+  --panel: #ffffff;         /* Karten, Kacheln, Leisten */
+  --panel2: #f1f3f4;        /* abgesetzte Fläche in einer Karte */
+  --line: #dadce0;          /* Linien, Rahmen */
+  --text: #202124;
+  --muted: #5f6368;         /* leiser Text */
+  --acc: #f06418;           /* Akzent: gewählt, du, Hauptknopf (Text darauf immer weiß) */
+  --blue: #1a73e8;          /* Zwift, Links, Info, Fokus */
+  --ok: #188038;            /* geklappt, Sprint */
+  --bad: #d93025;           /* Fehler, Bergwertung */
+  --warn: #b45309;          /* Warnung (5,0 : 1 auf Weiß) */
+  --shadow: 0 1px 3px rgba(60, 64, 67, .16), 0 4px 12px rgba(60, 64, 67, .10);   /* Karten und Kacheln */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html[data-theme="dark"]:not(.karte), html[data-theme="dark"] .dunkel {
+  --bg: #1c2733; --panel: #263442; --panel2: #2c3c4d; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf;
+  --blue: #6ea8fe; --ok: #7fd17f; --bad: #ff8a6b; --warn: #f0b36a; --shadow: none;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"]:not(.karte), html[data-theme="auto"] .dunkel {
+    --bg: #1c2733; --panel: #263442; --panel2: #2c3c4d; --line: #3d4e5f; --text: #f1f3f4; --muted: #a9b4bf;
+    --blue: #6ea8fe; --ok: #7fd17f; --bad: #ff8a6b; --warn: #f0b36a; --shadow: none;
+    color-scheme: dark;
+  }
+}
+
+/* Fokus für die Tastatur: überall blau (Orange wäre um gewählte Knöpfe unsichtbar) */
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Gruppenüberschrift („EIGENE ROUTEN“, „EINSTELLUNGEN“) */
+.cap { font-size: .75rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+/* Gewählt-Stil für Umschalter und Chips: Orange gefüllt, weißer Text */
+.gewaehlt, :is(.seg, .chips) button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #ffffff; font-weight: 650; }
