@@ -18,7 +18,7 @@ workflows:
     inputs:
       ref:
         description: Stand, der gebaut wird (z. B. main oder refs/pull/37/head)
-        default: refs/pull/37/head
+        default: main
     environment:
       node: 24
       vars:
@@ -41,9 +41,10 @@ workflows:
             echo "Dieser Stand enthält noch keine Mac-Unterstützung (tools/build-macos-installer.sh fehlt)." >&2
             exit 1
           fi
-          # hdiutil schätzt die Größe des Abbilds auf Codemagics Rechnern zu knapp
-          # („No space left on device“). Für den Bau hier fest 400 MB vorgeben.
-          sed -i '' 's/hdiutil create -volname/hdiutil create -size 400m -volname/' tools/build-macos-installer.sh
+          # hdiutil schätzt die Größe des Abbilds auf Codemagics Rechnern zu knapp („No space left on device“).
+          # Ab 0.10.0 gibt das Bauskript selbst 400 MB vor; ältere Stände (#37) werden hier angepasst.
+          grep -q 'hdiutil create -size' tools/build-macos-installer.sh ||
+            sed -i '' 's/hdiutil create -volname/hdiutil create -size 400m -volname/' tools/build-macos-installer.sh
           grep -q 'hdiutil create -size 400m' tools/build-macos-installer.sh || {
             echo "Bauskript ließ sich nicht anpassen (hdiutil-Zeile nicht gefunden)." >&2; exit 1; }
           df -h "$CM_BUILD_DIR" "${TMPDIR:-/tmp}" || true

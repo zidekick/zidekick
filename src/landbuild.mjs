@@ -588,8 +588,7 @@ export function buildLand({zwift, data = findDataDir().dir, worlds = null, outDi
         if (!refit && old && old.stamp === stamp && (!old.land || fs.existsSync(path.join(outDir, `world${w}-land.gz`)))) continue;
         // Ohne Raster (keine Routen, Kacheln passen nicht): vermerken, damit nicht jeder Start neu sucht
         const none = () => fs.writeFileSync(jsonFile, JSON.stringify({stamp, land: null}));
-        if (!db && !data) throw new Error('Keine Zwift-Daten mit Routen gefunden (--zwift-daten <Ordner>)');
-        db ||= loadRoutes(data);
+        db ||= loadRoutes(data || '', {}, zwift);
         if (!db.byWorld.has(w)) { none(); continue; }
         console.log(`Welt ${w}:`);
         const known = refit ? null : fits[w] || old?.land?.tiles;

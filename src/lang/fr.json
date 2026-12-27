@@ -304,11 +304,9 @@
  "Welt oder Wegpunkte fehlen": "Monde ou points de passage manquants",
  "Mindestens zwei Wegpunkte nötig": "Au moins deux points de passage nécessaires",
  "Eigene Route": "Parcours perso",
- "Abbiegen per Tipp geht nur, wenn ZIDEKICK auf dem Windows-PC mit Zwift läuft.": "Tourner d'un toucher ne fonctionne que si ZIDEKICK tourne sur le PC Windows avec Zwift.",
  "Unbekannte Richtung.": "Direction inconnue.",
  "Zwift ist nicht das aktive Fenster am PC – dort einmal ins Zwift-Fenster klicken.": "Zwift n'est pas la fenêtre active sur le PC – cliquez une fois dans la fenêtre Zwift sur le PC.",
  "Tastendruck fehlgeschlagen.": "Échec de l'appui sur la touche.",
- "Geht nur unter Windows.": "Ne fonctionne que sous Windows.",
  "Zwift-Fenster nicht gefunden. Läuft Zwift?": "Fenêtre Zwift introuvable. Zwift est-il lancé ?",
  "Der Mauszeiger liegt nicht im Zwift-Fenster.": "Le pointeur de la souris n'est pas dans la fenêtre Zwift.",
  "in": "dans",
@@ -569,5 +567,8 @@
  "Im Demo-Modus nicht möglich.": "Impossible en mode démo.",
  "Bitte eine Zahl von {min} bis {max} angeben.": "Veuillez indiquer un nombre de {min} à {max}.",
  "Port {port} ist für den Laufmodus reserviert.": "Le port {port} est réservé au mode course à pied.",
- "Hier gibt es keine erkannten Routen. Die Fahrten stehen in der Übersicht.": "Aucun parcours reconnu ici. Les sorties figurent dans la vue d’ensemble."
+ "Hier gibt es keine erkannten Routen. Die Fahrten stehen in der Übersicht.": "Aucun parcours reconnu ici. Les sorties figurent dans la vue d’ensemble.",
+ "Abbiegen per Tipp ist auf diesem System nicht verfügbar.": "Le choix de direction par toucher est indisponible sur ce système.",
+ "Auf diesem System nicht verfügbar.": "Indisponible sur ce système.",
+ "Erlaube in den Systemeinstellungen die Bedienungshilfen für ZIDEKICK.": "Autorisez l’accès aux fonctionnalités d’accessibilité pour l’application qui exécute ZIDEKICK dans les réglages système."
 }

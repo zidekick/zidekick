@@ -8,6 +8,11 @@ Was sich von Version zu Version an ZIDEKICK (vorher „Zwift Routen-Navi“) ge�
 
 Vorschlag: 0.10.0
 
+- macOS (Testversion, Beitrag von Sean/ssemone): ZIDEKICK läuft auf dem Mac als Menüleisten-App aus einem DMG
+  (Apple Silicon und Intel). Die Navigation liest die Weltdaten aus der lokalen Zwift-Installation; Abbiegen und
+  Automatik funktionieren, wenn ZIDEKICK in den Bedienungshilfen erlaubt ist und Zwift im Vordergrund läuft.
+  Die App nutzt dieselbe Portwahl wie Windows: Ist 8787 belegt, startet sie auf dem nächsten freien Port und öffnet
+  die Steuerung dort; läuft ZIDEKICK schon, öffnet ein zweiter Start nur dessen Steuerung.
 - Einheiten: In der Steuerung oben neben der Sprache schaltet ein Umschalter „km | mi“ zwischen metrisch (km, m, km/h) und imperial
   (mi, ft, mph, Pace je Meile) um. Das gilt für Karte, Planer, Steuerung und Datenseite auf allen Geräten.
   Gespeichert und exportiert wird weiter metrisch; Watt, W/kg und FTP bleiben gleich. Die Tabelle der Datenseite
